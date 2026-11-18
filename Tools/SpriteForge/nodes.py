@@ -16,12 +16,9 @@ from .spriteforge.clean import diagnose
 from .spriteforge.export import validate_name
 from .spriteforge.job import export_result
 from .spriteforge.pipeline import MAX_KEYFRAMES, clean_frames, pick_frames, prepare
+from .spriteforge.prompts import DEFAULT_STYLE, NEGATIVE, compose_positive
 
 CATEGORY = "SpriteForge"
-POSITIVE_SUFFIX = (", 2D pixel art game sprite, side view, the character stays in place, static camera, "
-                   "fixed framing, flat solid background, no camera movement, no zoom")
-NEGATIVE = ("camera movement, zoom, pan, blurry, smeared, motion blur, extra limbs, deformed, morphing, "
-            "background objects, scenery, text, watermark, gradient background, shadow")
 SEGMENTS = MAX_KEYFRAMES - 1
 MODEL_INPUTS = ("unet_name", "clip_name", "vae_name", "lora_name", "ckpt_name")
 
@@ -118,6 +115,8 @@ class SpriteForgeMotion:
     def INPUT_TYPES(cls):
         return {"required": {
             "motion": ("STRING", {"multiline": True, "default": "the character throws a quick straight punch forward"}),
+            "style": ("STRING", {"multiline": True, "default": DEFAULT_STYLE,
+                                 "tooltip": "motion 뒤에 붙는 공통 문구(시점, 고정 카메라, 단색 배경 등)"}),
             "seed": ("INT", {"default": 7, "min": 0, "max": 0xffffffffffffffff - SEGMENTS}),
             "segment_frames": ("INT", {"default": 33, "min": 5, "max": 129, "step": 4,
                                        "tooltip": "구간당 영상 프레임 수(4n+1, 16fps)"}),
@@ -128,11 +127,11 @@ class SpriteForgeMotion:
     FUNCTION = "run"
     CATEGORY = CATEGORY
 
-    def run(self, motion, seed, segment_frames):
+    def run(self, motion, style, seed, segment_frames):
         if (segment_frames - 1) % 4:
             raise ValueError("segment_frames must be 4n+1 (5, 9, ..., 33, ...)")
-        positive = motion.strip() + POSITIVE_SUFFIX
-        settings = {"motion": motion, "positive": positive, "negative": NEGATIVE,
+        positive = compose_positive(motion, style)
+        settings = {"motion": motion, "style": style, "positive": positive, "negative": NEGATIVE,
                     "seed": seed, "segment_frames": segment_frames}
         return (positive, NEGATIVE, segment_frames, *[seed + i for i in range(SEGMENTS)],
                 json.dumps(settings, ensure_ascii=False))

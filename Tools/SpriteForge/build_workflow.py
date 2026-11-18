@@ -4,8 +4,12 @@ python Tools/SpriteForge/build_workflow.py   -> writes workflows/sprite_forge_wa
 """
 import json
 from pathlib import Path
+import sys
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from spriteforge.prompts import DEFAULT_STYLE  # noqa: E402  (standard library only)
+
 SEGMENTS = 4
 # Output slots of SpriteForgePrepare / SpriteForgeMotion (see nodes.py RETURN_NAMES).
 PREP_SPEC, PREP_W, PREP_H, PREP_PALETTE, PREP_REPORT = 0, 1, 2, 3 + 2 * SEGMENTS, 4 + 2 * SEGMENTS
@@ -25,7 +29,7 @@ def node(class_type: str, title: str, **inputs) -> dict:
 def build_api(keyframes: list[str], *, name: str, motion: str, loop: bool = False, frames: int = 8,
               seed: int = 7, segment_frames: int = 33, input_cell: int = 1, grid: int = 0, fps: int = 12,
               open_in_aseprite: bool = True, smoke: bool = False, shift: float = 5.0,
-              lora_strength: float = 1.0) -> dict:
+              lora_strength: float = 1.0, style: str = DEFAULT_STYLE) -> dict:
     if not 2 <= len(keyframes) <= 5:
         raise ValueError("2..5 keyframe file names")
     api = {}
@@ -33,7 +37,8 @@ def build_api(keyframes: list[str], *, name: str, motion: str, loop: bool = Fals
         api[str(i)] = node("SpriteForgeKeyframe", f"키프레임 {i}", image=image)
     api["10"] = node("SpriteForgePrepare", "준비", input_cell=input_cell, grid=grid, loop=loop, max_colors=64,
                      **{f"keyframe_{i}": [str(i), 0] for i in range(1, len(keyframes) + 1)})
-    api["11"] = node("SpriteForgeMotion", "동작 설정", motion=motion, seed=seed, segment_frames=segment_frames)
+    api["11"] = node("SpriteForgeMotion", "동작 설정", motion=motion, style=style, seed=seed,
+                     segment_frames=segment_frames)
     segments = {}
     for i in range(1, SEGMENTS + 1):
         if smoke:

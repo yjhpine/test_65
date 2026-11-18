@@ -41,6 +41,7 @@
     "class_type": "SpriteForgeMotion",
     "inputs": {
       "motion": "the character throws a quick straight punch forward",
+      "style": "2D pixel art game sprite, side view, the character stays in place, static camera, fixed framing, flat solid background, no camera movement, no zoom",
       "seed": 7,
       "segment_frames": 33
     },
