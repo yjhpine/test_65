@@ -1,0 +1,107 @@
+# SpriteForge — 키프레임 → 도트 애니메이션 시트
+
+도트풍 키프레임 2~5장을 넣으면 Wan 2.2 첫·끝 프레임 영상 모델이 사이를 채운다. 그 결과를 격자·팔레트로 정리해 가로 시트, 개별 프레임, `.aseprite`로 만든다.
+설계: `Docs/superpowers/specs/2026-11-18-animation-sheet-workflow-design.md`
+
+```
+키프레임(투명 PNG) ─▶ 준비(캔버스·팔레트·배경색) ─▶ 구간별 첫·끝 프레임 영상(Wan 2.2)
+   ─▶ 이어 붙이기·N장 고르기 ─▶ 격자·팔레트 정리 + 축소 ─▶ 시트 / 프레임 / .aseprite
+```
+
+Unity `Assets/`에는 아무것도 쓰지 않는다. 결과는 ComfyUI output 폴더에만 생긴다.
+
+## 설치
+
+1. ComfyUI Desktop(v0.34 이상), ComfyUI-GGUF 커스텀 노드, Aseprite 1.3이 필요하다.
+2. 저장소 루트에서 아래 명령을 실행한다. `custom_nodes\ComfyUI-SpriteForge` 정션을 이 폴더로 연결하고, 모델 파일 상태를 표로 보여 준다.
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File Tools/SpriteForge/install.ps1
+   ```
+3. 모델 6개(약 28.8GB)를 내려받는다. 이미 있는 파일은 건너뛰고, 받은 뒤 크기를 검사한다.
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File Tools/SpriteForge/install.ps1 -Download
+   ```
+4. ComfyUI를 다시 시작한다. 노드 검색에 `SpriteForge`를 치면 노드 6개가 보인다.
+5. 이 작업 트리를 병합한 뒤에는 기본 체크아웃에서 `install.ps1 -Force`를 한 번 더 실행해 정션이 기본 체크아웃을 가리키게 한다.
+
+| 모델 | 폴더 | 크기 | 라이선스 |
+|---|---|---|---|
+| Wan2.2-I2V-A14B-HighNoise/LowNoise-Q4_K_M.gguf (QuantStack) | diffusion_models | 9.65GB ×2 | Apache-2.0 |
+| umt5_xxl_fp8_e4m3fn_scaled.safetensors | text_encoders | 6.74GB | Apache-2.0 |
+| wan_2.1_vae.safetensors | vae | 0.25GB | Apache-2.0 |
+| wan2.2_i2v_lightx2v_4steps_lora_v1_high/low_noise.safetensors | loras | 1.23GB ×2 | Apache-2.0 |
+
+정확한 URL과 바이트 수는 `models.json`에 있다.
+
+## 키프레임 준비 규칙
+
+- 투명 배경 PNG를 쓴다. 투명 픽셀이 없으면 오류가 난다. 알파 128 미만은 배경으로 본다.
+- 모든 키프레임은 **같은 크기**이고, 최종 프레임과 같은 캔버스(여백 포함, 발 위치 동일)로 그린다. 공격처럼 몸 밖으로 뻗는 동작은 여백을 미리 넉넉히 둔다.
+- 진짜 해상도 도트(예: 64×64)는 `input_cell = 1`로 둔다. AI로 만든 큰 도트풍 그림은 도트 한 칸의 px를 `input_cell`에 넣는다(예: 512×512에 칸 8px이면 8).
+- 반복 동작(대기, 달리기)은 `loop`을 켠다. 키프레임 1이 자동으로 마지막에 붙고, 시트에서는 중복 프레임을 뺀다. 이때 사용자 키프레임은 최대 4장이다.
+
+## 워크플로 사용법
+
+ComfyUI에서 `workflows/sprite_forge_wan22_flf.json`을 연다. 설치 후에는 ComfyUI 워크플로 목록에도 같은 이름으로 들어 있다.
+
+1. **키프레임 1·2** 노드에서 이미지를 올린다. 3~5장이 필요하면 키프레임 3~5 노드를 선택하고 Ctrl+B로 우회를 푼다.
+2. **동작 설정**의 `motion`에 동작을 영어로 쓴다(예: `the character swings a sword downward`). 고정 접미사(측면 도트 스프라이트, 고정 카메라, 단색 배경)는 자동으로 붙는다.
+3. **준비**에서 `loop`, `input_cell`, `grid`를 확인한다. report 출력에서 캔버스 크기와 경고를 볼 수 있다.
+4. **프레임 고르기**에서 `frames`(시트 프레임 수), **내보내기**에서 `name`, `fps`를 정하고 실행한다.
+5. 결과가 마음에 안 들면 `seed`나 `motion`만 바꿔 다시 실행한다.
+
+| 값 | 노드 | 기본 | 뜻 |
+|---|---|---|---|
+| `input_cell` | 준비 | 1 | 입력 이미지에서 도트 한 칸의 px |
+| `grid` | 준비 | 0(자동) | 영상에서 도트 한 칸의 px. 자동이면 짧은 변이 480px 이상이 되는 가장 작은 값 |
+| `loop` | 준비 | 끔 | 반복 동작 |
+| `max_colors` | 준비 | 64 | 키프레임 팔레트 최대 색 수 |
+| `motion` | 동작 설정 | — | 동작 설명(영어 권장) |
+| `seed` | 동작 설정 | 7(고정) | 구간 i는 seed + i를 쓴다 |
+| `segment_frames` | 동작 설정 | 33 | 구간당 영상 프레임(4n+1, 16fps) |
+| `frames` | 프레임 고르기 | 8 | 시트 총 프레임 수. 키프레임 자리는 항상 들어간다 |
+| `use_source_keyframes` | 프레임 고르기 | 켬 | 키프레임 자리에 영상 대신 원본 키프레임 사용 |
+| `despeckle` | 도트 정리 | 0.035 | 1칸짜리 잡티 합치기 강도(OKLab 거리) |
+| `name`, `fps` | 내보내기 | sprite, 12 | 출력 이름(ASCII 영숫자 `_` `-`), 재생 FPS |
+| `open_in_aseprite` | 내보내기 | 켬 | 끝나면 Aseprite로 연다 |
+
+## 출력
+
+`<ComfyUI output>/SpriteForge/<name>_<YYYYMMDD_HHMMSS>/`
+
+- `<name>_sheet.png`: 가로 한 줄 시트(프레임 크기 × N)
+- `frames/<name>-00.png …`: 개별 프레임
+- `<name>.aseprite`: 프레임 시간 1000/fps ms, 태그 `<name>`(반복이면 무한, 아니면 1회), 고정 팔레트
+- `raw/`: 고해상도 선택 프레임과 이어 붙인 영상(`<name>_stitched.webp`)
+- `manifest.json`: 키프레임 해시, 설정, 동작·시드, 팔레트, 프레임 선택, 흔들림 진단(경계 상자·무게중심·발 위치 변화), 모델 파일, 전체 프롬프트
+
+모든 불투명 픽셀은 팔레트 색이고, 알파는 0 또는 255다. 이 조건은 매번 검사한다.
+
+## 정리만 따로 하기 (ComfyUI 없이)
+
+이미 있는 고해상도 프레임 폴더나 가로 시트를 격자·팔레트로 정리한다.
+
+```powershell
+python Tools/SpriteForge/cli.py clean --frames <폴더> --grid 8 --name run --out <출력 기준 폴더>
+python Tools/SpriteForge/cli.py clean --sheet sheet.png --count 8 --grid 8 --name run --out <출력 기준 폴더> --palette keyframe.png --loop
+```
+
+numpy와 Pillow만 필요하다. RGB 입력은 `--background RRGGBB`(기본은 왼쪽 위 픽셀)를 배경으로 본다.
+
+## 개발
+
+```powershell
+py -3.12 -m venv Library/SpriteForge/venv
+Library/SpriteForge/venv/Scripts/python.exe -m pip install -r Tools/SpriteForge/requirements-dev.txt
+Library/SpriteForge/venv/Scripts/python.exe -m pytest Tools/SpriteForge -q
+py -3.12 Tools/SpriteForge/build_workflow.py                    # API JSON 다시 만들기
+py -3.12 Tools/SpriteForge/run_integration.py --case smoke      # ComfyUI 실행 중일 때, 모델 없이
+py -3.12 Tools/SpriteForge/run_integration.py --case attack --gpu-log
+```
+
+- `spriteforge/`는 numpy·Pillow만 쓰는 코어다. `nodes.py`만 torch·ComfyUI에 의존한다.
+- UI 워크플로(`sprite_forge_wan22_flf.json`)는 API JSON을 ComfyUI 프런트엔드(`app.loadApiJson`)로 불러와 저장한 것이다. 노드를 바꾸면 같은 방법으로 다시 만든다.
+
+## 성능 (RTX 3060 12GB, RAM 24GB)
+
+통합 실행 후 기록한다.

@@ -105,3 +105,9 @@ Release platforms, save requirements, localization and performance budget. Initi
 
 - 맵 길이 60, 출구 X=58, 추적 경계 0~60. 순찰병 X=24, 방패병 X=34, 드론 X=42, 포탑 X=50 각 1마리(총 4마리)가 목표다. 이전 180유닛/목표 10개 기록을 대체한다.
 - 발판 X=20/36/52의 3개. IntroConversation의 전방 카메라 X 종점은 20이다. 플레이어·안내 NPC·진입 구역·대사·적 튜닝은 유지한다.
+
+## 2026-11-18: SpriteForge 애니메이션 시트 도구
+
+- `Tools/SpriteForge/`: 도트풍 키프레임 2~5장을 Wan 2.2 첫·끝 프레임 영상으로 채운다. 결과를 격자·팔레트로 정리해 가로 시트, 개별 프레임, `.aseprite`로 만드는 ComfyUI 커스텀 노드와 워크플로다. 사용법은 `Tools/SpriteForge/README.md`에 있다.
+- Unity 바깥 도구다. Assets·씬·프리팹·임포트 설정을 바꾸지 않고, 결과는 ComfyUI output의 `SpriteForge/<name>_<시간>/`에만 쓴다. Unity로 가져오기(PPU, 피벗, Animator)는 수동이다.
+- 코어(`spriteforge/`)는 numpy·Pillow만 쓰고, pytest는 `Library/SpriteForge/venv`에서 돌린다. ComfyUI는 `custom_nodes\ComfyUI-SpriteForge` 정션으로 이 폴더를 불러온다.
