@@ -23,7 +23,7 @@ CASES = {
     "smoke": dict(keyframes=["Assets/Art/Idle/idle_v4_01.png", "Assets/Art/Idle/idle_v4_05.png"],
                   frames=4, smoke=True, loop=False, motion="smoke test"),
     "attack": dict(keyframes=["Assets/Art/Attack/AttackNomerl/attack_v7_punch_01.png",
-                              "Assets/Art/Attack/AttackNomerl/attack_v7_punch_05.png"],
+                              "Assets/Art/Attack/AttackNomerl/attack_v7_punch_03.png"],
                    frames=8, smoke=False, loop=False,
                    motion="the character throws a quick straight punch forward"),
     "loop": dict(keyframes=["Assets/Art/Idle/idle_v4_01.png", "Assets/Art/Idle/idle_v4_05.png"],

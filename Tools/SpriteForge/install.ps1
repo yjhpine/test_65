@@ -63,7 +63,7 @@ function Get-MissingModels($models) {
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         $part = "$($m.path).part"
         Write-Host "Downloading $($m.name) ..."
-        & curl.exe -L --fail --retry 5 -C - -o $part $m.url
+        & curl.exe -sS -L --fail --retry 5 -C - -o $part $m.url
         if ($LASTEXITCODE -ne 0) { throw "Download failed: $($m.name)" }
         $size = (Get-Item $part).Length
         if ($size -ne [int64]$m.bytes) { throw "Size mismatch for $($m.name): $size != $($m.bytes)" }
