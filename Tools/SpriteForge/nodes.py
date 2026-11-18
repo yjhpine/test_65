@@ -13,14 +13,18 @@ import folder_paths
 
 from .spriteforge.aseprite import find_aseprite
 from .spriteforge.clean import diagnose
+from .spriteforge.compat import alias_pixeloe
 from .spriteforge.export import validate_name
 from .spriteforge.job import export_result
 from .spriteforge.pipeline import MAX_KEYFRAMES, clean_frames, pick_frames, prepare
 from .spriteforge.prompts import DEFAULT_STYLE, NEGATIVE, compose_positive
+from .spriteforge.shrink import finish_downscaled
 
 CATEGORY = "SpriteForge"
 SEGMENTS = MAX_KEYFRAMES - 1
 MODEL_INPUTS = ("unet_name", "clip_name", "vae_name", "lora_name", "ckpt_name")
+
+alias_pixeloe()  # lets comfyui_essentials' 🔧 Pixelize run with pixeloe 0.1.x (see spriteforge/compat.py)
 
 
 def to_u8(t: torch.Tensor) -> np.ndarray:
@@ -34,11 +38,15 @@ def to_tensor(a: np.ndarray) -> torch.Tensor:
     return torch.from_numpy(a.astype(np.float32) / 255)
 
 
-def on_white(rgba: np.ndarray, scale: int = 1) -> np.ndarray:
+def on_color(rgba: np.ndarray, color, scale: int = 1) -> np.ndarray:
     rgba = np.asarray(rgba, np.uint8)
     a = rgba[..., 3:4].astype(np.float32) / 255
-    rgb = (rgba[..., :3] * a + 255 * (1 - a)).round().astype(np.uint8)
+    rgb = (rgba[..., :3] * a + np.asarray(color, np.float32) * (1 - a)).round().astype(np.uint8)
     return np.repeat(np.repeat(rgb, scale, axis=0), scale, axis=1)
+
+
+def on_white(rgba: np.ndarray, scale: int = 1) -> np.ndarray:
+    return on_color(rgba, (255, 255, 255), scale)
 
 
 class SpriteForgeKeyframe:
@@ -176,8 +184,9 @@ class SpriteForgeClean:
             "despeckle": ("FLOAT", {"default": 0.035, "min": 0.0, "max": 0.2, "step": 0.005}),
         }}
 
-    RETURN_TYPES = ("SF_FRAMES", "IMAGE", "STRING")
-    RETURN_NAMES = ("frames", "preview", "diagnostics")
+    RETURN_TYPES = ("SF_FRAMES", "IMAGE", "STRING", "IMAGE")
+    RETURN_NAMES = ("frames", "preview", "diagnostics", "image")
+    OUTPUT_TOOLTIPS = ("", "", "", "정리한 프레임을 배경색 위에 놓은 원래 크기 이미지. 다운스케일 노드에 연결한다")
     FUNCTION = "run"
     CATEGORY = CATEGORY
 
@@ -187,7 +196,29 @@ class SpriteForgeClean:
         frames = clean_frames(spec, list(to_u8(picked)), despeckle, exact=exact)
         slots = [i for i, p in enumerate(info) if p["keyframe"] is not None]
         preview = np.stack([on_white(f, 4) for f in frames])
-        return (frames, to_tensor(preview), json.dumps(diagnose(frames, slots)))
+        image = np.stack([on_color(f, spec.background) for f in frames])
+        return (frames, to_tensor(preview), json.dumps(diagnose(frames, slots)), to_tensor(image))
+
+
+class SpriteForgeDownscaled:
+    """Frames back from a downscale node: snap to the run palette, key the background, tidy stray pixels."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "spec": ("SF_SPEC",), "image": ("IMAGE", {"tooltip": "다운스케일 노드가 줄인 프레임 (배경색 위)"}),
+            "tidy": ("BOOLEAN", {"default": True, "tooltip": "외톨이 점·구멍·어중간한 색 한 점 정리"}),
+        }}
+
+    RETURN_TYPES = ("SF_FRAMES", "IMAGE")
+    RETURN_NAMES = ("frames", "preview")
+    FUNCTION = "run"
+    CATEGORY = CATEGORY
+
+    def run(self, spec, image, tidy):
+        frames = finish_downscaled(list(to_u8(image)), spec.palette, spec.background, tidy)
+        preview = np.stack([on_white(f, 4) for f in frames])
+        return (frames, to_tensor(preview))
 
 
 class SpriteForgeExport:
@@ -240,6 +271,7 @@ NODE_CLASS_MAPPINGS = {
     "SpriteForgeMotion": SpriteForgeMotion,
     "SpriteForgeSample": SpriteForgeSample,
     "SpriteForgeClean": SpriteForgeClean,
+    "SpriteForgeDownscaled": SpriteForgeDownscaled,
     "SpriteForgeExport": SpriteForgeExport,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -248,5 +280,6 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "SpriteForgeMotion": "SpriteForge · 동작 설정",
     "SpriteForgeSample": "SpriteForge · 프레임 고르기",
     "SpriteForgeClean": "SpriteForge · 도트 정리",
+    "SpriteForgeDownscaled": "SpriteForge · 축소 정리",
     "SpriteForgeExport": "SpriteForge · 내보내기",
 }

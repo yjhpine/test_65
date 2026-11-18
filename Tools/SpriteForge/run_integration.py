@@ -50,7 +50,7 @@ def run(case: str, server: str, input_dir: Path, gpu_log: bool, overrides: dict 
         names.append(dst_name)
     api = build_api(names, name=case, motion=spec["motion"], loop=spec["loop"], frames=spec["frames"],
                     smoke=spec["smoke"], open_in_aseprite=False,
-                    **{k: spec[k] for k in ("seed", "grid", "segment_frames", "shift", "style", "lora_strength")
+                    **{k: spec[k] for k in ("seed", "grid", "segment_frames", "shift", "style", "lora_strength", "downscale")
                        if k in spec})
     segments = len(names) - 1 + (1 if spec["loop"] else 0)
     log = None

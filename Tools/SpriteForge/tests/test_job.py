@@ -33,3 +33,14 @@ def test_export_result_opens_aseprite_when_asked(tmp_path):
 def test_export_result_does_not_open_when_off(tmp_path):
     out_dir, _, calls = run_export(tmp_path, False)
     assert calls == [] and (out_dir / "job.aseprite").is_file()
+
+
+def test_export_records_the_size_of_the_frames_it_wrote(tmp_path):
+    p = prepare([make_sprite(), make_sprite_b()])
+    segs = [fake_segment(p.keyframes[0], p.keyframes[1], 9)]
+    picked, stitched, picks = pick_frames(p, segs, 4)
+    frames = [f[::2, ::2] for f in clean_frames(p, picked)]   # what a downscale step hands over
+    _, written = export_result(p, frames, picked, stitched, picks, [], {"motion": "x"}, name="small", fps=12,
+                               out_base=tmp_path, exe=EXE, open_after=False)
+    manifest = json.loads(written["manifest"].read_text(encoding="utf-8"))
+    assert manifest["settings"]["output_frame"] == [8, 8]

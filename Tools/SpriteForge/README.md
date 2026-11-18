@@ -5,14 +5,15 @@
 
 ```
 키프레임(투명 PNG) ─▶ 준비(캔버스·팔레트·배경색) ─▶ 구간별 첫·끝 프레임 영상(Wan 2.2)
-   ─▶ 이어 붙이기·N장 고르기 ─▶ 격자·팔레트 정리 + 축소 ─▶ 시트 / 프레임 / .aseprite
+   ─▶ 이어 붙이기·N장 고르기 ─▶ 격자·팔레트 정리 ─▶ 다운스케일(🔧 Pixelize) ─▶ 축소 정리
+   ─▶ 시트 / 프레임 / .aseprite
 ```
 
 Unity `Assets/`에는 아무것도 쓰지 않는다. 결과는 ComfyUI output 폴더에만 생긴다.
 
 ## 설치
 
-1. ComfyUI Desktop(v0.34 이상), ComfyUI-GGUF 커스텀 노드, Aseprite 1.3이 필요하다.
+1. ComfyUI Desktop(v0.34 이상), ComfyUI-GGUF·comfyui_essentials 커스텀 노드(다운스케일에 essentials의 `🔧 Pixelize`와 pixeloe를 씀), Aseprite 1.3이 필요하다.
 2. 저장소 루트에서 아래 명령을 실행한다. `custom_nodes\ComfyUI-SpriteForge` 정션을 이 폴더로 연결하고, 모델 파일 상태를 표로 보여 준다.
    ```powershell
    powershell -ExecutionPolicy Bypass -File Tools/SpriteForge/install.ps1
@@ -28,7 +29,7 @@ Unity `Assets/`에는 아무것도 쓰지 않는다. 결과는 ComfyUI output �
    ComfyUI가 그 폴더를 보게 하려면 같은 폴더의 `extra_model_paths.yaml`을 등록한다. 둘 중 하나를 쓴다.
    - 실행 인자에 `--extra-model-paths-config D:\test_65\ComfyUI-Models\extra_model_paths.yaml`을 추가한다.
    - 그 파일 내용을 `<ComfyUI 설치>\ComfyUI\extra_model_paths.yaml`에 붙여 넣는다. Comfy Desktop도 이 파일을 읽는다.
-4. ComfyUI를 다시 시작한다. 노드 검색에 `SpriteForge`를 치면 노드 6개가 보인다.
+4. ComfyUI를 다시 시작한다. 노드 검색에 `SpriteForge`를 치면 노드 7개가 보인다.
 5. 이 작업 트리를 병합한 뒤에는 기본 체크아웃에서 `install.ps1 -Force`를 한 번 더 실행해 정션이 기본 체크아웃을 가리키게 한다.
 
 | 모델 | 폴더 | 크기 | 라이선스 |
@@ -55,6 +56,7 @@ ComfyUI에서 `workflows/sprite_forge_wan22_flf.json`을 연다. 설치 후에�
 2. **동작 설정**의 `motion`에 동작을 영어로 쓴다(예: `the character swings a sword downward`). `style`은 motion 뒤에 붙는 공통 문구다. 기본값은 측면 도트 스프라이트, 고정 카메라, 단색 배경이다. 캐릭터 시점이 다르면 여기서 고친다(예: `side view` → `three-quarter view facing left`).
 3. **준비**에서 `loop`, `input_cell`, `grid`를 확인한다. report 출력에서 캔버스 크기와 경고를 볼 수 있다.
 4. **프레임 고르기**에서 `frames`(시트 프레임 수), **내보내기**에서 `name`, `fps`를 정하고 실행한다.
+   최종 크기는 **다운스케일 (Pixelize)**의 `target_size`(기본 64, 긴 변 px)다. 원래 크기 그대로 받으려면 이 노드를 선택하고 Ctrl+B로 우회한다. **축소 정리**는 그대로 두면 된다.
 5. 결과가 마음에 안 들면 `seed`나 `motion`만 바꿔 다시 실행한다.
 
 | 값 | 노드 | 기본 | 뜻 |
@@ -70,6 +72,10 @@ ComfyUI에서 `workflows/sprite_forge_wan22_flf.json`을 연다. 설치 후에�
 | `frames` | 프레임 고르기 | 8 | 시트 총 프레임 수. 키프레임 자리는 항상 들어간다 |
 | `use_source_keyframes` | 프레임 고르기 | 켬 | 키프레임 자리에 영상 대신 원본 키프레임 사용 |
 | `despeckle` | 도트 정리 | 0.035 | 1칸짜리 잡티 합치기 강도(OKLab 거리) |
+| `target_size` | 다운스케일 (Pixelize) | 64 | 줄인 뒤 긴 변 px(8의 배수) |
+| `downscale_mode`, `thickness` | 다운스케일 (Pixelize) | contrast, 1 | 대비 기준으로 칸 색을 고르고, 외곽선을 1칸 두께로 살린다 |
+| `upscale` | 다운스케일 (Pixelize) | 끔 | 켜면 원래 크기로 다시 키워 버린다. 끈 채로 둔다 |
+| `tidy` | 축소 정리 | 켬 | 팔레트에 다시 맞춘 뒤 외톨이 점·구멍·어중간한 색 한 점을 정리. 눈처럼 주변과 뚜렷이 다른 한 점은 남긴다 |
 | `name`, `fps` | 내보내기 | sprite, 12 | 출력 이름(ASCII 영숫자 `_` `-`), 재생 FPS |
 | `open_in_aseprite` | 내보내기 | 켬 | 끝나면 Aseprite로 연다 |
 
@@ -77,11 +83,11 @@ ComfyUI에서 `workflows/sprite_forge_wan22_flf.json`을 연다. 설치 후에�
 
 `<ComfyUI output>/SpriteForge/<name>_<YYYYMMDD_HHMMSS>/`
 
-- `<name>_sheet.png`: 가로 한 줄 시트(프레임 크기 × N)
+- `<name>_sheet.png`: 가로 한 줄 시트(프레임 크기 × N). 다운스케일을 쓰면 프레임 크기는 `target_size`다
 - `frames/<name>-00.png …`: 개별 프레임
 - `<name>.aseprite`: 프레임 시간 1000/fps ms, 태그 `<name>`(반복이면 무한, 아니면 1회), 고정 팔레트
 - `raw/`: 고해상도 선택 프레임과 이어 붙인 영상(`<name>_stitched.webp`)
-- `manifest.json`: 키프레임 해시, 설정, 동작·시드, 팔레트, 프레임 선택, 흔들림 진단(경계 상자·무게중심·발 위치 변화), 모델 파일, 전체 프롬프트
+- `manifest.json`: 키프레임 해시, 설정(실제 출력 프레임 크기 `output_frame` 포함), 동작·시드, 팔레트, 프레임 선택, 흔들림 진단(경계 상자·무게중심·발 위치 변화), 모델 파일, 전체 프롬프트
 
 모든 불투명 픽셀은 팔레트 색이고, 알파는 0 또는 255다. 이 조건은 매번 검사한다.
 
@@ -108,6 +114,7 @@ py -3.12 Tools/SpriteForge/run_integration.py --case attack --gpu-log
 ```
 
 - `spriteforge/`는 numpy·Pillow만 쓰는 코어다. `nodes.py`만 torch·ComfyUI에 의존한다.
+- comfyui_essentials의 `🔧 Pixelize`는 `pixeloe.pixelize`를 불러오는데, pixeloe 0.1.x는 이 함수를 `pixeloe.legacy.pixelize`로 옮겼다. 그대로면 노드가 `ModuleNotFoundError`로 멈춘다. SpriteForge가 로드될 때 옛 이름을 새 위치로 이어 준다(`spriteforge/compat.py`). 두 패키지의 파일은 고치지 않는다.
 - UI 워크플로(`sprite_forge_wan22_flf.json`)는 API JSON을 ComfyUI 프런트엔드(`app.loadApiJson`)로 불러와 저장한 것이다. 노드를 바꾸면 같은 방법으로 다시 만든다.
 
 ## 성능 (RTX 3060 12GB, RAM 24GB, 2026-11-18 측정)

@@ -14,7 +14,9 @@ SEGMENTS = 4
 # Output slots of SpriteForgePrepare / SpriteForgeMotion (see nodes.py RETURN_NAMES).
 PREP_SPEC, PREP_W, PREP_H, PREP_PALETTE, PREP_REPORT = 0, 1, 2, 3 + 2 * SEGMENTS, 4 + 2 * SEGMENTS
 MOTION_POS, MOTION_NEG, MOTION_LEN, MOTION_SETTINGS = 0, 1, 2, 3 + SEGMENTS
+CLEAN_IMAGE = 3  # SpriteForgeClean: frames on the chroma background, for a downscale node
 EXPORT_ID = "32"
+DOWNSCALE_MAX = 1024
 
 
 def prep_seg(i: int, end: bool) -> int:
@@ -29,9 +31,12 @@ def node(class_type: str, title: str, **inputs) -> dict:
 def build_api(keyframes: list[str], *, name: str, motion: str, loop: bool = False, frames: int = 8,
               seed: int = 7, segment_frames: int = 33, input_cell: int = 1, grid: int = 0, fps: int = 12,
               open_in_aseprite: bool = True, smoke: bool = False, shift: float = 5.0,
-              lora_strength: float = 1.0, style: str = DEFAULT_STYLE) -> dict:
+              lora_strength: float = 1.0, style: str = DEFAULT_STYLE, downscale: int = 0) -> dict:
+    """downscale: 0 keeps the cleaned frames; otherwise the long side of the sprite after 🔧 Pixelize."""
     if not 2 <= len(keyframes) <= 5:
         raise ValueError("2..5 keyframe file names")
+    if downscale and not (0 < downscale <= DOWNSCALE_MAX and downscale % 8 == 0):
+        raise ValueError(f"downscale must be 0 or a multiple of 8 up to {DOWNSCALE_MAX}")
     api = {}
     for i, image in enumerate(keyframes, 1):
         api[str(i)] = node("SpriteForgeKeyframe", f"키프레임 {i}", image=image)
@@ -54,7 +59,15 @@ def build_api(keyframes: list[str], *, name: str, motion: str, loop: bool = Fals
                      use_source_keyframes=True, **segments)
     api["31"] = node("SpriteForgeClean", "도트 정리", spec=["10", PREP_SPEC], picked=["30", 0],
                      picks=["30", 2], despeckle=0.035)
-    api[EXPORT_ID] = node("SpriteForgeExport", "내보내기", spec=["10", PREP_SPEC], frames=["31", 0],
+    final = ["31", 0]
+    if downscale:
+        api["37"] = node("PixelOEPixelize+", "다운스케일 (Pixelize)", image=["31", CLEAN_IMAGE],
+                         downscale_mode="contrast", target_size=downscale, patch_size=16, thickness=1,
+                         color_matching=True, upscale=False)
+        api["38"] = node("SpriteForgeDownscaled", "축소 정리", spec=["10", PREP_SPEC], image=["37", 0], tidy=True)
+        api["39"] = node("PreviewImage", "축소 결과 ×4", images=["38", 1])
+        final = ["38", 0]
+    api[EXPORT_ID] = node("SpriteForgeExport", "내보내기", spec=["10", PREP_SPEC], frames=final,
                           picked=["30", 0], stitched=["30", 1], picks=["30", 2], diagnostics=["31", 2],
                           motion_settings=["11", MOTION_SETTINGS], name=name, fps=fps,
                           open_in_aseprite=open_in_aseprite, aseprite_path="")
@@ -109,7 +122,7 @@ def _wan_segment(api: dict, i: int) -> list:
 
 def main() -> None:
     api = build_api(["keyframe_start.png", "keyframe_end.png"], name="sprite",
-                    motion="the character throws a quick straight punch forward")
+                    motion="the character throws a quick straight punch forward", downscale=64)
     out = HERE / "workflows" / "sprite_forge_wan22_flf.api.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(api, ensure_ascii=False, indent=2), encoding="utf-8")

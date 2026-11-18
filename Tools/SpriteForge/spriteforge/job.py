@@ -28,6 +28,7 @@ def export_result(prepared: Prepared, frames: list[np.ndarray], picked: list[np.
         "version": 1, "name": name, "created": datetime.now().isoformat(timespec="seconds"),
         "comfyui_version": comfy_version, "keyframe_sha256": prepared.keyframe_sha256,
         "settings": {"frame": [p.frame_w, p.frame_h], "grid": p.grid, "canvas": [p.canvas_w, p.canvas_h],
+                     "output_frame": [int(frames[0].shape[1]), int(frames[0].shape[0])] if frames else None,
                      "input_cell": prepared.input_cell, "loop": prepared.loop,
                      "max_colors_used": int(len(prepared.palette)), "frames": len(frames), "fps": fps},
         "motion": motion,

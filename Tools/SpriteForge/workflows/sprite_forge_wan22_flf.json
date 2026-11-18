@@ -2,7 +2,7 @@
   "id": "00000000-0000-0000-0000-000000000000",
   "revision": 0,
   "last_node_id": 83,
-  "last_link_id": 224,
+  "last_link_id": 229,
   "nodes": [
     {
       "id": 1,
@@ -412,7 +412,8 @@
           "links": [
             118,
             123,
-            126
+            126,
+            227
           ]
         },
         {
@@ -837,9 +838,7 @@
           "localized_name": "frames",
           "name": "frames",
           "type": "SF_FRAMES",
-          "links": [
-            127
-          ]
+          "links": null
         },
         {
           "localized_name": "preview",
@@ -855,6 +854,14 @@
           "type": "STRING",
           "links": [
             131
+          ]
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            225
           ]
         }
       ],
@@ -881,7 +888,7 @@
         250
       ],
       "flags": {},
-      "order": 39,
+      "order": 43,
       "mode": 0,
       "inputs": [
         {
@@ -894,7 +901,7 @@
           "localized_name": "frames",
           "name": "frames",
           "type": "SF_FRAMES",
-          "link": 127
+          "link": 228
         },
         {
           "localized_name": "picked",
@@ -3714,6 +3721,214 @@
       "properties": {
         "Node name for S&R": "VAEDecode"
       }
+    },
+    {
+      "id": 37,
+      "type": "PixelOEPixelize+",
+      "pos": [
+        2881.298635864258,
+        700
+      ],
+      "size": [
+        270,
+        178
+      ],
+      "flags": {},
+      "order": 40,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 225
+        },
+        {
+          "localized_name": "downscale_mode",
+          "name": "downscale_mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "downscale_mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "target_size",
+          "name": "target_size",
+          "type": "INT",
+          "widget": {
+            "name": "target_size"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "patch_size",
+          "name": "patch_size",
+          "type": "INT",
+          "widget": {
+            "name": "patch_size"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "thickness",
+          "name": "thickness",
+          "type": "INT",
+          "widget": {
+            "name": "thickness"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "color_matching",
+          "name": "color_matching",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "color_matching"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "upscale",
+          "name": "upscale",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "upscale"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            226
+          ]
+        }
+      ],
+      "title": "다운스케일 (Pixelize)",
+      "properties": {
+        "Node name for S&R": "PixelOEPixelize+"
+      },
+      "widgets_values": [
+        "contrast",
+        64,
+        16,
+        1,
+        true,
+        false
+      ],
+      "widgets_values_named": {
+        "downscale_mode": "contrast",
+        "target_size": 64,
+        "patch_size": 16,
+        "thickness": 1,
+        "color_matching": true,
+        "upscale": false
+      }
+    },
+    {
+      "id": 38,
+      "type": "SpriteForgeDownscaled",
+      "pos": [
+        3251.298635864258,
+        700
+      ],
+      "size": [
+        270,
+        78
+      ],
+      "flags": {},
+      "order": 41,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "spec",
+          "name": "spec",
+          "type": "SF_SPEC",
+          "link": 227
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 226
+        },
+        {
+          "localized_name": "tidy",
+          "name": "tidy",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "tidy"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "frames",
+          "name": "frames",
+          "type": "SF_FRAMES",
+          "links": [
+            228
+          ]
+        },
+        {
+          "localized_name": "preview",
+          "name": "preview",
+          "type": "IMAGE",
+          "links": [
+            229
+          ]
+        }
+      ],
+      "title": "축소 정리",
+      "properties": {
+        "Node name for S&R": "SpriteForgeDownscaled"
+      },
+      "widgets_values": [
+        true
+      ],
+      "widgets_values_named": {
+        "tidy": true
+      }
+    },
+    {
+      "id": 39,
+      "type": "PreviewImage",
+      "pos": [
+        3621.298635864258,
+        700
+      ],
+      "size": [
+        140,
+        26
+      ],
+      "flags": {},
+      "order": 42,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "이미지",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 229
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "title": "축소 결과 ×4",
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      }
     }
   ],
   "links": [
@@ -3828,14 +4043,6 @@
       32,
       0,
       "SF_SPEC"
-    ],
-    [
-      127,
-      31,
-      0,
-      32,
-      1,
-      "SF_FRAMES"
     ],
     [
       128,
@@ -4612,6 +4819,46 @@
       83,
       1,
       "VAE"
+    ],
+    [
+      225,
+      31,
+      3,
+      37,
+      0,
+      "IMAGE"
+    ],
+    [
+      226,
+      37,
+      0,
+      38,
+      1,
+      "IMAGE"
+    ],
+    [
+      227,
+      10,
+      0,
+      38,
+      0,
+      "SF_SPEC"
+    ],
+    [
+      228,
+      38,
+      0,
+      32,
+      1,
+      "SF_FRAMES"
+    ],
+    [
+      229,
+      38,
+      1,
+      39,
+      0,
+      "IMAGE"
     ]
   ],
   "groups": [],

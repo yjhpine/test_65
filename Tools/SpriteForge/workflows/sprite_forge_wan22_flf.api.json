@@ -740,6 +740,53 @@
       "title": "도트 정리"
     }
   },
+  "37": {
+    "class_type": "PixelOEPixelize+",
+    "inputs": {
+      "image": [
+        "31",
+        3
+      ],
+      "downscale_mode": "contrast",
+      "target_size": 64,
+      "patch_size": 16,
+      "thickness": 1,
+      "color_matching": true,
+      "upscale": false
+    },
+    "_meta": {
+      "title": "다운스케일 (Pixelize)"
+    }
+  },
+  "38": {
+    "class_type": "SpriteForgeDownscaled",
+    "inputs": {
+      "spec": [
+        "10",
+        0
+      ],
+      "image": [
+        "37",
+        0
+      ],
+      "tidy": true
+    },
+    "_meta": {
+      "title": "축소 정리"
+    }
+  },
+  "39": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "38",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "축소 결과 ×4"
+    }
+  },
   "32": {
     "class_type": "SpriteForgeExport",
     "inputs": {
@@ -748,7 +795,7 @@
         0
       ],
       "frames": [
-        "31",
+        "38",
         0
       ],
       "picked": [
