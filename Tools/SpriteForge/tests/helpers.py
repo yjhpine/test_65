@@ -56,3 +56,12 @@ def make_sprite() -> np.ndarray:
 def make_sprite_b() -> np.ndarray:
     """Same colors, different arm and leg pose."""
     return _render(SPRITE_B)
+
+
+def fake_segment(a: np.ndarray, b: np.ndarray, length: int, noise: float = 0.0, seed: int = 0) -> np.ndarray:
+    """Stand-in for a decoded video: linear blend a -> b plus optional Gaussian noise."""
+    t = np.linspace(0, 1, length, dtype=np.float32)[:, None, None, None]
+    frames = a.astype(np.float32)[None] * (1 - t) + b.astype(np.float32)[None] * t
+    if noise > 0:
+        frames += np.random.default_rng(seed).normal(0, noise, frames.shape)
+    return np.clip(np.rint(frames), 0, 255).astype(np.uint8)
