@@ -58,17 +58,30 @@ function Show-Models($models) {
 }
 
 function Get-MissingModels($models) {
+    # All missing files download at once (hidden windows, below-normal priority, resumable .part files).
+    $jobs = @()
     foreach ($m in ($models | Where-Object { -not $_.present })) {
-        $dir = Split-Path $m.path
-        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        New-Item -ItemType Directory -Force -Path (Split-Path $m.path) | Out-Null
         $part = "$($m.path).part"
         Write-Host "Downloading $($m.name) ..."
-        & curl.exe -sS -L --fail --retry 5 -C - -o $part $m.url
-        if ($LASTEXITCODE -ne 0) { throw "Download failed: $($m.name)" }
-        $size = (Get-Item $part).Length
-        if ($size -ne [int64]$m.bytes) { throw "Size mismatch for $($m.name): $size != $($m.bytes)" }
-        Move-Item -Force $part $m.path
+        $curlArgs = @('-sS', '-L', '--fail', '--retry', '5', '-C', '-', '-o', "`"$part`"", $m.url)
+        $p = Start-Process -FilePath 'curl.exe' -ArgumentList $curlArgs -WindowStyle Hidden -PassThru
+        $null = $p.Handle  # keep the handle so ExitCode is available after exit
+        try { $p.PriorityClass = 'BelowNormal' } catch {}
+        $jobs += [pscustomobject]@{ model = $m; part = $part; process = $p }
     }
+    $failed = @()
+    foreach ($j in $jobs) {
+        $j.process.WaitForExit()
+        $size = if (Test-Path $j.part) { (Get-Item $j.part).Length } else { 0 }
+        if ($j.process.ExitCode -ne 0 -or $size -ne [int64]$j.model.bytes) {
+            $failed += "$($j.model.name) (exit $($j.process.ExitCode), $size / $($j.model.bytes) bytes)"
+            continue
+        }
+        Move-Item -Force $j.part $j.model.path
+        Write-Host "Done $($j.model.name)"
+    }
+    if ($failed.Count) { throw ("Download failed; rerun -Download to resume: " + ($failed -join '; ')) }
 }
 
 if (-not $Check -and -not $Download) { Install-Junction }
