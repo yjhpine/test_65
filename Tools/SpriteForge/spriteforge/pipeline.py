@@ -1,6 +1,7 @@
 """Prepare keyframes -> pick sheet frames from segment videos -> clean to the palette."""
 from dataclasses import dataclass, field
 import hashlib
+from typing import Iterable
 
 import numpy as np
 
@@ -75,10 +76,15 @@ def pick_frames(prepared: Prepared, segments: list[np.ndarray], frames: int,
     return picked, stitched, picks
 
 
-def clean_frames(prepared: Prepared, picked: list[np.ndarray], despeckle: float = 0.035) -> list[np.ndarray]:
+def clean_frames(prepared: Prepared, picked: list[np.ndarray], despeckle: float = 0.035,
+                 exact: Iterable[int] = ()) -> list[np.ndarray]:
+    """Clean every picked canvas. Indices in `exact` are source keyframes: no despeckle,
+    so the user's own pixels come back unchanged."""
+    exact = set(exact)
     out = []
-    for canvas in picked:
-        frame = clean_frame(canvas, prepared.plan, prepared.palette, prepared.background, despeckle)
+    for i, canvas in enumerate(picked):
+        strength = 0.0 if i in exact else despeckle
+        frame = clean_frame(canvas, prepared.plan, prepared.palette, prepared.background, strength)
         validate_frame(frame, prepared.palette)
         out.append(frame)
     return out

@@ -8,7 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SEGMENTS = 4
 # Output slots of SpriteForgePrepare / SpriteForgeMotion (see nodes.py RETURN_NAMES).
-PREP_SPEC, PREP_W, PREP_H, PREP_PALETTE = 0, 1, 2, 3 + 2 * SEGMENTS
+PREP_SPEC, PREP_W, PREP_H, PREP_PALETTE, PREP_REPORT = 0, 1, 2, 3 + 2 * SEGMENTS, 4 + 2 * SEGMENTS
 MOTION_POS, MOTION_NEG, MOTION_LEN, MOTION_SETTINGS = 0, 1, 2, 3 + SEGMENTS
 EXPORT_ID = "32"
 
@@ -55,6 +55,8 @@ def build_api(keyframes: list[str], *, name: str, motion: str, loop: bool = Fals
                           open_in_aseprite=open_in_aseprite, aseprite_path="")
     api["33"] = node("PreviewImage", "팔레트", images=["10", PREP_PALETTE])
     api["34"] = node("PreviewImage", "정리 결과 ×4", images=["31", 1])
+    api["35"] = node("PreviewAny", "준비 report (경고 확인)", source=["10", PREP_REPORT])
+    api["36"] = node("PreviewImage", "고른 프레임 (정리 전, 원본 해상도)", images=["30", 0])
     return api
 
 

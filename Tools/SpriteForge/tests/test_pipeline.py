@@ -60,6 +60,16 @@ def test_pick_frames_rejects_mismatch():
         pick_frames(p, [np.zeros((33, 16, 16, 3), np.uint8)] * 2, 8)
 
 
+def test_keyframe_slots_keep_exact_source_pixels():
+    a = make_sprite()
+    a[7, 6] = (210, 40, 40, 255)          # hand-placed shade 0.02 OKLab from the surrounding red
+    p = prepare([a, B])
+    picked, _, picks = pick_frames(p, segs(p), 4, True)
+    exact = [i for i, pk in enumerate(picks) if pk.keyframe is not None]
+    out = clean_frames(p, picked, 0.035, exact=exact)
+    assert np.array_equal(out[0], a)
+
+
 def test_end_to_end_fake_video():
     p = prepare([A, B], loop=True)
     picked, stitched, picks = pick_frames(p, segs(p), 8)

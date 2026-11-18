@@ -1,5 +1,4 @@
 """ComfyUI wrappers around the spriteforge core. Only this file touches torch/folder_paths."""
-from datetime import datetime
 import hashlib
 import json
 import os
@@ -12,9 +11,10 @@ import torch
 
 import folder_paths
 
-from .spriteforge.aseprite import build_aseprite, find_aseprite, open_in_aseprite
+from .spriteforge.aseprite import find_aseprite
 from .spriteforge.clean import diagnose
-from .spriteforge.export import make_output_dir, validate_name, write_outputs
+from .spriteforge.export import validate_name
+from .spriteforge.job import export_result
 from .spriteforge.pipeline import MAX_KEYFRAMES, clean_frames, pick_frames, prepare
 
 CATEGORY = "SpriteForge"
@@ -164,7 +164,8 @@ class SpriteForgeSample:
                 raise ValueError(f"segment_{i} is not connected")
             videos.append(to_u8(video))
         picked, stitched, picks = pick_frames(spec, videos, frames, use_source_keyframes)
-        info = [{"index": p.index, "segment": p.segment, "keyframe": p.keyframe} for p in picks]
+        info = [{"index": p.index, "segment": p.segment, "keyframe": p.keyframe,
+                 "source": bool(use_source_keyframes and p.keyframe is not None)} for p in picks]
         return (to_tensor(np.stack(picked)), to_tensor(stitched), json.dumps(info))
 
 
@@ -182,8 +183,10 @@ class SpriteForgeClean:
     CATEGORY = CATEGORY
 
     def run(self, spec, picked, picks, despeckle):
-        frames = clean_frames(spec, list(to_u8(picked)), despeckle)
-        slots = [i for i, p in enumerate(json.loads(picks)) if p["keyframe"] is not None]
+        info = json.loads(picks)
+        exact = [i for i, p in enumerate(info) if p.get("source")]
+        frames = clean_frames(spec, list(to_u8(picked)), despeckle, exact=exact)
+        slots = [i for i, p in enumerate(info) if p["keyframe"] is not None]
         preview = np.stack([on_white(f, 4) for f in frames])
         return (frames, to_tensor(preview), json.dumps(diagnose(frames, slots)))
 
@@ -213,8 +216,6 @@ class SpriteForgeExport:
         exe = find_aseprite(aseprite_path or None)
         if exe is None:
             raise RuntimeError("Aseprite를 찾을 수 없습니다. aseprite_path에 Aseprite.exe 경로를 넣어 주세요")
-        out_dir = make_output_dir(Path(folder_paths.get_output_directory()), name)
-        p = spec.plan
         models = sorted({str(v) for node in (prompt or {}).values()
                          for k, v in node.get("inputs", {}).items() if k in MODEL_INPUTS})
         try:
@@ -222,23 +223,10 @@ class SpriteForgeExport:
             comfy_version = comfyui_version.__version__
         except ImportError:
             comfy_version = None
-        manifest = {
-            "version": 1, "name": name, "created": datetime.now().isoformat(timespec="seconds"),
-            "comfyui_version": comfy_version, "keyframe_sha256": spec.keyframe_sha256,
-            "settings": {"frame": [p.frame_w, p.frame_h], "grid": p.grid, "canvas": [p.canvas_w, p.canvas_h],
-                         "input_cell": spec.input_cell, "loop": spec.loop, "max_colors_used": int(len(spec.palette)),
-                         "frames": len(frames), "fps": fps},
-            "motion": json.loads(motion_settings),
-            "palette": ["%02x%02x%02x" % tuple(int(v) for v in c) for c in spec.palette],
-            "background": "%02x%02x%02x" % spec.background,
-            "picks": json.loads(picks), "diagnostics": json.loads(diagnostics), "warnings": spec.warnings,
-            "models": models, "prompt": prompt,
-        }
-        written = write_outputs(out_dir, name, frames, list(to_u8(picked)), to_u8(stitched), manifest)
-        sprite = build_aseprite(exe, written["frame_files"], out_dir / f"{name}.aseprite", fps, name,
-                                spec.palette, spec.loop)
-        if open_in_aseprite:
-            open_in_aseprite(exe, sprite)
+        out_dir, written = export_result(
+            spec, frames, list(to_u8(picked)), to_u8(stitched), json.loads(picks), json.loads(diagnostics),
+            json.loads(motion_settings), name=name, fps=fps, out_base=Path(folder_paths.get_output_directory()),
+            exe=exe, open_after=open_in_aseprite, prompt=prompt, comfy_version=comfy_version, models=models)
         preview_name = f"spriteforge_{uuid.uuid4().hex[:8]}.png"
         sheet = np.asarray(Image.open(written["sheet"]))
         Image.fromarray(on_white(sheet, 4)).save(Path(folder_paths.get_temp_directory()) / preview_name)

@@ -802,5 +802,29 @@
     "_meta": {
       "title": "정리 결과 ×4"
     }
+  },
+  "35": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "10",
+        12
+      ]
+    },
+    "_meta": {
+      "title": "준비 report (경고 확인)"
+    }
+  },
+  "36": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "30",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "고른 프레임 (정리 전, 원본 해상도)"
+    }
   }
 }

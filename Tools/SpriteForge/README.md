@@ -17,10 +17,17 @@ Unity `Assets/`에는 아무것도 쓰지 않는다. 결과는 ComfyUI output �
    ```powershell
    powershell -ExecutionPolicy Bypass -File Tools/SpriteForge/install.ps1
    ```
-3. 모델 6개(약 28.8GB)를 내려받는다. 이미 있는 파일은 건너뛰고, 받은 뒤 크기를 검사한다.
+3. 모델 6개(약 28.8GB)를 동시에 내려받는다. 이미 있는 파일은 건너뛰고, 끊긴 파일은 이어받으며, 받은 뒤 크기를 검사한다. 기본 위치는 Comfy Desktop 모델 폴더(`%LOCALAPPDATA%\Comfy-Desktop\ComfyUI-Shared\models`)이다.
    ```powershell
    powershell -ExecutionPolicy Bypass -File Tools/SpriteForge/install.ps1 -Download
    ```
+   다른 드라이브에 받으려면 `-ModelsRoot`를 준다. 이후 `-Check`나 `-Download`를 쓸 때도 같은 값을 넘긴다. 이 PC는 `D:\test_65\ComfyUI-Models`에 받아 두었다(`D:\` 바로 아래는 관리자 권한이 필요함).
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File Tools/SpriteForge/install.ps1 -Download -ModelsRoot D:\test_65\ComfyUI-Models
+   ```
+   ComfyUI가 그 폴더를 보게 하려면 같은 폴더의 `extra_model_paths.yaml`을 등록한다. 둘 중 하나를 쓴다.
+   - 실행 인자에 `--extra-model-paths-config D:\test_65\ComfyUI-Models\extra_model_paths.yaml`을 추가한다.
+   - 그 파일 내용을 `<ComfyUI 설치>\ComfyUI\extra_model_paths.yaml`에 붙여 넣는다. Comfy Desktop도 이 파일을 읽는다.
 4. ComfyUI를 다시 시작한다. 노드 검색에 `SpriteForge`를 치면 노드 6개가 보인다.
 5. 이 작업 트리를 병합한 뒤에는 기본 체크아웃에서 `install.ps1 -Force`를 한 번 더 실행해 정션이 기본 체크아웃을 가리키게 한다.
 
