@@ -544,7 +544,7 @@
       ],
       "size": [
         400,
-        300
+        354
       ],
       "flags": {},
       "order": 5,
@@ -556,6 +556,15 @@
           "type": "STRING",
           "widget": {
             "name": "motion"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "style",
+          "name": "style",
+          "type": "STRING",
+          "widget": {
+            "name": "style"
           },
           "link": null
         },
@@ -657,12 +666,14 @@
       },
       "widgets_values": [
         "the character throws a quick straight punch forward",
+        "2D pixel art game sprite, side view, the character stays in place, static camera, fixed framing, flat solid background, no camera movement, no zoom",
         7,
         "fixed",
         33
       ],
       "widgets_values_named": {
         "motion": "the character throws a quick straight punch forward",
+        "style": "2D pixel art game sprite, side view, the character stays in place, static camera, fixed framing, flat solid background, no camera movement, no zoom",
         "seed": 7,
         "control_after_generate": "fixed",
         "segment_frames": 33
@@ -1124,7 +1135,7 @@
       "type": "UnetLoaderGGUF",
       "pos": [
         100,
-        1720
+        1774
       ],
       "size": [
         270,
@@ -1170,7 +1181,7 @@
       "type": "UnetLoaderGGUF",
       "pos": [
         100,
-        1908
+        1962
       ],
       "size": [
         270,
@@ -1452,7 +1463,7 @@
       "type": "CLIPLoader",
       "pos": [
         100,
-        2096
+        2150
       ],
       "size": [
         270,
@@ -1522,7 +1533,7 @@
       "type": "VAELoader",
       "pos": [
         100,
-        2332
+        2386
       ],
       "size": [
         270,
