@@ -276,6 +276,20 @@ def finish_keyframe(rgb64: np.ndarray, palette: np.ndarray, bg=BG, tidy: bool = 
     return out
 
 
+def add_outline(rgba: np.ndarray, palette: np.ndarray) -> np.ndarray:
+    """A 1 px ring of the palette's darkest colour around the figure (4-neighbours), like a drawn sprite."""
+    rgba = np.asarray(rgba, np.uint8)
+    palette = np.asarray(palette, np.uint8).reshape(-1, 3)
+    ink = palette[int(np.argmin(oklab(palette.astype(np.float32) / 255)[:, 0]))]
+    op = rgba[..., 3] > 0
+    p = np.pad(op, 1)
+    ring = ~op & (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:])
+    out = rgba.copy()
+    out[ring, :3] = ink
+    out[ring, 3] = 255
+    return out
+
+
 def snap_to_ground(rgba: np.ndarray, settings: Settings) -> np.ndarray:
     """Move a finished frame vertically so its lowest opaque row is the ground row."""
     rows = np.nonzero(np.asarray(rgba)[..., 3].any(1))[0]

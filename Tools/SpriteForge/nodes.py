@@ -19,8 +19,8 @@ from .spriteforge.job import export_result
 from .spriteforge.pipeline import MAX_KEYFRAMES, clean_frames, pick_frames, prepare
 from .spriteforge.prompts import DEFAULT_STYLE, NEGATIVE, compose_positive
 from .spriteforge.shrink import finish_downscaled
-from .spriteforge.keyart import (align, character_palette, finish_keyframe, key_out, reference_canvas, score,
-                                 snap_to_ground)
+from .spriteforge.keyart import (add_outline, align, character_palette, finish_keyframe, key_out, reference_canvas,
+                                 score, snap_to_ground)
 from .spriteforge.keyfiles import input_name, key_paths, validate_folder
 from .spriteforge.keyprompt import DEFAULT_KEY_STYLE, compose_key_prompt
 from .spriteforge.poses import draw_guide, load_poses
@@ -384,6 +384,7 @@ class SpriteForgeKeyFinish:
             "pose": ("SF_POSE", {"tooltip": "땅을 딛는 포즈면 발바닥 줄을 땅 줄에 다시 맞춘다"}),
             "max_colors": ("INT", {"default": 32, "min": 1, "max": 64}),
             "tidy": ("BOOLEAN", {"default": True}),
+            "outline": ("BOOLEAN", {"default": True, "tooltip": "실루엣 바깥에 팔레트의 가장 어두운 색으로 1px 외곽선"}),
         }}
 
     RETURN_TYPES = ("SF_KEYFRAME", "IMAGE", "IMAGE")
@@ -391,13 +392,15 @@ class SpriteForgeKeyFinish:
     FUNCTION = "run"
     CATEGORY = KEY_CATEGORY
 
-    def run(self, image, palette_source, pose, max_colors, tidy):
+    def run(self, image, palette_source, pose, max_colors, tidy, outline):
         rgb64 = _single(image)
         c = POSE_SETTINGS.canvas
         if rgb64.shape[:2] != (c, c):
             raise ValueError(f"expected a {c}x{c} image from the downscale node, got {rgb64.shape[1]}x{rgb64.shape[0]}")
         palette = character_palette(_single(palette_source), max_colors)
         key = finish_keyframe(rgb64, palette, tidy=tidy)
+        if outline:
+            key = add_outline(key, palette)
         if pose.grounded:
             key = snap_to_ground(key, POSE_SETTINGS)
         strip = np.repeat(np.repeat(palette[None], 16, axis=0), 16, axis=1)

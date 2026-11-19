@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 
-from spriteforge.keyart import (BG, MIN_SCORE, align, character_palette, despill, drop_floor_shadow,
+from spriteforge.keyart import (BG, MIN_SCORE, add_outline, align, character_palette, despill, drop_floor_shadow,
                                 finish_keyframe, fit, key_out, reference_canvas, score, snap_to_ground)
 from spriteforge.poses import draw_guide, load_poses
 
@@ -185,6 +185,17 @@ def test_finished_keyframe_has_no_green_cast_and_background_stays_transparent():
     out = finish_keyframe(img, palette)
     assert out[0, 0, 3] == 0
     assert (out[20, 19, :3] == (30, 30, 35)).all()
+
+
+def test_outline_wraps_the_figure_in_the_darkest_palette_colour():
+    palette = np.array([(240, 230, 200), (20, 20, 28), (120, 60, 60)], np.uint8)
+    key = np.zeros((16, 16, 4), np.uint8)
+    key[6:9, 6:9] = (240, 230, 200, 255)
+    out = add_outline(key, palette)
+    assert (out[..., 3] == 255).sum() == 9 + 12               # 4-neighbour ring, corners left open
+    ring = (out[..., 3] == 255) & (key[..., 3] == 0)
+    assert (out[ring][:, :3] == (20, 20, 28)).all()
+    assert (out[6:9, 6:9] == key[6:9, 6:9]).all()
 
 
 def test_snap_puts_the_lowest_opaque_row_on_the_ground():

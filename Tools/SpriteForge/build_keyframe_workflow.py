@@ -72,7 +72,7 @@ def build_keyframe_api(turnaround: str, pose: str, *, character: str, seed: int 
         "30": node("SpriteForgeKeyFit", "배경 빼기·가이드 맞춤", image=["22", 0], pose=["5", 1]),
         "31": _pixelize("64px 축소", ["30", 0]),
         "32": node("SpriteForgeKeyFinish", "팔레트 맞춤", image=["31", 0], palette_source=["4", 0], pose=["5", 1],
-                   max_colors=max_colors, tidy=True),
+                   max_colors=max_colors, tidy=True, outline=True),
         KEY_SAVE_ID: node("SpriteForgeKeySave", "키프레임 저장", keyframe=["32", 0], raw=["22", 0], guide=["5", 0],
                           report=["30", 1], pose=["5", 1], character=character, seed=["6", 0], folder=folder,
                           publish=publish),

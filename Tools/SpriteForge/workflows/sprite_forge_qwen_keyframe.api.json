@@ -341,7 +341,8 @@
     1
    ],
    "max_colors": 32,
-   "tidy": true
+   "tidy": true,
+   "outline": true
   }
  },
  "60": {

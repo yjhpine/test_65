@@ -59,6 +59,7 @@ def test_fit_then_pixelize_then_finish_with_the_turnaround_palette_then_save():
     assert fin["inputs"]["palette_source"] == [pix[ref], 0]
     guide, _ = one(api, "SpriteForgePoseGuide")
     assert fin["inputs"]["pose"] == [guide, 1]                 # grounded poses get their soles snapped
+    assert fin["inputs"]["outline"] is True
     for k in pix.values():
         p = api[k]["inputs"]
         assert (p["target_size"], p["patch_size"], p["upscale"]) == (64, 16, False)
