@@ -29,7 +29,7 @@ Unity `Assets/`에는 아무것도 쓰지 않는다. 결과는 ComfyUI output �
    ComfyUI가 그 폴더를 보게 하려면 같은 폴더의 `extra_model_paths.yaml`을 등록한다. 둘 중 하나를 쓴다.
    - 실행 인자에 `--extra-model-paths-config D:\test_65\ComfyUI-Models\extra_model_paths.yaml`을 추가한다.
    - 그 파일 내용을 `<ComfyUI 설치>\ComfyUI\extra_model_paths.yaml`에 붙여 넣는다. Comfy Desktop도 이 파일을 읽는다.
-4. ComfyUI를 다시 시작한다. 노드 검색에 `SpriteForge`를 치면 노드 7개가 보인다.
+4. ComfyUI를 다시 시작한다. 노드 검색에 `SpriteForge`를 치면 노드 13개가 보인다(영상 공정 7개, 4면도 키프레임 6개).
 5. 이 작업 트리를 병합한 뒤에는 기본 체크아웃에서 `install.ps1 -Force`를 한 번 더 실행해 정션이 기본 체크아웃을 가리키게 한다.
 
 | 모델 | 폴더 | 크기 | 라이선스 |
@@ -78,6 +78,59 @@ ComfyUI에서 `workflows/sprite_forge_wan22_flf.json`을 연다. 설치 후에�
 | `tidy` | 축소 정리 | 켬 | 팔레트에 다시 맞춘 뒤 외톨이 점·구멍·어중간한 색 한 점을 정리. 눈처럼 주변과 뚜렷이 다른 한 점은 남긴다 |
 | `name`, `fps` | 내보내기 | sprite, 12 | 출력 이름(ASCII 영숫자 `_` `-`), 재생 FPS |
 | `open_in_aseprite` | 내보내기 | 켬 | 끝나면 Aseprite로 연다 |
+
+## 4면도에서 키프레임 만들기 (Qwen-Image-Edit-2511)
+
+설계: `Docs/superpowers/specs/2026-11-19-turnaround-keyframes-design.md`
+
+캐릭터 4면도(LEFT·RIGHT·FRONT·BACK 가로 배치) 한 장에서 애님별 키프레임을 만들고, 위의 영상 공정까지 이어서 돌린다. 키프레임은 4면도를 직접 참조해서 그리므로 캐릭터가 틀어지지 않게 하려는 것이다.
+
+```
+4면도 ─▶ 면 찾기(옆·앞) ─┬─▶ Qwen-Image-Edit 2511 (옆·앞·포즈 가이드 참조, 1024² 초록 배경) ─▶ 배경 빼기·가이드 맞춤·정렬
+                          │      ─▶ 🔧 Pixelize 64px ─▶ 캐릭터 팔레트에 맞춤 ─▶ 키프레임 PNG (input/sf_<캐릭터>_<포즈>.png)
+                          └─▶ 옆모습을 선 자세 크기로 ─▶ 🔧 Pixelize ─▶ 캐릭터 팔레트(최대 32색)
+키프레임 ─▶ (모델 내리기) ─▶ 애님마다 위의 Wan 2.2 영상 공정 ─▶ 시트·프레임·.aseprite
+```
+
+- 포즈는 `data/poses.json`(OpenPose 18점, 64px 스프라이트 좌표, 옆모습 오른쪽 방향, 4면도 비율 키 45px, 발바닥 y=58), 애님은 `data/anims.json`(키프레임 포즈, 반복, 프레임 수, 구간 프레임, 동작 문구)에 있다. 지금은 프로젝트 `Assets/Art`의 애님 9개와 같은 이름·프레임 수다.
+- 추가 모델 4개(약 23GB, 모두 Apache-2.0)는 `models.json`의 `qwen_*` 항목이다. `install.ps1 -Download -ModelsRoot D:\test_65\ComfyUI-Models`로 받는다.
+
+| 모델 | 폴더 | 크기 |
+|---|---|---|
+| qwen-image-edit-2511-Q4_K_M.gguf (unsloth) | diffusion_models | 12.84GB |
+| qwen_2.5_vl_7b_fp8_scaled.safetensors (Comfy-Org) | text_encoders | 9.38GB |
+| qwen_image_vae.safetensors (Comfy-Org) | vae | 0.25GB |
+| Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors (lightx2v) | loras | 0.85GB |
+
+**한 번에 (권장)** — ComfyUI가 떠 있을 때:
+
+```powershell
+python Tools/SpriteForge/make_character.py --turnaround <4면도 이미지> --character hoodie
+python Tools/SpriteForge/make_character.py --turnaround <4면도> --character hoodie --anims Idle,Walk --keyframes-only
+python Tools/SpriteForge/make_character.py --turnaround <4면도> --character hoodie --result <결과 폴더> --use punch=1
+```
+
+- 포즈마다 후보 `--candidates`장(기본 2, 시드 seed, seed+1 …)을 만들고 가이드 맞춤 점수가 높은 쪽을 쓴다. 다른 후보를 쓰려면 `--use 포즈=번호`(0부터)로 다시 실행한다. 그 포즈를 쓰는 애님만 다시 만든다.
+- 중간에 끊기면 `--result <결과 폴더>`로 다시 실행한다. 끝난 키프레임·애님은 건너뛴다.
+- Aseprite는 열지 않는다. Unity 프로젝트에는 쓰지 않는다.
+
+**화면에서 포즈 하나씩** — `workflows/sprite_forge_qwen_keyframe.json`을 연다(API 형식은 `.api.json`). 4면도를 올리고 **포즈 가이드**에서 포즈를 고른 뒤 실행한다. **키프레임 저장**이 `publish`면 결과가 input 폴더에 `sf_<캐릭터>_<포즈>.png`로 저장되어, 영상 워크플로의 키프레임 칸에서 바로 고를 수 있다.
+
+| 노드 | 하는 일 |
+|---|---|
+| SpriteForge · 4면도 | 배경과 다른 큰 덩어리를 왼쪽부터 면 이름에 붙이고 옆(`side`)·앞(`front`) 면을 잘라 낸다. 글자·안내선은 무시한다 |
+| SpriteForge · 팔레트 기준 | 옆모습을 선 자세 크기·발 위치로 초록 캔버스에 놓는다. Pixelize로 줄여 캐릭터 팔레트를 뽑는 데 쓴다 |
+| SpriteForge · 포즈 가이드 | 포즈의 막대 인형(1024²)과 프롬프트(포즈 설명 + `style`)를 만든다 |
+| SpriteForge · 키프레임 맞춤 | 초록 배경을 빼고, 가이드와 겹치는 정도(`coverage`)·키 비율을 재고, 땅을 딛는 포즈는 발바닥을 땅 줄에, 공중 포즈는 가이드와 가장 많이 겹치는 자리에 옮긴다. 많이 옮겼거나 포즈·크기가 다르면 경고를 report에 남긴다 |
+| SpriteForge · 키프레임 마무리 | 64px 그림을 캐릭터 팔레트에 맞추고 배경을 투명으로 바꾼다. 땅을 딛는 포즈는 발바닥 줄을 다시 맞춘다 |
+| SpriteForge · 키프레임 저장 | output 아래에 키프레임·생성 원본·가이드·점수를 저장하고, `publish`면 input에도 저장한다 |
+
+결과 폴더 `<ComfyUI output>/SpriteForge/<캐릭터>_<시각>/`:
+
+- `keyframes/<포즈>.png`(고른 키프레임), `keyframes/<포즈>/seed<N>.png · seed<N>_raw.png · seed<N>.json · guide.png`(후보 전부)
+- `overview/keyframes.png`(모든 포즈 ×4), `overview/<애님>.gif`, `overview/<애님>_compare.png`(위: 프로젝트 원본, 아래: 새 결과)
+- `index.json`(포즈별 고른 시드·점수·경고, 애님별 영상 결과 폴더, 걸린 시간·최대 VRAM), `manifest.json`(4면도 해시, 설정, 데이터 파일 해시, 모델)
+- 애님 영상 결과는 평소처럼 `SpriteForge/<캐릭터>_<애님>_<시각>/`에 생긴다.
 
 ## 출력
 
