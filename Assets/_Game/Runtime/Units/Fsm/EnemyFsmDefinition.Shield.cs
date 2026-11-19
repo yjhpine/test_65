@@ -47,7 +47,9 @@ namespace ActionPlatformer.Units.Fsm
                 return c.Ground.IsGrounded && !c.Ground.IsForcedMoving ? c.Dash : c.Recover;
             }
             // A shield unit is knocked out of any action, shield down, until it lands; the attack is not resumed.
-            public IFsmState OnInterrupt(EnemyPhase phase) => phase != EnemyPhase.Reacting ? c.React : null;
+            // A dead unit ignores it: the killing blow's own interrupt must not restart the death delay via Reacting.
+            public IFsmState OnInterrupt(EnemyPhase phase) =>
+                phase != EnemyPhase.Reacting && phase != EnemyPhase.Death ? c.React : null;
             public void TickRecovery() { }
         }
     }

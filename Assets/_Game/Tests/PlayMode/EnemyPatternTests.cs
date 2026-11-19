@@ -150,6 +150,21 @@ namespace ActionPlatformer.Tests
             Tick(.02f); Assert.That(enemy.gameObject.activeSelf, Is.False);
         }
 
+        // A killing blow that also interrupts (launch/slam/emerge/shockwave) must not pull the unit back out of Death
+        // into Reacting, which would restart the death delay and its dissolve.
+        [UnityTest] public IEnumerator ShieldKilledByInterruptingHitKeepsItsDeathDelay()
+        {
+            yield return Spawn("ShieldSoldier", Vector2.right);
+            Tick(); Tick(.2f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing));
+            Health.ApplyDamage(1000, Combat.Center + Vector2.left, true, true);
+            Assert.That(Health.IsAlive, Is.False);
+            Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Death));
+            Tick(.3f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Death), "The killing blow's interrupt is ignored once dead.");
+            Assert.That(SampleShield("Death", "DeathDissolve").name, Is.EqualTo("06"), "The dissolve keeps running from the first frame.");
+            Tick(.29f); Assert.That(enemy.gameObject.activeSelf, Is.True);
+            Tick(.02f); Assert.That(enemy.gameObject.activeSelf, Is.False, "Deactivated on the original 0.6 s death delay.");
+        }
+
         [UnityTest] public IEnumerator ShieldBlocksTheWholeFrontButNotBehindOrDirectlyAboveOrBelow()
         {
             yield return Spawn("ShieldSoldier",Vector2.left);

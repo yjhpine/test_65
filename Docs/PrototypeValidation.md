@@ -1153,5 +1153,13 @@ MovementLab Play Mode에서 IPlayerInputSource를 통한 입력으로 추가 확
 - 기준선(리팩토링 전, 같은 배치 방식): EditMode 144, PlayMode 471(배치 실패 10개). 최종: EditMode 152/152(+8: `UnitSerializationTests` 2·`EnemyBeamTests` 3·`TelegraphUrgencyTests` 3), PlayMode 497/503(+32: `EnemySharedRuleTests` 15·`PlayerTargetingTests` 10·`UnitPhysics2DTests` 4·`EnemyPatternTests` 3). 총 개수는 예상(152/503)과 같다.
 - PlayMode 실패 6개는 모두 기준선 실패 10개에 들어 있다: `BossPatternTests.ChargeFollowsFixedDirectionAndHitsOnce`, `BossPatternTests.MeleeMultiHitStrikesEachSwingSeparately`, `CutsceneTests.BubbleFollowsAnchor…`, `CutsceneTests.VirtualKeyboard…`, `OutGameFlowTests.NewGameOverExistingProgress…`, `OutGameFlowTests.TitleWithoutSavesOffersNewGame…`. 기준선의 나머지 4개(`PlayerGlitchCombatTests.LateRecoveryInput…`, `RangedEnemyTests.FixedDomain…`, `StageFlowTests.StartsPlayable…`, `UnitCombatFsmTests.DeathAnimation…`)는 이번 실행에서 통과했다(느린 배치에서만 실패하는 타이밍 검사). 기준선 밖 실패가 없어 재실행하지 않았다.
 - 배치로 확인하지 못한 것: `BossPatternTests` 돌진·근접 명중 검사(리팩토링 전 코드에서도 배치에서 실패), `RangedEnemyTests`(간헐 실패), `CutsceneTests` 2개, EnemyTest 씬의 예고(위험구역) 모양(배치에서는 캡처 없음). 동률 테스트(`PatternAndBossTieBreakByInstanceId`)는 타이브레이크를 지워도 통과해(Physics2D가 InstanceID 낮은 쪽을 먼저 돌려줌) 문서 수준 검사다.
-- 남긴 후보 버그(고치지 않음): 방패병이 끊는 타격에 맞고 그 타격으로 죽으면 Death → Reacting → Death로 가며 사망 지연·애니메이션이 약 2틱 늦게 다시 시작한다(`EnemyFsmDefinition.Shield.cs` OnInterrupt, 리팩토링 전부터).
+- 남긴 후보 버그: 방패병이 끊는 타격에 맞고 그 타격으로 죽으면 Death → Reacting → Death로 가며 사망 지연·애니메이션이 약 2틱 늦게 다시 시작한다(`EnemyFsmDefinition.Shield.cs` OnInterrupt, 리팩토링 전부터). 같은 날 수정했다(아래 절).
 - 열린 Editor 전체 실행·Play Mode 수동 확인·스탠드얼론 빌드는 하지 않았다.
+
+## 2026-11-19 — 방패병 사망 버그 수정 (배치 모드)
+
+- 증상: 방패병·전면 방패병이 끊는 타격(띄우기·내려찍기·출현·충격파)으로 죽으면 다음 틱에 그 타격의 끊기가 처리돼 Death → Reacting → Death로 가며 사망 지연(0.6초)과 디졸브가 약 2틱 늦게 처음부터 다시 시작했다.
+- 수정: `EnemyFsmDefinition.Shield.cs`의 `OnInterrupt`가 Death 중에는 null을 돌려준다(Reacting 중 무시와 같은 방식). 다른 적 FSM은 이미 Death를 먼저 처리한다.
+- RED: 새 테스트 `EnemyPatternTests.ShieldKilledByInterruptingHitKeepsItsDeathDelay`가 수정 전 코드에서 "Expected: Death But was: Reacting"으로 실패했다.
+- GREEN: `EnemyPatternTests`·`EnemySharedRuleTests`·`AttackZoneTests`·`EnemyHitVisualTests`·`PlayerGlitchCombatTests` 202개 중 201개 통과. 실패 1개(`PlayerGlitchCombatTests.AirAttackHoversAtItsStartPositionThenDescendsAndHits`, 순찰 돼지 대상·방패병 무관)는 클래스 재실행에서 150/150 통과해 배치 모드 간헐 실패로 판단했다.
+- 환경: Editor가 닫혀 있고 사용자가 게임 중이라 창 없는 배치 모드(낮은 우선순위)로 실행했다.
