@@ -85,7 +85,7 @@ namespace ActionPlatformer.Units.Features
             if (stateSource.DomainActive)
             {
                 field.Show(stateSource.DomainCenterNow, stateSource.DomainSize, 0f, 1f);
-                if (settings.Attack == RangedAttack.FixedDomain) Strip(link, stateSource.Center, stateSource.DomainCenterNow, .08f, 1f);
+                if (settings.Attack == RangedAttack.FixedDomain) link.ShowSegment(stateSource.Center, stateSource.DomainCenterNow, .08f, 1f);
             }
             switch (state.Phase)
             {
@@ -112,7 +112,7 @@ namespace ActionPlatformer.Units.Features
                     for (int i = 0; i < stateSource.ShotCount; i++)
                     {
                         var path = stateSource.ShotPath(stateSource.ShotDirection(state.Aim, i));
-                        Strip(telegraph[i], path.Start, path.End, path.Width, urgency);
+                        telegraph[i].ShowSegment(path.Start, path.End, path.Width, urgency);
                     }
                     break;
                 case RangedAttack.Mortar:
@@ -120,7 +120,7 @@ namespace ActionPlatformer.Units.Features
                     // The drop column and the blast's above-ground half at the fixed landing point.
                     Vector2 land = state.LandingPoint;
                     if (float.IsNaN(land.y)) land = center + Vector2.down * settings.DetectionRange;
-                    Strip(telegraph[0], center, land, settings.ShotRadius * 2f, urgency);
+                    telegraph[0].ShowSegment(center, land, settings.ShotRadius * 2f, urgency);
                     if (!float.IsNaN(state.LandingPoint.y))
                         telegraph[1].Show(land + Vector2.up * settings.BlastRadius * .5f, new Vector2(settings.BlastRadius * 2f, settings.BlastRadius), 0f, urgency);
                     break;
@@ -131,20 +131,14 @@ namespace ActionPlatformer.Units.Features
                     {
                         float angle = Mathf.Lerp(state.SweepFrom, state.SweepTo, i / (float)(TelegraphZones - 1));
                         var beam = stateSource.BeamAt(angle);
-                        Strip(telegraph[i], beam.Start, beam.End, beam.Width * (i == 0 ? 2.5f : 1f), urgency);
+                        telegraph[i].ShowSegment(beam.Start, beam.End, beam.Width * (i == 0 ? 2.5f : 1f), urgency);
                     }
                     break;
                 case RangedAttack.SelfDomain: case RangedAttack.FixedDomain:
                     telegraph[0].Show(stateSource.DomainCenterNow, stateSource.DomainSize, 0f, urgency);
-                    if (settings.Attack == RangedAttack.FixedDomain) Strip(telegraph[1], center, stateSource.DomainCenterNow, .08f, urgency);
+                    if (settings.Attack == RangedAttack.FixedDomain) telegraph[1].ShowSegment(center, stateSource.DomainCenterNow, .08f, urgency);
                     break;
             }
-        }
-        private static void Strip(AttackZoneOwner zone, Vector2 from, Vector2 to, float width, float urgency)
-        {
-            Vector2 delta = to - from;
-            if (delta.sqrMagnitude < .0001f) return;
-            zone.Show((from + to) * .5f, new Vector2(delta.magnitude, width), Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, urgency);
         }
         private void OnDisable()
         {

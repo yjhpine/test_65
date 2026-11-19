@@ -15,8 +15,8 @@ namespace ActionPlatformer.Units.Bosses
         private readonly List<RaycastHit2D> rays = new List<RaycastHit2D>(16);
         private Collider2D body;
         private IUnitDamageGuard guard;
-
-        private readonly HashSet<UnitHealth> hitBuffer = new HashSet<UnitHealth>();
+        private PlayerTargeting targeting;
+        private PlayerHitter hitter;
 
         public IBossActionState State { get; private set; }
         // Advances on every swing/sweep that damaged someone, so visuals and sounds can react once per hit.
@@ -25,29 +25,18 @@ namespace ActionPlatformer.Units.Bosses
         public float InitialFacing => initiallyFacesRight ? 1f : -1f;
         public Vector2 Center => body == null ? (Vector2)transform.position : (Vector2)body.bounds.center;
 
-        private void Awake() { body = GetComponent<Collider2D>(); }
+        private void Awake()
+        {
+            body = GetComponent<Collider2D>();
+            targeting = new PlayerTargeting(targetMask, obstacleMask); hitter = new PlayerHitter(obstacleMask);
+        }
 
         public void Bind(IBossActionState state, IUnitDamageGuard damageGuard) { State = state; guard = damageGuard; }
 
         // Deliberately ignores CanReceiveDamage: a player who is briefly invulnerable is still the boss's opponent.
-        public UnitHealth FindPlayer(float range, float height)
-        {
-            Physics2D.OverlapCircle(Center, range, UnitPhysics2D.Filter(targetMask), overlaps);
-            UnitHealth best = null; float bestDistance = float.PositiveInfinity;
-            foreach (var collider in overlaps)
-            {
-                var candidate = collider.GetComponentInParent<UnitHealth>();
-                if (!UnitPhysics2D.IsAvailable(candidate) || candidate.Owner.Kind != UnitKind.Player) continue;
-                var targetBody = UnitPhysics2D.Body(candidate);
-                if (targetBody == null) continue;
-                Vector2 delta = (Vector2)targetBody.bounds.center - Center;
-                if (delta.sqrMagnitude > range * range || Mathf.Abs(delta.y) > height || !HasSight(Center, targetBody.bounds.center)) continue;
-                float distance = delta.sqrMagnitude;
-                if (distance < bestDistance || (distance == bestDistance && best != null && candidate.GetInstanceID() < best.GetInstanceID()))
-                { best = candidate; bestDistance = distance; }
-            }
-            return best;
-        }
+        // One-way platforms block the boss's sight; equal distance goes to the lower InstanceID.
+        public UnitHealth FindPlayer(float range, float height) => targeting.Find(Center, range, new TargetRules
+            { RequireDamageable = false, MaxHeight = height, FacingFilter = 0f, TieBreakById = true, Sight = SightRule.BlockedByOneWay });
 
         // Damages every available Player inside the box that the boss can see and that is not yet in struck. Returns the number hit.
         public int HitBox(Vector2 center, Vector2 size, int damage, ISet<UnitHealth> struck)
@@ -71,31 +60,20 @@ namespace ActionPlatformer.Units.Bosses
             return Strike(damage, struck, to);
         }
 
+        // One unit counts once per call; struck (may be null) records every contact that passed sight, invulnerable or not.
         private int Strike(int damage, ISet<UnitHealth> struck, Vector2 origin)
         {
-            int count = 0;
-            hitBuffer.Clear();
-            foreach (var collider in overlaps)
-            {
-                var target = collider.GetComponentInParent<UnitHealth>();
-                if (!UnitPhysics2D.IsAvailable(target) || !target.CanReceiveDamage || target.Owner.Kind != UnitKind.Player ||
-                    (struck != null && struck.Contains(target)) || !hitBuffer.Add(target)) continue;
-                var targetBody = UnitPhysics2D.Body(target);
-                if (targetBody == null || !HasSight(origin, targetBody.ClosestPoint(origin))) continue;
-                struck?.Add(target);
-                target.ApplyDirectedDamage(damage, (Vector2)targetBody.bounds.center - origin);
-                count++;
-            }
+            int count = hitter.Damage(overlaps, damage, origin, struck, StruckRule.OnContact, HitDirection.FromOriginToBody, requireSight: true, sight: SightRule.BlockedByOneWay);
             if (count > 0) AttackVersion++;
             return count;
         }
 
-        // First terrain surface below (x, fromY) within maxDistance. One-way platforms are not ground for the boss, like they are not sight blockers.
+        // First terrain surface below (x, fromY) within maxDistance. One-way platforms are not ground for the boss (they do block its sight).
         public bool TryFindGround(float x, float fromY, float maxDistance, out float surfaceY)
         {
             Physics2D.Raycast(new Vector2(x, fromY), Vector2.down, UnitPhysics2D.Filter(obstacleMask), rays, maxDistance);
             foreach (var hit in rays)
-                if (IsSolid(hit.collider)) { surfaceY = hit.point.y; return true; }
+                if (UnitPhysics2D.IsSolid(hit.collider)) { surfaceY = hit.point.y; return true; }
             surfaceY = 0f;
             return false;
         }
@@ -106,8 +84,7 @@ namespace ActionPlatformer.Units.Bosses
             float delta = targetX - bodyCenter.x;
             if (Mathf.Abs(delta) < 1e-4f) return targetX;
             Physics2D.BoxCast(bodyCenter, BodySize * .95f, 0f, Vector2.right * Mathf.Sign(delta), UnitPhysics2D.Filter(obstacleMask), rays, Mathf.Abs(delta));
-            float nearest = Mathf.Abs(delta);
-            foreach (var hit in rays) if (IsSolid(hit.collider)) nearest = Mathf.Min(nearest, hit.distance);
+            float nearest = UnitPhysics2D.FirstSolidDistance(rays, Mathf.Abs(delta));
             return nearest >= Mathf.Abs(delta) ? targetX : bodyCenter.x + Mathf.Sign(delta) * nearest;
         }
 
@@ -117,8 +94,7 @@ namespace ActionPlatformer.Units.Bosses
             float delta = targetY - bodyCenter.y;
             if (Mathf.Abs(delta) < 1e-4f) return targetY;
             Physics2D.BoxCast(bodyCenter, BodySize * .95f, 0f, Vector2.up * Mathf.Sign(delta), UnitPhysics2D.Filter(obstacleMask), rays, Mathf.Abs(delta));
-            float nearest = Mathf.Abs(delta);
-            foreach (var hit in rays) if (IsSolid(hit.collider)) nearest = Mathf.Min(nearest, hit.distance);
+            float nearest = UnitPhysics2D.FirstSolidDistance(rays, Mathf.Abs(delta));
             return nearest >= Mathf.Abs(delta) ? targetY : bodyCenter.y + Mathf.Sign(delta) * nearest;
         }
 
@@ -128,13 +104,9 @@ namespace ActionPlatformer.Units.Bosses
             float delta = targetX - origin.x;
             if (Mathf.Abs(delta) < 1e-4f) return targetX;
             Physics2D.Raycast(origin, Vector2.right * Mathf.Sign(delta), UnitPhysics2D.Filter(obstacleMask), rays, Mathf.Abs(delta));
-            float nearest = Mathf.Abs(delta);
-            foreach (var hit in rays) if (IsSolid(hit.collider)) nearest = Mathf.Min(nearest, hit.distance);
+            float nearest = UnitPhysics2D.FirstSolidDistance(rays, Mathf.Abs(delta));
             return nearest >= Mathf.Abs(delta) ? targetX : origin.x + Mathf.Sign(delta) * Mathf.Max(0f, nearest - stopBefore);
         }
-
-        private static bool IsSolid(Collider2D collider) => collider != null &&
-            !(collider.usedByEffector && collider.TryGetComponent<PlatformEffector2D>(out var effector) && effector.enabled);
 
         public bool HasSight(Vector2 from, Vector2 to) => UnitPhysics2D.HasSight(from, to, obstacleMask, rays);
 

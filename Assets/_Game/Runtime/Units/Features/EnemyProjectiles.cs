@@ -172,12 +172,10 @@ namespace ActionPlatformer.Units.Features
         private static UnitHealth Player(Collider2D collider)
         {
             var target = collider.GetComponentInParent<UnitHealth>();
-            return UnitPhysics2D.IsAvailable(target) && target.CanReceiveDamage && target.Owner.Kind == UnitKind.Player &&
-                UnitPhysics2D.Body(target) == collider ? target : null;
+            return UnitPhysics2D.IsHittable(target, UnitKind.Player) && UnitPhysics2D.Body(target) == collider ? target : null;
         }
         private void AddPop(Vector2 position) => pops.Add(new Pop { Position = position });
         // One-way platforms do not stop shots, like enemy beams.
-        public static bool IsObstacle(Collider2D collider) => collider != null &&
-            !(collider.usedByEffector && collider.TryGetComponent<PlatformEffector2D>(out var effector) && effector.enabled);
+        public static bool IsObstacle(Collider2D collider) => UnitPhysics2D.IsSolid(collider);
     }
 }

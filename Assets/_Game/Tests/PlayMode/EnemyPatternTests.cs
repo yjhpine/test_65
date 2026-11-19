@@ -69,6 +69,20 @@ namespace ActionPlatformer.Tests
             return sprite;
         }
 
+        [UnityTest] public IEnumerator ShieldBlocksBeforeFsmStarts()
+        {
+            // Instantiated and hit in the same frame: no Bind, no Start yet, so the settings come from the definition.
+            Block(new Vector2(0,50),new Vector2(60,1));
+            var instance=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/ShieldSoldier.prefab"),new Vector3(0,51.31f),Quaternion.identity);created.Add(instance);
+            var combat=instance.GetComponent<EnemyCombat2D>(); var health=instance.GetComponent<UnitHealth>();
+            Assert.That(combat.Settings,Is.Null,"Not bound before the FSM starts.");
+            uint before=health.GuardBlockVersion;
+            int dealt=health.ApplyDamage(10,combat.Center+Vector2.right*combat.Facing*2f);
+            Assert.That(dealt,Is.EqualTo(0));
+            Assert.That(health.GuardBlockVersion,Is.EqualTo(before+1));
+            yield return null;
+        }
+
         [UnityTest] public IEnumerator ShieldWaitsOutRecognitionThenTelegraphsAndDashes()
         {
             yield return Spawn("ShieldSoldier", Vector2.left);
@@ -181,6 +195,19 @@ namespace ActionPlatformer.Tests
             Tick(.3f);Tick(.3f);Tick(4.2f);Tick(.1f);
             Assert.That(Phase,Is.EqualTo(EnemyPhase.Idle),"The interval counts from the cancelled telegraph's start.");
             Tick(.1f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));
+        }
+        [UnityTest] public IEnumerator InterruptedShieldTelegraphStillCountsInterval()
+        {
+            yield return Spawn("ShieldSoldier",Vector2.left);
+            Tick();Tick(.2f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));
+            // One tick longer than the telegraph: the interrupt is checked before the telegraph's own clock runs out,
+            // and the interval clock counts this tick too.
+            Health.ApplyDamage(1,Combat.Center+Vector2.right,true,true);
+            Tick(1f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Reacting),"Interrupted before the 0.4 s telegraph could end.");
+            Tick(1f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Idle),"Not moved, so it is back on guard at once.");
+            Tick(2.9f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Idle),"4.9 s after the interrupted telegraph began.");
+            Tick(.05f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Idle),"4.95 s: still inside the attack interval.");
+            Tick(.1f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing),"5.05 s: the interval counts from the interrupted telegraph's start.");
         }
         [UnityTest] public IEnumerator ShieldRushRunsItsWholeFixedPathAndHitsThePlayerOnce()
         {
@@ -479,6 +506,27 @@ namespace ActionPlatformer.Tests
             yield return Spawn("FlyingDrone",Vector2.left*3);Tick();Tick(.81f);Flying.ApplyForcedMovement(Vector2.up*10,.35f);
             enemy.gameObject.SetActive(false);Assert.That(Flying.IsForcedMoving,Is.False);Assert.That(Combat.Target,Is.Null);
             enemy.gameObject.SetActive(true);Tick();Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));Tick(.76f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));Assert.That(Combat.ShotVersion,Is.Zero);
+        }
+        [UnityTest] public IEnumerator BeamEnemyInterruptDuringTelegraphGoesToRecovery()
+        {
+            // Turret and drone share one interrupt rule: a launch or slam during preparation or the lock drops the attack.
+            foreach (var (name, toLock, recovery) in new[] { ("SurveillanceTurret", 1.01f, 1.51f), ("FlyingDrone", .81f, 1.21f) })
+            {
+                yield return Spawn(name, Vector2.left * 3);
+                Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing), name);
+                Health.ApplyDamage(1, Combat.Center + Vector2.left); Tick();
+                Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing), name + ": an ordinary hit keeps the telegraph.");
+                Health.ApplyDamage(1, Combat.Center + Vector2.left, true, true); Tick();
+                Assert.That(Phase, Is.EqualTo(EnemyPhase.Recovery), name + ": an interrupting hit in preparation goes to recovery.");
+                Assert.That(Combat.Target, Is.Null, name + ": the attack is cleared.");
+                Tick(recovery); Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing), name + ": a new telegraph after recovery.");
+                Tick(toLock); Assert.That(Phase, Is.EqualTo(EnemyPhase.Locked), name);
+                Health.ApplyDamage(1, Combat.Center + Vector2.left, true, true); Tick();
+                Assert.That(Phase, Is.EqualTo(EnemyPhase.Recovery), name + ": an interrupting hit while locked goes to recovery.");
+                Assert.That(Combat.Target, Is.Null, name + ": the attack is cleared.");
+                Tick(.41f); Assert.That(Combat.ShotVersion, Is.Zero, name + ": the locked shot is never fired.");
+                Cleanup();
+            }
         }
     }
 }

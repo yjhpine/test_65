@@ -1145,3 +1145,13 @@ MovementLab Play Mode에서 IPlayerInputSource를 통한 입력으로 추가 확
 - 마지막 실행(카메라 클래스만): `StageCameraVerticalTests` 3/3 통과(54초, `Library/PrototypeValidation/CameraRise/PlayMode.xml`). 상한 40(카메라 +40)에서도 세 배경 레이어가 화면 위아래를 덮는다. 보스 구역 테스트는 고친 뒤 다시 돌리지 않았다(바뀐 땅 인정 조건은 아래쪽 경로와 무관).
 - 실제 Play Mode 조작 확인은 하지 않았다. 배치 실행이 지운 ProjectSettings의 `SENTIS_ANALYTICS_ENABLED`는 Git으로 되돌렸다.
 
+
+## 2026-11-19 — 유닛 구조 리팩토링 최종 확인 (배치 모드)
+
+- 범위: 동작 유지 리팩토링(`UnitPhysics2D` 공용 도우미, `PlayerTargeting/PlayerHitter`, `EnemyActionContracts/RangedActionContracts/EnemyBeam`, `EnemyFsmDefinition` partial 분할, `TelegraphUrgency`, `AttackZoneOwner.ShowSegment`) 뒤 전체 EditMode·PlayMode. 계획 Task 0~5·8만 실행(6·7 건너뜀). 이번 확인은 코드 변경 없이 문서와 실행만 했다.
+- 환경: Unity Editor가 닫혀 있고 사용자가 게임 중이라 창 없는 배치 모드(낮은 우선순위)로 래퍼 `.superpowers/sdd/2026-11-19-unit-structure-refactor/tools/unity-test.ps1`를 썼다(`-Name final-edit`·`final-play`, 결과 `results/final-*.xml/.log`). 래퍼가 ProjectSettings를 복원했고 변경 알림은 없었다.
+- 기준선(리팩토링 전, 같은 배치 방식): EditMode 144, PlayMode 471(배치 실패 10개). 최종: EditMode 152/152(+8: `UnitSerializationTests` 2·`EnemyBeamTests` 3·`TelegraphUrgencyTests` 3), PlayMode 497/503(+32: `EnemySharedRuleTests` 15·`PlayerTargetingTests` 10·`UnitPhysics2DTests` 4·`EnemyPatternTests` 3). 총 개수는 예상(152/503)과 같다.
+- PlayMode 실패 6개는 모두 기준선 실패 10개에 들어 있다: `BossPatternTests.ChargeFollowsFixedDirectionAndHitsOnce`, `BossPatternTests.MeleeMultiHitStrikesEachSwingSeparately`, `CutsceneTests.BubbleFollowsAnchor…`, `CutsceneTests.VirtualKeyboard…`, `OutGameFlowTests.NewGameOverExistingProgress…`, `OutGameFlowTests.TitleWithoutSavesOffersNewGame…`. 기준선의 나머지 4개(`PlayerGlitchCombatTests.LateRecoveryInput…`, `RangedEnemyTests.FixedDomain…`, `StageFlowTests.StartsPlayable…`, `UnitCombatFsmTests.DeathAnimation…`)는 이번 실행에서 통과했다(느린 배치에서만 실패하는 타이밍 검사). 기준선 밖 실패가 없어 재실행하지 않았다.
+- 배치로 확인하지 못한 것: `BossPatternTests` 돌진·근접 명중 검사(리팩토링 전 코드에서도 배치에서 실패), `RangedEnemyTests`(간헐 실패), `CutsceneTests` 2개, EnemyTest 씬의 예고(위험구역) 모양(배치에서는 캡처 없음). 동률 테스트(`PatternAndBossTieBreakByInstanceId`)는 타이브레이크를 지워도 통과해(Physics2D가 InstanceID 낮은 쪽을 먼저 돌려줌) 문서 수준 검사다.
+- 남긴 후보 버그(고치지 않음): 방패병이 끊는 타격에 맞고 그 타격으로 죽으면 Death → Reacting → Death로 가며 사망 지연·애니메이션이 약 2틱 늦게 다시 시작한다(`EnemyFsmDefinition.Shield.cs` OnInterrupt, 리팩토링 전부터).
+- 열린 Editor 전체 실행·Play Mode 수동 확인·스탠드얼론 빌드는 하지 않았다.
