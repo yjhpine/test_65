@@ -30,6 +30,8 @@ FEET_MARGIN = 3       # cells around the ankles that the soles may spread over
 FILL_WARN = 0.5
 PRECISION_WARN = 0.85
 MIN_SCORE = 0.6       # below this a candidate counts as failed
+FLOOR_CELLS = 2       # height of the band searched for a floor shadow
+SHADOW_LUMA = 70      # darker than this can be shadow
 
 
 def _greenness(rgb: np.ndarray) -> np.ndarray:
@@ -53,6 +55,32 @@ def despill(rgb: np.ndarray) -> np.ndarray:
     rgb = np.asarray(rgb, np.uint8)[..., :3].copy()
     rgb[..., 1] = np.minimum(rgb[..., 1], np.maximum(rgb[..., 0], rgb[..., 2]))
     return rgb
+
+
+def drop_floor_shadow(rgb: np.ndarray, mask: np.ndarray, settings: Settings):
+    """Remove a dark floor shadow from the bottom FLOOR_CELLS of a standing figure.
+
+    In that band, dark pixels below the lowest light pixel of their column (under a sole) and dark pixels in
+    columns where the figure has nothing above the band (the shadow's wings) go. Returns (mask, removed px).
+    """
+    mask = np.asarray(mask, bool)
+    rows = np.nonzero(mask.any(1))[0]
+    if len(rows) == 0:
+        return mask, 0
+    bottom = int(rows[-1])
+    top = max(0, bottom - FLOOR_CELLS * settings.scale)
+    band = mask[top:bottom + 1]
+    luma = np.asarray(rgb, np.float32)[top:bottom + 1, :, :3] @ np.array([0.299, 0.587, 0.114], np.float32)
+    dark = band & (luma < SHADOW_LUMA)
+    light = band & ~dark
+    has_light = light.any(0)
+    lowest_light = np.where(has_light, len(band) - 1 - np.argmax(light[::-1], 0), -1)
+    above = mask[max(0, top - FLOOR_CELLS * settings.scale):top].any(0)  # legs right above, not the hoodie
+    r = np.arange(len(band))[:, None]
+    shadow = dark & (((r > lowest_light[None]) & has_light[None]) | (~has_light & ~above)[None])
+    out = mask.copy()
+    out[top:bottom + 1][shadow] = False
+    return out, int(shadow.sum())
 
 
 def _ground_row(settings: Settings) -> int:
@@ -140,6 +168,10 @@ def align(rgb: np.ndarray, mask: np.ndarray, pose: Pose, settings: Settings):
     span = SEARCH_CELLS * s
     ground = _ground_row(settings)
     warnings = []
+    if pose.grounded:
+        mask, removed = drop_floor_shadow(rgb, mask, settings)
+        if removed:
+            warnings.append(f"removed a floor shadow ({removed} px)")
     over = _overlap(mask, guide_mask(pose, settings), span)
     iy, ix = np.unravel_index(int(np.argmax(over)), over.shape)
     dy, dx = int(iy) - span, int(ix) - span

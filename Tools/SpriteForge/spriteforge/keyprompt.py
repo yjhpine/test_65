@@ -1,7 +1,7 @@
 """Prompt for generating one keyframe with Qwen-Image-Edit (standard library only)."""
 
 DEFAULT_KEY_STYLE = ("2D game character art, side view facing right, full body, flat cel shading, clean dark outline, "
-                     "plain solid bright green background (#00ff00), no shadow, no floor, no text")
+                     "plain solid bright green background (#00ff00), no shadow on the ground, no floor, no text")
 
 
 def compose_key_prompt(pose_text: str, style: str = DEFAULT_KEY_STYLE) -> str:

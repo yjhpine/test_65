@@ -3,8 +3,8 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 
-from spriteforge.keyart import (BG, MIN_SCORE, align, character_palette, despill, finish_keyframe, fit, key_out,
-                                reference_canvas, score, snap_to_ground)
+from spriteforge.keyart import (BG, MIN_SCORE, align, character_palette, despill, drop_floor_shadow,
+                                finish_keyframe, fit, key_out, reference_canvas, score, snap_to_ground)
 from spriteforge.poses import draw_guide, load_poses
 
 _, POSES = load_poses(Path(__file__).resolve().parent.parent / "data" / "poses.json")
@@ -105,6 +105,24 @@ def test_a_neutral_shadow_under_the_feet_does_not_lift_the_figure():
     assert abs(info["dy"]) <= 1.5 * SETTINGS.scale + (GROUND_ROW - sole)
     assert not out_mask[GROUND_ROW + SETTINGS.scale + 1:].any()
     assert any("shadow" in w or "ground" in w for w in info["warnings"])
+
+
+def test_a_black_floor_shadow_under_light_soles_is_dropped_and_the_shoes_kept():
+    rgb = np.zeros((1024, 1024, 3), np.uint8) + np.array(BG, np.uint8)
+    rgb[300:500, 400:620] = (30, 30, 35)                     # wide hoodie far above the feet
+    rgb[500:900, 480:520] = (30, 30, 35)                     # dark leg
+    yy, xx = np.ogrid[:1024, :1024]
+    rgb[((xx - 515) / 85.0) ** 2 + ((yy - 933) / 12.0) ** 2 <= 1] = (5, 5, 5)   # floor shadow
+    rgb[900:925, 470:560] = (240, 190, 40)                   # shoe
+    rgb[925:930, 470:560] = (250, 250, 250)                  # white sole
+    mask = key_out(rgb)
+    out, removed = drop_floor_shadow(rgb, mask, SETTINGS)
+    assert removed > 0
+    assert not out[931:].any()                               # nothing below the sole
+    assert not out[880:, :470].any() and not out[880:, 561:].any()  # the wings are gone
+    shoe = (rgb == (240, 190, 40)).all(-1)
+    assert (out & shoe).sum() == shoe.sum()
+    assert out[600, 500]
 
 
 def test_score_prefers_better_coverage_and_size():
