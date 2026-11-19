@@ -1,0 +1,186 @@
+"""Turn a generated keyframe picture into a sprite-ready one, and build the character palette.
+
+Pictures are generated on a solid green background at canvas * scale (the pose guide's size). Here the
+green is keyed out, green spill is removed, the figure is checked against the pose guide and moved so the
+soles sit on the ground row (or, in the air, so the figure best covers the guide), and finished 64 px
+frames are snapped to the character palette.
+"""
+import numpy as np
+from PIL import Image
+from scipy import ndimage, signal
+
+from .clean import validate_frame
+from .color import oklab
+from .palette import extract_palette
+from .poses import Pose, Settings, guide_bottom, head_top, limb_samples
+from .shrink import finish_downscaled
+from .turnaround import FG_DIST, background_color
+
+BG = (0, 255, 0)
+GREEN_T = 60          # g - max(r, b) above this is background (the character has no green)
+MIN_AREA = 64         # px; smaller detached bits are noise
+COVER_RADIUS = 0.75   # cells: a limb sample counts as covered within this distance of the figure
+MOVE_WARN = 2         # cells
+SEARCH_CELLS = 16     # largest move tried, in cells
+COVER_WARN = 0.75
+SIZE_WARN = 0.12
+
+
+def _greenness(rgb: np.ndarray) -> np.ndarray:
+    rgb = np.asarray(rgb, np.int16)
+    return rgb[..., 1] - np.maximum(rgb[..., 0], rgb[..., 2])
+
+
+def key_out(rgb: np.ndarray, bg=BG) -> np.ndarray:
+    """Foreground mask of a picture drawn on a green background (gradients and shadows included)."""
+    fg = _greenness(np.asarray(rgb)[..., :3]) <= GREEN_T
+    labels, n = ndimage.label(fg, structure=np.ones((3, 3), bool))
+    if n == 0:
+        return fg
+    areas = ndimage.sum(fg, labels, index=np.arange(1, n + 1))
+    keep = np.zeros(n + 1, bool)
+    keep[1:] = areas >= MIN_AREA
+    return keep[labels]
+
+
+def despill(rgb: np.ndarray) -> np.ndarray:
+    rgb = np.asarray(rgb, np.uint8)[..., :3].copy()
+    rgb[..., 1] = np.minimum(rgb[..., 1], np.maximum(rgb[..., 0], rgb[..., 2]))
+    return rgb
+
+
+def _ground_row(settings: Settings) -> int:
+    return settings.ground_y * settings.scale + settings.scale - 1
+
+
+def _coverage(dist: np.ndarray, samples: np.ndarray, d, radius: float) -> float:
+    h, w = dist.shape
+    p = np.rint(samples - np.asarray(d, float)).astype(int)
+    p[:, 0] = np.clip(p[:, 0], 0, h - 1)
+    p[:, 1] = np.clip(p[:, 1], 0, w - 1)
+    return float((dist[p[:, 0], p[:, 1]] <= radius).mean())
+
+
+def guide_mask(pose: Pose, settings: Settings) -> np.ndarray:
+    """Where the figure should be: body limbs widened by COVER_RADIUS plus the head ellipse."""
+    size = settings.canvas * settings.scale
+    pts = np.rint(limb_samples(pose, settings, step_px=2)).astype(int)
+    seed = np.ones((size, size), bool)
+    seed[pts[:, 0], pts[:, 1]] = False
+    g = ndimage.distance_transform_edt(seed) <= COVER_RADIUS * settings.scale
+    cx, cy, rx, ry = (v * settings.scale for v in pose.head)
+    yy, xx = np.ogrid[:size, :size]
+    return g | (((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1)
+
+
+def fit(mask: np.ndarray, pose: Pose, settings: Settings) -> dict:
+    mask = np.asarray(mask, bool)
+    rows = np.nonzero(mask.any(1))[0]
+    if len(rows) == 0:
+        return {"coverage": 0.0, "height_ratio": 0.0, "top": -1, "bottom": -1}
+    dist = ndimage.distance_transform_edt(~mask)
+    cover = _coverage(dist, limb_samples(pose, settings), (0, 0), COVER_RADIUS * settings.scale)
+    guide_h = (guide_bottom(pose) - head_top(pose)) * settings.scale
+    return {"coverage": round(cover, 4), "height_ratio": round((rows[-1] - rows[0] + 1) / guide_h, 4),
+            "top": int(rows[0]), "bottom": int(rows[-1])}
+
+
+def score(f: dict) -> float:
+    return float(f["coverage"]) - abs(1 - float(f["height_ratio"]))
+
+
+def _overlap(mask: np.ndarray, guide: np.ndarray, span: int) -> np.ndarray:
+    """overlap[dy + span, dx + span] = pixels of the figure moved by (dy, dx) that land on the guide."""
+    h, w = mask.shape
+    corr = signal.fftconvolve(guide.astype(np.float32), mask[::-1, ::-1].astype(np.float32), mode="full")
+    return corr[h - 1 - span:h + span, w - 1 - span:w + span]
+
+
+def _shift(a: np.ndarray, dy: int, dx: int, fill) -> np.ndarray:
+    out = np.empty_like(a)
+    out[...] = fill
+    h, w = a.shape[:2]
+    ys, yd = (slice(0, h - dy), slice(dy, h)) if dy >= 0 else (slice(-dy, h), slice(0, h + dy))
+    xs, xd = (slice(0, w - dx), slice(dx, w)) if dx >= 0 else (slice(-dx, w), slice(0, w + dx))
+    out[yd, xd] = a[ys, xs]
+    return out
+
+
+def align(rgb: np.ndarray, mask: np.ndarray, pose: Pose, settings: Settings):
+    """Move the figure onto the guide. Returns (rgb on BG, mask, info with dy, dx, coverage, warnings)."""
+    mask = np.asarray(mask, bool)
+    s = settings.scale
+    span = SEARCH_CELLS * s
+    over = _overlap(mask, guide_mask(pose, settings), span)
+    rows = np.nonzero(mask.any(1))[0]
+    if pose.grounded and len(rows):
+        dy = int(np.clip(_ground_row(settings) - int(rows[-1]), -span, span))
+        dx = int(np.argmax(over[dy + span])) - span
+    else:
+        iy, ix = np.unravel_index(int(np.argmax(over)), over.shape)
+        dy, dx = int(iy) - span, int(ix) - span
+    out_mask = _shift(mask, dy, dx, False)
+    out_rgb = np.where(out_mask[..., None], _shift(despill(rgb), dy, dx, 0), np.array(BG, np.uint8))
+    f = fit(out_mask, pose, settings)
+    warnings = []
+    if max(abs(dy), abs(dx)) > MOVE_WARN * s:
+        warnings.append(f"moved {dx:+d},{dy:+d} px to match the guide")
+    if out_mask.sum() < mask.sum():
+        warnings.append("part of the figure was pushed off the canvas")
+    if f["coverage"] < COVER_WARN:
+        warnings.append(f"pose differs from the guide (coverage {f['coverage']:.2f})")
+    if abs(1 - f["height_ratio"]) > SIZE_WARN:
+        warnings.append(f"size differs from the guide (height x{f['height_ratio']:.2f})")
+    return out_rgb, out_mask, {"dy": int(dy), "dx": int(dx), **f, "warnings": warnings}
+
+
+def _view_mask(view: np.ndarray, bg) -> np.ndarray:
+    lab = oklab(np.asarray(view, np.float32)[..., :3] / 255)
+    blab = oklab(np.asarray(bg, np.float32) / 255)
+    fg = np.sqrt(((lab - blab) ** 2).sum(-1)) > FG_DIST
+    fg = ndimage.binary_opening(fg, structure=np.ones((3, 1), bool))
+    fg = ndimage.binary_fill_holes(ndimage.binary_closing(fg, structure=np.ones((3, 3), bool)))
+    labels, n = ndimage.label(fg, structure=np.ones((3, 3), bool))
+    if n == 0:
+        raise ValueError("the turnaround view is empty")
+    areas = ndimage.sum(fg, labels, index=np.arange(1, n + 1))
+    keep = np.zeros(n + 1, bool)
+    keep[1:] = areas >= 0.01 * areas.max()
+    return keep[labels]
+
+
+def reference_canvas(view_rgb: np.ndarray, settings: Settings, view_bg=None) -> np.ndarray:
+    """The turnaround view scaled to standing height, soles on the ground row, on the green background."""
+    view = np.asarray(view_rgb, np.uint8)[..., :3]
+    bg = background_color(view) if view_bg is None else np.asarray(view_bg, np.uint8)
+    mask = _view_mask(view, bg)
+    ys, xs = np.nonzero(mask)
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    k = settings.height_px * settings.scale / (y1 - y0)
+    w, h = max(1, round((x1 - x0) * k)), settings.height_px * settings.scale
+    rgb = np.asarray(Image.fromarray(despill(view[y0:y1, x0:x1])).resize((w, h), Image.NEAREST))
+    m = np.asarray(Image.fromarray(mask[y0:y1, x0:x1].astype(np.uint8) * 255).resize((w, h), Image.NEAREST)) > 127
+    size = settings.canvas * settings.scale
+    out = np.zeros((size, size, 3), np.uint8) + np.array(BG, np.uint8)
+    top = _ground_row(settings) - h + 1
+    left = int(round(settings.center_x * settings.scale - w / 2))
+    ty0, tx0 = max(0, top), max(0, left)
+    ty1, tx1 = min(size, top + h), min(size, left + w)
+    sub_rgb = rgb[ty0 - top:ty1 - top, tx0 - left:tx1 - left]
+    sub_m = m[ty0 - top:ty1 - top, tx0 - left:tx1 - left]
+    region = out[ty0:ty1, tx0:tx1]
+    region[sub_m] = sub_rgb[sub_m]
+    return out
+
+
+def character_palette(rgb64: np.ndarray, max_colors: int = 32, bg=BG) -> np.ndarray:
+    rgb = np.asarray(rgb64, np.uint8)[..., :3]
+    fg = _greenness(rgb) <= GREEN_T
+    rgba = np.concatenate([rgb, (fg * 255).astype(np.uint8)[..., None]], -1)
+    return extract_palette([rgba], max_colors=max_colors)
+
+
+def finish_keyframe(rgb64: np.ndarray, palette: np.ndarray, bg=BG) -> np.ndarray:
+    out = finish_downscaled([np.asarray(rgb64, np.uint8)[..., :3]], palette, bg, tidy=True)[0]
+    validate_frame(out, palette)
+    return out

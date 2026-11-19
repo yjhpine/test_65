@@ -1,0 +1,129 @@
+from pathlib import Path
+
+import numpy as np
+from scipy import ndimage
+
+from spriteforge.keyart import (BG, align, character_palette, despill, finish_keyframe, fit, key_out,
+                                reference_canvas, score)
+from spriteforge.poses import draw_guide, load_poses
+
+_, POSES = load_poses(Path(__file__).resolve().parent.parent / "data" / "poses.json")
+SETTINGS, _ = load_poses(Path(__file__).resolve().parent.parent / "data" / "poses.json")
+GROUND_ROW = SETTINGS.ground_y * SETTINGS.scale + SETTINGS.scale - 1
+
+
+def greenish(rgb):
+    rgb = rgb.astype(int)
+    return rgb[..., 1] - np.maximum(rgb[..., 0], rgb[..., 2])
+
+
+def silhouette(pose_name):
+    g = draw_guide(POSES[pose_name], SETTINGS).any(-1)
+    return ndimage.binary_dilation(g, iterations=6)
+
+
+def shifted(mask, dy, dx):
+    return ndimage.shift(mask.astype(np.uint8), (dy, dx), order=0, mode="constant").astype(bool)
+
+
+def test_green_background_with_a_gradient_and_shadow_is_removed():
+    img = np.zeros((128, 128, 3), np.uint8)
+    img[..., 1] = np.linspace(225, 255, 128)[None].astype(np.uint8)
+    img[..., 2] = 20
+    img[100:128, 20:110] = (10, 110, 10)               # dark green floor shadow
+    img[30:90, 0:40] = (30, 30, 35)                    # hoodie touching the border
+    img[90:128, 10:30] = (240, 190, 40)                # yellow shoe touching the border
+    img[40:60, 60:80] = (255, 255, 255)                # white sock
+    img[60:61, 60:80] = (30, 140, 30)                  # anti-aliased edge into the background
+    mask = key_out(img)
+    expected = np.zeros((128, 128), bool)
+    expected[30:90, 0:40] = expected[90:128, 10:30] = expected[40:60, 60:80] = True
+    assert np.array_equal(mask, expected)
+
+
+def test_despill_leaves_no_green_cast_and_keeps_yellow_and_white():
+    rgb = np.array([[[40, 120, 40], [240, 190, 40], [255, 255, 255], [250, 220, 120]]], np.uint8)
+    out = despill(rgb)
+    assert (greenish(out) <= 0).all()
+    assert np.array_equal(out[0, 1:], rgb[0, 1:])
+
+
+def test_a_silhouette_drawn_on_the_guide_fits_and_a_moved_one_does_not():
+    mask = silhouette("punch")
+    assert fit(mask, POSES["punch"], SETTINGS)["coverage"] >= 0.9
+    assert fit(shifted(mask, 0, 200), POSES["punch"], SETTINGS)["coverage"] < 0.5
+
+
+def test_align_snaps_grounded_soles_to_the_ground_row_and_recentres():
+    mask = shifted(silhouette("guard"), 20, 40)
+    rgb = np.where(mask[..., None], np.uint8(30), np.array(BG, np.uint8))
+    out, out_mask, info = align(rgb, mask, POSES["guard"], SETTINGS)
+    rows = np.nonzero(out_mask.any(1))[0]
+    assert rows.max() == GROUND_ROW
+    assert abs(info["dx"] + 40) <= 4
+    assert any("moved" in w for w in info["warnings"])          # 40 px is more than 2 cells
+    assert (out[~out_mask] == BG).all()
+
+
+def test_align_places_an_airborne_pose_by_its_shape():
+    mask = shifted(silhouette("jump_apex"), 30, -20)
+    rgb = np.where(mask[..., None], np.uint8(30), np.array(BG, np.uint8))
+    _, out_mask, info = align(rgb, mask, POSES["jump_apex"], SETTINGS)
+    assert abs(info["dy"] + 30) <= 4 and abs(info["dx"] - 20) <= 4
+    assert fit(out_mask, POSES["jump_apex"], SETTINGS)["coverage"] >= 0.9
+
+
+def test_score_prefers_better_coverage_and_size():
+    good = {"coverage": 0.95, "height_ratio": 1.02}
+    small = {"coverage": 0.95, "height_ratio": 0.8}
+    off = {"coverage": 0.6, "height_ratio": 1.0}
+    assert score(good) > score(small) and score(good) > score(off)
+
+
+def view_sheet():
+    """A pale turnaround panel: dark body, white socks inside outlines, yellow shoes."""
+    img = np.zeros((420, 160, 3), np.uint8) + np.array((235, 248, 251), np.uint8)
+    img[20:60, 50:110] = (250, 220, 120)
+    img[60:230, 40:120] = (30, 30, 35)
+    img[230:360, 62:98] = (255, 255, 255)
+    img[230:360, 60:62] = img[230:360, 98:100] = (80, 80, 90)
+    img[360:395, 55:115] = (240, 190, 40)
+    img[300, :] = (205, 218, 226)                     # guide line
+    return img
+
+
+def test_reference_canvas_puts_the_view_at_standing_height_on_the_ground():
+    out = reference_canvas(view_sheet(), SETTINGS)
+    size = SETTINGS.canvas * SETTINGS.scale
+    assert out.shape == (size, size, 3)
+    fg = greenish(out) < 100
+    rows = np.nonzero(fg.any(1))[0]
+    assert rows.max() == GROUND_ROW
+    assert abs((rows.max() - rows.min() + 1) - SETTINGS.height_px * SETTINGS.scale) <= SETTINGS.scale
+    assert (out[fg] == (255, 255, 255)).all(-1).sum() > 1000  # socks kept, not keyed away
+    assert (greenish(out[fg]) <= 0).all()
+
+
+def test_character_palette_is_deterministic_small_and_has_no_background():
+    rng = np.random.default_rng(3)
+    img = np.zeros((64, 64, 3), np.uint8) + np.array(BG, np.uint8)
+    img[10:58, 20:44] = rng.integers(0, 255, (48, 24, 3), dtype=np.uint8)
+    img[..., 1] = np.where(greenish(img) > 0, np.maximum(img[..., 0], img[..., 2]), img[..., 1])
+    img[:5] = BG
+    a = character_palette(img, max_colors=32)
+    b = character_palette(img, max_colors=32)
+    assert np.array_equal(a, b) and 0 < len(a) <= 32
+    assert not any(tuple(c) == BG for c in a)
+
+
+def test_finished_keyframe_is_binary_alpha_inside_the_palette():
+    palette = np.array([(20, 20, 30), (250, 220, 120), (255, 255, 255)], np.uint8)
+    img = np.zeros((64, 64, 3), np.uint8) + np.array(BG, np.uint8)
+    img[10:40, 20:40] = (25, 22, 33)
+    img[40:58, 25:35] = (248, 218, 125)
+    out = finish_keyframe(img, palette)
+    assert out.shape == (64, 64, 4)
+    assert set(np.unique(out[..., 3])) <= {0, 255}
+    used = {tuple(c) for c in out[out[..., 3] == 255][:, :3]}
+    assert used <= {tuple(c) for c in palette}
+    assert out[0, 0, 3] == 0 and out[20, 30, 3] == 255
