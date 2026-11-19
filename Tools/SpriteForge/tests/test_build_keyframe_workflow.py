@@ -44,7 +44,8 @@ def test_qwen_models_and_sampling_values():
     lat = one(api, "EmptySD3LatentImage")[1]["inputs"]
     assert (lat["width"], lat["height"], lat["batch_size"]) == (1024, 1024, 1)
     ks = one(api, "KSampler")[1]["inputs"]
-    assert (ks["seed"], ks["steps"], ks["cfg"], ks["sampler_name"], ks["scheduler"]) == (11, 4, 1.0, "euler", "simple")
+    assert (api[ks["seed"][0]]["inputs"]["value"], ks["steps"], ks["cfg"], ks["sampler_name"], ks["scheduler"]) == (
+        11, 4, 1.0, "euler", "simple")
 
 
 def test_fit_then_pixelize_then_finish_with_the_turnaround_palette_then_save():
@@ -64,7 +65,15 @@ def test_fit_then_pixelize_then_finish_with_the_turnaround_palette_then_save():
     save = api[KEY_SAVE_ID]
     assert save["class_type"] == "SpriteForgeKeySave"
     assert save["inputs"]["keyframe"] == [finish, 0]
-    assert (save["inputs"]["seed"], save["inputs"]["folder"], save["inputs"]["publish"]) == (5, "SpriteForge/x/keyframes", False)
+    assert (save["inputs"]["folder"], save["inputs"]["publish"]) == ("SpriteForge/x/keyframes", False)
+
+
+def test_sampler_and_save_share_one_seed_node():
+    api = build_keyframe_api("t.png", "stand", character="hoodie", seed=9)
+    seed_id, seed_node = one(api, "PrimitiveInt")
+    assert seed_node["inputs"]["value"] == 9
+    assert one(api, "KSampler")[1]["inputs"]["seed"] == [seed_id, 0]
+    assert api[KEY_SAVE_ID]["inputs"]["seed"] == [seed_id, 0]
 
 
 @pytest.mark.parametrize("kw", [dict(character="a b"), dict(folder="../out"), dict(steps=0)])
@@ -92,6 +101,20 @@ INFO = {
     "B": {"input": {"required": {"image": [["a.png"], {"image_upload": True}]}}, "input_order": {"required": ["image"]},
           "output": ["IMAGE"], "output_name": ["IMAGE"]},
 }
+
+
+def test_api_to_ui_matches_the_frontend_for_force_inputs_and_seed_widgets():
+    info = {"C": {"input": {"required": {"report": ["STRING", {"forceInput": True}], "seed": ["INT", {"default": 7}],
+                                         "name": ["STRING", {"default": "x"}]}},
+                  "input_order": {"required": ["report", "seed", "name"]}, "output": ["STRING"], "output_name": ["s"]},
+            **INFO}
+    api = {"1": {"class_type": "A", "inputs": {"seed": 1, "name": "q"}},
+           "2": {"class_type": "C", "inputs": {"report": ["1", 1], "seed": 7, "name": "n"}}}
+    ui = api_to_ui(api, info)
+    node = next(n for n in ui["nodes"] if n["id"] == 2)
+    assert node["widgets_values"] == [7, "fixed", "n"]
+    report = next(i for i in node["inputs"] if i["name"] == "report")
+    assert "widget" not in report and report["link"] == 1
 
 
 def test_api_to_ui_turns_links_into_links_and_values_into_widgets():

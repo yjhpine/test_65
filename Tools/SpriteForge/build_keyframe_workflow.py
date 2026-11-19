@@ -48,6 +48,7 @@ def build_keyframe_api(turnaround: str, pose: str, *, character: str, seed: int 
         "3": node("SpriteForgeReferenceCanvas", "팔레트용 기준 (옆모습)", side=["2", 0]),
         "4": _pixelize("팔레트용 축소", ["3", 0]),
         "5": node("SpriteForgePoseGuide", "포즈 가이드", pose=pose, style=style),
+        "6": node("PrimitiveInt", "시드 (생성·파일 이름 공용)", value=seed),
         "10": node("UnetLoaderGGUF", "Qwen 편집 모델", unet_name=QWEN_MODELS["qwen_unet"]),
         "11": node("LoraLoaderModelOnly", "Lightning 4단계", model=["10", 0], lora_name=QWEN_MODELS["qwen_lora"],
                    strength_model=lora_strength),
@@ -65,7 +66,7 @@ def build_keyframe_api(turnaround: str, pose: str, *, character: str, seed: int 
         "19": node("FluxKontextMultiReferenceLatentMethod", "참조 방식 -", conditioning=["17", 0],
                    reference_latents_method="index_timestep_zero"),
         "20": node("EmptySD3LatentImage", "1024 캔버스", width=SIZE, height=SIZE, batch_size=1),
-        "21": node("KSampler", "생성", model=["13", 0], seed=seed, steps=steps, cfg=cfg, sampler_name="euler",
+        "21": node("KSampler", "생성", model=["13", 0], seed=["6", 0], steps=steps, cfg=cfg, sampler_name="euler",
                    scheduler="simple", positive=["18", 0], negative=["19", 0], latent_image=["20", 0], denoise=1.0),
         "22": node("VAEDecode", "디코드", samples=["21", 0], vae=["15", 0]),
         "30": node("SpriteForgeKeyFit", "배경 빼기·가이드 맞춤", image=["22", 0], pose=["5", 1]),
@@ -73,7 +74,7 @@ def build_keyframe_api(turnaround: str, pose: str, *, character: str, seed: int 
         "32": node("SpriteForgeKeyFinish", "팔레트 맞춤", image=["31", 0], palette_source=["4", 0], pose=["5", 1],
                    max_colors=max_colors, tidy=True),
         KEY_SAVE_ID: node("SpriteForgeKeySave", "키프레임 저장", keyframe=["32", 0], raw=["22", 0], guide=["5", 0],
-                          report=["30", 1], pose=["5", 1], character=character, seed=seed, folder=folder,
+                          report=["30", 1], pose=["5", 1], character=character, seed=["6", 0], folder=folder,
                           publish=publish),
         "40": node("PreviewImage", "면 찾기", images=["2", 2]),
         "41": node("PreviewImage", "포즈 가이드", images=["5", 0]),
@@ -121,15 +122,11 @@ def api_to_ui(api: dict, object_info: dict) -> dict:
             typ = "COMBO" if isinstance(s[0], list) else s[0]
             opts = s[1] if len(s) > 1 and isinstance(s[1], dict) else {}
             v = n["inputs"].get(name)
-            if typ in WIDGET_TYPES:
-                entry = {"name": name, "type": typ, "widget": {"name": name}, "link": None}
-                if _is_link(v):
-                    inputs.append(entry)
-                    values.append(opts.get("default", ""))
-                else:
-                    inputs.append(entry)
-                    values.append(v if v is not None else opts.get("default", ""))
-                if opts.get("control_after_generate"):
+            if typ in WIDGET_TYPES and not opts.get("forceInput"):
+                inputs.append({"name": name, "type": typ, "widget": {"name": name}, "link": None})
+                values.append(opts.get("default", "") if _is_link(v) or v is None else v)
+                # the frontend adds a control widget to these, saved right after the value
+                if opts.get("control_after_generate") or (typ == "INT" and name in ("seed", "noise_seed")):
                     values.append("fixed")
                 if opts.get("image_upload"):
                     values.append("image")

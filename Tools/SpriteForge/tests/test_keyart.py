@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 
-from spriteforge.keyart import (BG, align, character_palette, despill, finish_keyframe, fit, key_out,
+from spriteforge.keyart import (BG, MIN_SCORE, align, character_palette, despill, finish_keyframe, fit, key_out,
                                 reference_canvas, score, snap_to_ground)
 from spriteforge.poses import draw_guide, load_poses
 
@@ -73,10 +73,44 @@ def test_align_places_an_airborne_pose_by_its_shape():
     assert fit(out_mask, POSES["jump_apex"], SETTINGS)["coverage"] >= 0.9
 
 
+def thick(pose_name):
+    g = draw_guide(POSES[pose_name], SETTINGS).any(-1)
+    return ndimage.binary_dilation(g, iterations=10)
+
+
+def test_a_drawn_figure_passes_but_a_stick_figure_or_unkeyed_background_does_not():
+    good = fit(thick("jump_apex"), POSES["jump_apex"], SETTINGS)
+    assert score(good) >= MIN_SCORE
+    stick = fit(draw_guide(POSES["jump_apex"], SETTINGS).any(-1), POSES["jump_apex"], SETTINGS)
+    assert stick["fill"] < 0.5 and score(stick) < MIN_SCORE
+    full = fit(np.ones((1024, 1024), bool), POSES["stand"], SETTINGS)
+    assert score(full) < MIN_SCORE
+
+
+def test_align_warns_when_the_background_was_not_removed():
+    mask = np.ones((1024, 1024), bool)
+    rgb = np.zeros((1024, 1024, 3), np.uint8) + 240
+    _, _, info = align(rgb, mask, POSES["stand"], SETTINGS)
+    assert any("background" in w for w in info["warnings"])
+
+
+def test_a_neutral_shadow_under_the_feet_does_not_lift_the_figure():
+    mask = thick("guard")
+    sole = int(np.nonzero(mask.any(1))[0].max())
+    cols = np.nonzero(mask[sole])[0]
+    rgb = np.where(mask[..., None], np.uint8(30), np.array(BG, np.uint8))
+    rgb[sole + 1:sole + 45, cols.min() - 120:cols.max() + 120] = (110, 110, 110)   # flat grey floor shadow
+    m = key_out(rgb)
+    _, out_mask, info = align(rgb, m, POSES["guard"], SETTINGS)
+    assert abs(info["dy"]) <= 1.5 * SETTINGS.scale + (GROUND_ROW - sole)
+    assert not out_mask[GROUND_ROW + SETTINGS.scale + 1:].any()
+    assert any("shadow" in w or "ground" in w for w in info["warnings"])
+
+
 def test_score_prefers_better_coverage_and_size():
-    good = {"coverage": 0.95, "height_ratio": 1.02}
-    small = {"coverage": 0.95, "height_ratio": 0.8}
-    off = {"coverage": 0.6, "height_ratio": 1.0}
+    good = {"coverage": 0.95, "fill": 0.9, "precision": 0.98, "height_ratio": 1.02}
+    small = {"coverage": 0.95, "fill": 0.9, "precision": 0.98, "height_ratio": 0.8}
+    off = {"coverage": 0.6, "fill": 0.9, "precision": 0.98, "height_ratio": 1.0}
     assert score(good) > score(small) and score(good) > score(off)
 
 

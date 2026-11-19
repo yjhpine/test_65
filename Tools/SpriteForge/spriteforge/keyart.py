@@ -24,6 +24,12 @@ MOVE_WARN = 2         # cells
 SEARCH_CELLS = 16     # largest move tried, in cells
 COVER_WARN = 0.75
 SIZE_WARN = 0.12
+WIDE_CELLS = 3        # precision band around the guide
+SNAP_CELLS = 2        # grounded: snap soles to the ground only if that is this close to the best guide match
+FEET_MARGIN = 3       # cells around the ankles that the soles may spread over
+FILL_WARN = 0.5
+PRECISION_WARN = 0.85
+MIN_SCORE = 0.6       # below this a candidate counts as failed
 
 
 def _greenness(rgb: np.ndarray) -> np.ndarray:
@@ -61,32 +67,53 @@ def _coverage(dist: np.ndarray, samples: np.ndarray, d, radius: float) -> float:
     return float((dist[p[:, 0], p[:, 1]] <= radius).mean())
 
 
-def guide_mask(pose: Pose, settings: Settings) -> np.ndarray:
-    """Where the figure should be: body limbs widened by COVER_RADIUS plus the head ellipse."""
-    size = settings.canvas * settings.scale
+def _guide_bands(pose: Pose, settings: Settings, widen: float = 0.0):
+    """(narrow, wide): body limbs widened by COVER_RADIUS (and by `widen` more cells) plus the head ellipse."""
+    size, s = settings.canvas * settings.scale, settings.scale
     pts = np.rint(limb_samples(pose, settings, step_px=2)).astype(int)
     seed = np.ones((size, size), bool)
     seed[pts[:, 0], pts[:, 1]] = False
-    g = ndimage.distance_transform_edt(seed) <= COVER_RADIUS * settings.scale
-    cx, cy, rx, ry = (v * settings.scale for v in pose.head)
+    d = ndimage.distance_transform_edt(seed)
+    cx, cy, rx, ry = (v * s for v in pose.head)
     yy, xx = np.ogrid[:size, :size]
-    return g | (((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1)
+    narrow = (d <= COVER_RADIUS * s) | (((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1)
+    w = widen * s
+    wide = (d <= (COVER_RADIUS + widen) * s) | (((xx - cx) / (rx + w)) ** 2 + ((yy - cy) / (ry + w)) ** 2 <= 1)
+    return narrow, wide
+
+
+def guide_mask(pose: Pose, settings: Settings) -> np.ndarray:
+    """Where the figure should be: body limbs widened by COVER_RADIUS plus the head ellipse."""
+    return _guide_bands(pose, settings)[0]
+
+
+def _edges(mask: np.ndarray) -> int:
+    return int(mask[0].any()) + int(mask[-1].any()) + int(mask[:, 0].any()) + int(mask[:, -1].any())
 
 
 def fit(mask: np.ndarray, pose: Pose, settings: Settings) -> dict:
+    """coverage: guide limbs reached by the figure; fill: guide band the figure fills (a thin stick figure
+    fills little); precision: figure inside the guide band widened by WIDE_CELLS (leftover background or
+    extra shapes fall outside); edges: canvas edges the figure touches."""
     mask = np.asarray(mask, bool)
     rows = np.nonzero(mask.any(1))[0]
     if len(rows) == 0:
-        return {"coverage": 0.0, "height_ratio": 0.0, "top": -1, "bottom": -1}
+        return {"coverage": 0.0, "fill": 0.0, "precision": 0.0, "edges": 0, "height_ratio": 0.0,
+                "top": -1, "bottom": -1}
     dist = ndimage.distance_transform_edt(~mask)
     cover = _coverage(dist, limb_samples(pose, settings), (0, 0), COVER_RADIUS * settings.scale)
+    narrow, wide = _guide_bands(pose, settings, WIDE_CELLS)
     guide_h = (guide_bottom(pose) - head_top(pose)) * settings.scale
-    return {"coverage": round(cover, 4), "height_ratio": round((rows[-1] - rows[0] + 1) / guide_h, 4),
+    return {"coverage": round(cover, 4), "fill": round(float((mask & narrow).sum() / narrow.sum()), 4),
+            "precision": round(float((mask & wide).sum() / mask.sum()), 4), "edges": _edges(mask),
+            "height_ratio": round((rows[-1] - rows[0] + 1) / guide_h, 4),
             "top": int(rows[0]), "bottom": int(rows[-1])}
 
 
 def score(f: dict) -> float:
-    return float(f["coverage"]) - abs(1 - float(f["height_ratio"]))
+    s = min(float(f["coverage"]), float(f.get("fill", 1)), float(f.get("precision", 1)))
+    s -= abs(1 - float(f["height_ratio"]))
+    return s - (1.0 if f.get("edges", 0) >= 3 else 0.0)
 
 
 def _overlap(mask: np.ndarray, guide: np.ndarray, span: int) -> np.ndarray:
@@ -111,22 +138,45 @@ def align(rgb: np.ndarray, mask: np.ndarray, pose: Pose, settings: Settings):
     mask = np.asarray(mask, bool)
     s = settings.scale
     span = SEARCH_CELLS * s
+    ground = _ground_row(settings)
+    warnings = []
     over = _overlap(mask, guide_mask(pose, settings), span)
+    iy, ix = np.unravel_index(int(np.argmax(over)), over.shape)
+    dy, dx = int(iy) - span, int(ix) - span
     rows = np.nonzero(mask.any(1))[0]
     if pose.grounded and len(rows):
-        dy = int(np.clip(_ground_row(settings) - int(rows[-1]), -span, span))
-        dx = int(np.argmax(over[dy + span])) - span
-    else:
-        iy, ix = np.unravel_index(int(np.argmax(over)), over.shape)
-        dy, dx = int(iy) - span, int(ix) - span
+        snap = ground - int(rows[-1])
+        if abs(snap - dy) <= SNAP_CELLS * s and abs(snap) <= span:
+            dy = snap
+            dx = int(np.argmax(over[dy + span])) - span
+        else:
+            warnings.append(f"feet do not reach the ground line ({snap - dy:+d} px; shadow, floor or size?)")
     out_mask = _shift(mask, dy, dx, False)
-    out_rgb = np.where(out_mask[..., None], _shift(despill(rgb), dy, dx, 0), np.array(BG, np.uint8))
-    f = fit(out_mask, pose, settings)
-    warnings = []
-    if max(abs(dy), abs(dx)) > MOVE_WARN * s:
-        warnings.append(f"moved {dx:+d},{dy:+d} px to match the guide")
     if out_mask.sum() < mask.sum():
         warnings.append("part of the figure was pushed off the canvas")
+    if pose.grounded:
+        below = out_mask[ground + s + 1:]
+        if below.any():
+            warnings.append(f"cut {int(below.sum())} px below the ground (shadow or floor?)")
+            out_mask[ground + s + 1:] = False
+        bottom = np.nonzero(out_mask.any(1))[0]
+        if len(bottom):
+            band = np.nonzero(out_mask[max(0, bottom[-1] - s):bottom[-1] + 1].any(0))[0]
+            ankles = [pose.points["l_ankle"][0], pose.points["r_ankle"][0]]
+            lo, hi = (min(ankles) - FEET_MARGIN) * s, (max(ankles) + FEET_MARGIN + 2) * s
+            if band.min() < lo or band.max() > hi:
+                warnings.append("wide shape at the feet (shadow or floor?)")
+    out_rgb = np.where(out_mask[..., None], _shift(despill(rgb), dy, dx, 0), np.array(BG, np.uint8))
+    f = fit(out_mask, pose, settings)
+    f["edges"] = max(f["edges"], _edges(mask))  # judged on the picture as keyed, before moving and cutting
+    if f["edges"] >= 3:
+        warnings.append(f"background was not removed (figure touches {f['edges']} canvas edges)")
+    if f["fill"] < FILL_WARN:
+        warnings.append(f"figure is too thin for the pose (fill {f['fill']:.2f}; stick figure?)")
+    if f["precision"] < PRECISION_WARN:
+        warnings.append(f"shapes away from the pose (precision {f['precision']:.2f})")
+    if max(abs(dy), abs(dx)) > MOVE_WARN * s:
+        warnings.append(f"moved {dx:+d},{dy:+d} px to match the guide")
     if f["coverage"] < COVER_WARN:
         warnings.append(f"pose differs from the guide (coverage {f['coverage']:.2f})")
     if abs(1 - f["height_ratio"]) > SIZE_WARN:

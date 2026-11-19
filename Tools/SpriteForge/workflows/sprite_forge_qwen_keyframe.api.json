@@ -63,6 +63,15 @@
    "style": "2D game character art, side view facing right, full body, flat cel shading, clean dark outline, plain solid bright green background (#00ff00), no shadow, no floor, no text"
   }
  },
+ "6": {
+  "class_type": "PrimitiveInt",
+  "_meta": {
+   "title": "시드 (생성·파일 이름 공용)"
+  },
+  "inputs": {
+   "value": 7
+  }
+ },
  "10": {
   "class_type": "UnetLoaderGGUF",
   "_meta": {
@@ -240,7 +249,10 @@
     "13",
     0
    ],
-   "seed": 7,
+   "seed": [
+    "6",
+    0
+   ],
    "steps": 4,
    "cfg": 1.0,
    "sampler_name": "euler",
@@ -359,7 +371,10 @@
     1
    ],
    "character": "hoodie",
-   "seed": 7,
+   "seed": [
+    "6",
+    0
+   ],
    "folder": "",
    "publish": true
   }
