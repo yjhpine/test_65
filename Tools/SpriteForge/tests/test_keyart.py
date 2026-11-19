@@ -4,7 +4,7 @@ import numpy as np
 from scipy import ndimage
 
 from spriteforge.keyart import (BG, align, character_palette, despill, finish_keyframe, fit, key_out,
-                                reference_canvas, score)
+                                reference_canvas, score, snap_to_ground)
 from spriteforge.poses import draw_guide, load_poses
 
 _, POSES = load_poses(Path(__file__).resolve().parent.parent / "data" / "poses.json")
@@ -114,6 +114,33 @@ def test_character_palette_is_deterministic_small_and_has_no_background():
     b = character_palette(img, max_colors=32)
     assert np.array_equal(a, b) and 0 < len(a) <= 32
     assert not any(tuple(c) == BG for c in a)
+
+
+def test_palette_from_a_shrunk_picture_has_no_green_blends():
+    img = np.zeros((64, 64, 3), np.uint8) + np.array(BG, np.uint8)
+    img[10:50, 20:40] = (30, 30, 35)
+    img[10:50, 19] = (20, 70, 25)                       # edge pixel blended with the green
+    img[10:50, 40] = (120, 200, 110)
+    pal = character_palette(img)
+    assert (greenish(pal[None]) <= 0).all()
+
+
+def test_finished_keyframe_has_no_green_cast_and_background_stays_transparent():
+    palette = np.array([(30, 30, 35), (40, 90, 40), (250, 250, 250)], np.uint8)  # a green-ish entry on purpose
+    img = np.zeros((64, 64, 3), np.uint8) + np.array(BG, np.uint8)
+    img[10:50, 20:40] = (30, 30, 35)
+    img[10:50, 19] = (38, 92, 42)                       # blend: should become the dark colour, not green
+    out = finish_keyframe(img, palette)
+    assert out[0, 0, 3] == 0
+    assert (out[20, 19, :3] == (30, 30, 35)).all()
+
+
+def test_snap_puts_the_lowest_opaque_row_on_the_ground():
+    key = np.zeros((64, 64, 4), np.uint8)
+    key[20:56, 30:34] = (10, 10, 10, 255)
+    out = snap_to_ground(key, SETTINGS)
+    rows = np.nonzero(out[..., 3].any(1))[0]
+    assert rows.max() == SETTINGS.ground_y and len(rows) == 36
 
 
 def test_finished_keyframe_is_binary_alpha_inside_the_palette():

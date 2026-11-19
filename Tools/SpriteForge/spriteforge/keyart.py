@@ -173,14 +173,30 @@ def reference_canvas(view_rgb: np.ndarray, settings: Settings, view_bg=None) -> 
     return out
 
 
-def character_palette(rgb64: np.ndarray, max_colors: int = 32, bg=BG) -> np.ndarray:
+def _settle(rgb64: np.ndarray):
+    """Shrunk picture: background pixels become exactly BG, the rest lose any green blend from the edges."""
     rgb = np.asarray(rgb64, np.uint8)[..., :3]
-    fg = _greenness(rgb) <= GREEN_T
-    rgba = np.concatenate([rgb, (fg * 255).astype(np.uint8)[..., None]], -1)
+    bg = _greenness(rgb) > GREEN_T
+    out = despill(rgb)
+    out[bg] = BG
+    return out, bg
+
+
+def character_palette(rgb64: np.ndarray, max_colors: int = 32, bg=BG) -> np.ndarray:
+    rgb, back = _settle(rgb64)
+    rgba = np.concatenate([rgb, (~back * 255).astype(np.uint8)[..., None]], -1)
     return extract_palette([rgba], max_colors=max_colors)
 
 
-def finish_keyframe(rgb64: np.ndarray, palette: np.ndarray, bg=BG) -> np.ndarray:
-    out = finish_downscaled([np.asarray(rgb64, np.uint8)[..., :3]], palette, bg, tidy=True)[0]
+def finish_keyframe(rgb64: np.ndarray, palette: np.ndarray, bg=BG, tidy: bool = True) -> np.ndarray:
+    out = finish_downscaled([_settle(rgb64)[0]], palette, bg, tidy=tidy)[0]
     validate_frame(out, palette)
     return out
+
+
+def snap_to_ground(rgba: np.ndarray, settings: Settings) -> np.ndarray:
+    """Move a finished frame vertically so its lowest opaque row is the ground row."""
+    rows = np.nonzero(np.asarray(rgba)[..., 3].any(1))[0]
+    if len(rows) == 0:
+        return rgba
+    return _shift(np.asarray(rgba), settings.ground_y - int(rows[-1]), 0, 0)

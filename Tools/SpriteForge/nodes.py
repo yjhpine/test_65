@@ -6,7 +6,7 @@ from pathlib import Path
 import uuid
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageOps
 import torch
 
 import folder_paths
@@ -19,8 +19,16 @@ from .spriteforge.job import export_result
 from .spriteforge.pipeline import MAX_KEYFRAMES, clean_frames, pick_frames, prepare
 from .spriteforge.prompts import DEFAULT_STYLE, NEGATIVE, compose_positive
 from .spriteforge.shrink import finish_downscaled
+from .spriteforge.keyart import (align, character_palette, finish_keyframe, key_out, reference_canvas, score,
+                                 snap_to_ground)
+from .spriteforge.keyfiles import input_name, key_paths, validate_folder
+from .spriteforge.keyprompt import DEFAULT_KEY_STYLE, compose_key_prompt
+from .spriteforge.poses import draw_guide, load_poses
+from .spriteforge.turnaround import crop, find_views
 
 CATEGORY = "SpriteForge"
+KEY_CATEGORY = "SpriteForge/키프레임 생성"
+POSE_SETTINGS, POSES = load_poses(Path(__file__).resolve().parent / "data" / "poses.json")
 SEGMENTS = MAX_KEYFRAMES - 1
 MODEL_INPUTS = ("unet_name", "clip_name", "vae_name", "lora_name", "ckpt_name")
 
@@ -265,7 +273,186 @@ class SpriteForgeExport:
                 "result": (str(out_dir),)}
 
 
+def _single(image) -> np.ndarray:
+    return to_u8(image)[0][..., :3]
+
+
+class SpriteForgeTurnaround:
+    """Find the views on a turnaround sheet; the side and front views become Qwen's reference pictures."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "image": ("IMAGE",),
+            "view_names": ("STRING", {"default": "LEFT,RIGHT,FRONT,BACK", "tooltip": "왼쪽부터 면 이름"}),
+            "side": ("STRING", {"default": "RIGHT", "tooltip": "오른쪽을 보는 옆모습 면"}),
+            "front": ("STRING", {"default": "FRONT"}),
+        }}
+
+    RETURN_TYPES = ("IMAGE", "IMAGE", "IMAGE")
+    RETURN_NAMES = ("side", "front", "views")
+    FUNCTION = "run"
+    CATEGORY = KEY_CATEGORY
+
+    def run(self, image, view_names, side, front):
+        rgb = _single(image)
+        names = [s.strip() for s in view_names.split(",") if s.strip()]
+        for n in (side, front):
+            if n not in names:
+                raise ValueError(f"{n} is not one of the view names {names}")
+        views = find_views(rgb, names)
+        preview = Image.fromarray(rgb.copy())
+        dr = ImageDraw.Draw(preview)
+        for n, box in views.items():
+            dr.rectangle(box, outline=(255, 0, 0), width=4)
+            dr.text((box[0] + 6, box[1] + 6), n, fill=(255, 0, 0))
+        return (to_tensor(crop(rgb, views[side], pad=8)), to_tensor(crop(rgb, views[front], pad=8)),
+                to_tensor(np.asarray(preview)))
+
+
+class SpriteForgeReferenceCanvas:
+    """The side view at standing size on the green canvas; shrunk by 🔧 Pixelize it gives the palette."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"side": ("IMAGE",)}}
+
+    RETURN_TYPES = ("IMAGE",)
+    RETURN_NAMES = ("canvas",)
+    FUNCTION = "run"
+    CATEGORY = KEY_CATEGORY
+
+    def run(self, side):
+        return (to_tensor(reference_canvas(_single(side), POSE_SETTINGS)),)
+
+
+class SpriteForgePoseGuide:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "pose": (sorted(POSES), {"default": "stand"}),
+            "style": ("STRING", {"default": DEFAULT_KEY_STYLE, "multiline": True,
+                                 "tooltip": "그림체 문구. 포즈 설명은 data/poses.json의 text가 앞에 붙는다"}),
+        }}
+
+    RETURN_TYPES = ("IMAGE", "SF_POSE", "STRING")
+    RETURN_NAMES = ("guide", "pose", "prompt")
+    FUNCTION = "run"
+    CATEGORY = KEY_CATEGORY
+
+    def run(self, pose, style):
+        p = POSES[pose]
+        return (to_tensor(draw_guide(p, POSE_SETTINGS)), p, compose_key_prompt(p.text, style))
+
+
+class SpriteForgeKeyFit:
+    """Key out the green, check the figure against the guide and move it onto the guide / ground row."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), "pose": ("SF_POSE",)}}
+
+    RETURN_TYPES = ("IMAGE", "STRING", "IMAGE")
+    RETURN_NAMES = ("image", "report", "preview")
+    FUNCTION = "run"
+    CATEGORY = KEY_CATEGORY
+
+    def run(self, image, pose):
+        rgb = _single(image)
+        size = POSE_SETTINGS.canvas * POSE_SETTINGS.scale
+        notes = []
+        if rgb.shape[:2] != (size, size):
+            notes.append(f"resized from {rgb.shape[1]}x{rgb.shape[0]}")
+            rgb = np.asarray(Image.fromarray(rgb).resize((size, size), Image.LANCZOS))
+        out, mask, info = align(rgb, key_out(rgb), pose, POSE_SETTINGS)
+        info["warnings"] = notes + info["warnings"]
+        info["score"] = round(score(info), 4)
+        info["pose"] = pose.name
+        guide = draw_guide(pose, POSE_SETTINGS)
+        preview = np.where(guide.any(-1, keepdims=True), (guide * 0.6 + out * 0.4).astype(np.uint8), out)
+        return (to_tensor(out), json.dumps(info, ensure_ascii=False), to_tensor(preview))
+
+
+class SpriteForgeKeyFinish:
+    """Snap the 64 px keyframe to the character palette taken from the shrunk turnaround view."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "image": ("IMAGE", {"tooltip": "🔧 Pixelize가 64px로 줄인 키프레임 (초록 배경 위)"}),
+            "palette_source": ("IMAGE", {"tooltip": "🔧 Pixelize가 줄인 4면도 옆모습"}),
+            "pose": ("SF_POSE", {"tooltip": "땅을 딛는 포즈면 발바닥 줄을 땅 줄에 다시 맞춘다"}),
+            "max_colors": ("INT", {"default": 32, "min": 1, "max": 64}),
+            "tidy": ("BOOLEAN", {"default": True}),
+        }}
+
+    RETURN_TYPES = ("SF_KEYFRAME", "IMAGE", "IMAGE")
+    RETURN_NAMES = ("keyframe", "preview", "palette")
+    FUNCTION = "run"
+    CATEGORY = KEY_CATEGORY
+
+    def run(self, image, palette_source, pose, max_colors, tidy):
+        rgb64 = _single(image)
+        c = POSE_SETTINGS.canvas
+        if rgb64.shape[:2] != (c, c):
+            raise ValueError(f"expected a {c}x{c} image from the downscale node, got {rgb64.shape[1]}x{rgb64.shape[0]}")
+        palette = character_palette(_single(palette_source), max_colors)
+        key = finish_keyframe(rgb64, palette, tidy=tidy)
+        if pose.grounded:
+            key = snap_to_ground(key, POSE_SETTINGS)
+        strip = np.repeat(np.repeat(palette[None], 16, axis=0), 16, axis=1)
+        return (key, to_tensor(on_white(key, 4)), to_tensor(strip))
+
+
+class SpriteForgeKeySave:
+    """Save the keyframe (and the raw picture, guide and fit report) under output; publish it to input."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "keyframe": ("SF_KEYFRAME",), "raw": ("IMAGE",), "guide": ("IMAGE",),
+            "report": ("STRING", {"forceInput": True}), "pose": ("SF_POSE",),
+            "character": ("STRING", {"default": "hoodie"}),
+            "seed": ("INT", {"default": 7, "min": 0, "max": 0xffffffffffffffff, "tooltip": "생성 시드 (파일 이름용)"}),
+            "folder": ("STRING", {"default": "", "tooltip": "output 아래 폴더. 비우면 SpriteForge/keyframes/<character>"}),
+            "publish": ("BOOLEAN", {"default": True,
+                                    "tooltip": "input 폴더에 sf_<character>_<pose>.png로 저장 (영상 워크플로에서 고를 수 있음)"}),
+        }}
+
+    RETURN_TYPES = ("STRING",)
+    RETURN_NAMES = ("path",)
+    FUNCTION = "run"
+    OUTPUT_NODE = True
+    CATEGORY = KEY_CATEGORY
+
+    def run(self, keyframe, raw, guide, report, pose, character, seed, folder, publish):
+        validate_name(character)
+        folder = validate_folder(folder or f"SpriteForge/keyframes/{character}")
+        paths = key_paths(Path(folder_paths.get_output_directory()), folder, pose.name, seed)
+        paths["key"].parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(keyframe, "RGBA").save(paths["key"])
+        Image.fromarray(_single(raw)).save(paths["raw"])
+        Image.fromarray(_single(guide)).save(paths["guide"])
+        info = json.loads(report)
+        info.update(character=character, seed=seed, pose=pose.name, pose_text=pose.text)
+        paths["report"].write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
+        if publish:
+            Image.fromarray(keyframe, "RGBA").save(Path(folder_paths.get_input_directory())
+                                                   / input_name(character, pose.name))
+        preview_name = f"spriteforge_key_{uuid.uuid4().hex[:8]}.png"
+        Image.fromarray(on_white(keyframe, 8)).save(Path(folder_paths.get_temp_directory()) / preview_name)
+        return {"ui": {"images": [{"filename": preview_name, "subfolder": "", "type": "temp"}],
+                       "text": [str(paths["key"])]},
+                "result": (str(paths["key"]),)}
+
+
 NODE_CLASS_MAPPINGS = {
+    "SpriteForgeTurnaround": SpriteForgeTurnaround,
+    "SpriteForgeReferenceCanvas": SpriteForgeReferenceCanvas,
+    "SpriteForgePoseGuide": SpriteForgePoseGuide,
+    "SpriteForgeKeyFit": SpriteForgeKeyFit,
+    "SpriteForgeKeyFinish": SpriteForgeKeyFinish,
+    "SpriteForgeKeySave": SpriteForgeKeySave,
     "SpriteForgeKeyframe": SpriteForgeKeyframe,
     "SpriteForgePrepare": SpriteForgePrepare,
     "SpriteForgeMotion": SpriteForgeMotion,
@@ -275,6 +462,12 @@ NODE_CLASS_MAPPINGS = {
     "SpriteForgeExport": SpriteForgeExport,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "SpriteForgeTurnaround": "SpriteForge · 4면도",
+    "SpriteForgeReferenceCanvas": "SpriteForge · 팔레트 기준",
+    "SpriteForgePoseGuide": "SpriteForge · 포즈 가이드",
+    "SpriteForgeKeyFit": "SpriteForge · 키프레임 맞춤",
+    "SpriteForgeKeyFinish": "SpriteForge · 키프레임 마무리",
+    "SpriteForgeKeySave": "SpriteForge · 키프레임 저장",
     "SpriteForgeKeyframe": "SpriteForge · 키프레임",
     "SpriteForgePrepare": "SpriteForge · 준비",
     "SpriteForgeMotion": "SpriteForge · 동작 설정",
