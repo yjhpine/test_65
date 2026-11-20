@@ -35,3 +35,39 @@ def test_input_name_is_flat_and_prefixed():
     assert input_name("hoodie", "jump_apex") == "sf_hoodie_jump_apex.png"
     with pytest.raises(ValueError):
         input_name("hoodie girl", "stand")
+
+
+from game_fixtures import GAME, armed, base, stand_dict
+from spriteforge.gamepose import parse_game_pose
+from spriteforge.keyprompt import compose_game_prompt
+
+
+def test_game_prompt_orders_intro_pose_foot_sword_keep_style_rules():
+    p = parse_game_pose("g_x", armed(), GAME, base())
+    t = compose_game_prompt(p, GAME, style="flat style")
+    parts = ["Picture 1 shows a character from the side", "matching its position and size: standing.",
+             "Her RIGHT foot (the leg nearer to the viewer) is in front, her LEFT foot (the leg farther from the viewer) is behind.",
+             "She holds a katana in her RIGHT hand.", "exactly as in picture 1 and picture 2.", "flat style.", "rules"]
+    idx = [t.index(s) for s in parts]
+    assert idx == sorted(idx)
+
+
+def test_weapon_picture_changes_the_intro_the_sword_and_the_keep_sentence():
+    p = parse_game_pose("g_x", armed(), GAME, base())
+    t = compose_game_prompt(p, GAME, weapon=True)
+    assert t.startswith("Picture 1 shows the character from the side (left) and the front (right). Picture 2 shows her weapon.")
+    assert "She holds exactly the weapon from picture 2 in her RIGHT hand." in t and "a katana" not in t
+    assert "Keep the weapon's shape and colours exactly as in picture 2." in t
+
+
+def test_empty_hands_two_hands_and_back_layer():
+    assert "She has empty hands, no weapon." in compose_game_prompt(base(), GAME)
+    two = parse_game_pose("g_x", armed(sword_grip="two", grip2=0.4, sword_layer="back"), GAME, base())
+    t = compose_game_prompt(two, GAME)
+    assert "She holds a katana with both hands, her RIGHT hand nearer the guard, her LEFT hand further up the shaft." in t
+    assert "The blade passes behind her body." in t
+
+
+def test_even_feet():
+    d = stand_dict(); d["points"]["l_ankle"] = d["points"]["r_ankle"]
+    assert "Her feet are side by side." in compose_game_prompt(parse_game_pose("g_x", d, GAME, base()), GAME)
