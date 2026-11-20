@@ -2,7 +2,10 @@
 
 Coordinates are continuous sprite pixels on the frame canvas (x right, y down). A guide is drawn at
 canvas * scale, so the generated picture is the sprite frame blown up by `scale` and needs no placement.
-The character faces right: its left side (`l_*`) is the near side and is drawn on top.
+The character faces right. `Settings.near` names the side drawn on top (the near side, towards the viewer).
+The 6.5-head set wrote `l_*` as the near side (anatomically that is the opposite); it keeps the default
+near="l". The game set uses near="r".
+A pose may carry a sword: ((grip_x, grip_y), (tip_x, tip_y)) in grid cells, drawn as a light line.
 """
 from dataclasses import dataclass
 import json
@@ -27,6 +30,9 @@ FOOT = 1.5         # sprite px from ankle point to sole
 LIMB_WIDTH = 0.6   # sprite px
 JOINT_RADIUS = 0.4
 HEAD_OUTLINE = (200, 200, 200)
+SWORD_COLOR = (235, 235, 235)
+SWORD_WIDTH = 0.5  # cells
+POMMEL = 0.15      # fraction of the grip-to-tip length the sword extends behind the grip
 
 
 @dataclass(frozen=True)
@@ -36,6 +42,19 @@ class Settings:
     height_px: int
     ground_y: int
     center_x: float
+    near: str = "l"
+    sword_hand: str = "right"
+    sword_desc: str = ""
+    body_rules: str = ""
+
+
+def load_settings(d: dict) -> Settings:
+    near = d.get("near", "l")
+    if near not in ("l", "r"):
+        raise ValueError(f"settings: near must be 'l' or 'r', got {near!r}")
+    return Settings(int(d["canvas"]), int(d["scale"]), int(d["height_px"]), int(d["ground_y"]),
+                    float(d["center_x"]), near, str(d.get("sword_hand", "right")),
+                    str(d.get("sword_desc", "")), str(d.get("body_rules", "")))
 
 
 @dataclass(frozen=True)
@@ -45,6 +64,14 @@ class Pose:
     head: tuple
     grounded: bool
     text: str
+    sword: tuple | None = None
+    sword_layer: str = "front"
+    edge_flip: bool = False
+    sword_grip: str = "one"
+    grip2: float | None = None
+    front_foot: str | None = None
+    settings: Settings | None = None
+    warnings: tuple = ()
 
 
 def _pose(name: str, d: dict, canvas: int) -> Pose:
@@ -78,9 +105,7 @@ def _pose(name: str, d: dict, canvas: int) -> Pose:
 
 def load_poses(path) -> tuple[Settings, dict]:
     doc = json.loads(Path(path).read_text(encoding="utf-8"))
-    s = doc["settings"]
-    settings = Settings(int(s["canvas"]), int(s["scale"]), int(s["height_px"]), int(s["ground_y"]),
-                        float(s["center_x"]))
+    settings = load_settings(doc["settings"])
     return settings, {name: _pose(name, d, settings.canvas) for name, d in doc["poses"].items()}
 
 
@@ -102,10 +127,22 @@ def torso_x(pose: Pose) -> float:
     return (pose.points["neck"][0] + hip) / 2
 
 
-def _draw_order():
-    far = [l for l in LIMBS if l[0].startswith("r_") or l[1].startswith("r_")]
-    near = [l for l in LIMBS if l not in far]
-    return far + near
+def _draw_order(near: str = "l"):
+    far_prefix = "r_" if near == "l" else "l_"
+    far = [l for l in LIMBS if l[0].startswith(far_prefix) or l[1].startswith(far_prefix)]
+    nearer = [l for l in LIMBS if l not in far]
+    return far + nearer
+
+
+def _sword_t0(pose: Pose) -> float:
+    return min(0.0, pose.grip2) if pose.sword_grip == "two" and pose.grip2 is not None else 0.0
+
+
+def _draw_sword(dr, pose: Pose, s: int):
+    (gx, gy), (tx, ty) = pose.sword
+    t0 = _sword_t0(pose)
+    dr.line((s * (gx + (tx - gx) * t0), s * (gy + (ty - gy) * t0), s * tx, s * ty),
+            fill=SWORD_COLOR, width=max(2, round(SWORD_WIDTH * s)))
 
 
 def draw_guide(pose: Pose, settings: Settings) -> np.ndarray:
@@ -114,20 +151,35 @@ def draw_guide(pose: Pose, settings: Settings) -> np.ndarray:
     dr = ImageDraw.Draw(img)
     cx, cy, rx, ry = (v * s for v in pose.head)
     dr.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), outline=HEAD_OUTLINE, width=max(2, s // 3))
-    for a, b, colour in _draw_order():
+    if pose.sword and pose.sword_layer == "back":
+        _draw_sword(dr, pose, s)
+    for a, b, colour in _draw_order(settings.near):
         if a in pose.points and b in pose.points:
             (x0, y0), (x1, y1) = pose.points[a], pose.points[b]
             dr.line((x0 * s, y0 * s, x1 * s, y1 * s), fill=colour, width=max(2, round(LIMB_WIDTH * s)))
+    if pose.sword and pose.sword_layer != "back":
+        _draw_sword(dr, pose, s)
     r = JOINT_RADIUS * s
-    for i, k in enumerate(KEYPOINTS):
-        if k in pose.points and k.startswith("r_"):
-            x, y = pose.points[k]
-            dr.ellipse((x * s - r, y * s - r, x * s + r, y * s + r), fill=_COLORS[i])
-    for i, k in enumerate(KEYPOINTS):
-        if k in pose.points and not k.startswith("r_"):
-            x, y = pose.points[k]
-            dr.ellipse((x * s - r, y * s - r, x * s + r, y * s + r), fill=_COLORS[i])
+    far_prefix = "r_" if settings.near == "l" else "l_"
+    for want_far in (True, False):
+        for i, k in enumerate(KEYPOINTS):
+            if k in pose.points and k.startswith(far_prefix) == want_far:
+                x, y = pose.points[k]
+                dr.ellipse((x * s - r, y * s - r, x * s + r, y * s + r), fill=_COLORS[i])
     return np.asarray(img)
+
+
+def sword_samples(pose: Pose, settings: Settings, step_px: float = 4) -> np.ndarray:
+    """Points (y, x) in canvas pixels along the sword axis (pommel end to tip), about step_px apart."""
+    if not pose.sword:
+        return np.zeros((0, 2))
+    s, size = settings.scale, settings.canvas * settings.scale
+    g = np.array(pose.sword[0][::-1], dtype=float) * s
+    t = np.array(pose.sword[1][::-1], dtype=float) * s
+    t0 = min(-POMMEL, pose.grip2) if pose.sword_grip == "two" and pose.grip2 is not None else -POMMEL
+    p0 = g + (t - g) * t0
+    n = max(2, int(np.hypot(*(t - p0)) / step_px) + 1)
+    return np.clip(p0 + (t - p0) * np.linspace(0, 1, n)[:, None], 0, size - 1)
 
 
 def limb_samples(pose: Pose, settings: Settings, step_px: float = 4) -> np.ndarray:

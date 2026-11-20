@@ -73,3 +73,60 @@ def test_limb_samples_stay_on_the_canvas_and_cover_every_body_limb():
 
 def test_keypoint_names_follow_openpose_order():
     assert KEYPOINTS[:2] == ("nose", "neck") and KEYPOINTS[13] == "l_ankle" and len(KEYPOINTS) == 18
+
+
+import hashlib
+from dataclasses import replace
+from spriteforge.poses import POMMEL, SWORD_COLOR, sword_samples
+
+OLD_GUIDES_SHA = "949dab0914fa8d6ca88f95e6a407d73a19020eceac76c19b5bb2b8c7eac5cd85"  # 바꾸기 전 코드로 잰 값
+
+
+def test_old_pose_guides_are_unchanged():
+    settings, poses = load_poses(DATA)
+    h = hashlib.sha256()
+    for n in sorted(poses):
+        h.update(draw_guide(poses[n], settings).tobytes())
+    assert h.hexdigest() == OLD_GUIDES_SHA
+
+
+def crossed_thighs(near):
+    settings, poses = load_poses(DATA)
+    p = poses["stand"]
+    pts = dict(p.points, r_hip=p.points["l_hip"], r_knee=p.points["l_knee"])
+    return replace(p, points=pts), replace(settings, near=near)
+
+
+@pytest.mark.parametrize("near, colour", [("r", (0, 255, 85)), ("l", (0, 170, 255))])
+def test_the_near_side_is_drawn_on_top(near, colour):
+    pose, settings = crossed_thighs(near)
+    img = draw_guide(pose, settings)
+    (y0, x0), (y1, x1) = [np.array(pose.points[k][::-1]) * 16 for k in ("l_hip", "l_knee")]
+    assert tuple(img[int((y0 + y1) / 2), int((x0 + x1) / 2)]) == colour
+
+
+def swordy(layer="front", grip="one", grip2=None):
+    settings, poses = load_poses(DATA)
+    p = poses["punch"]
+    wrist = p.points["l_wrist"]
+    return replace(p, sword=(wrist, (wrist[0] + 12, wrist[1])), sword_layer=layer,
+                   sword_grip=grip, grip2=grip2), settings
+
+
+def test_sword_is_drawn_from_grip_to_tip():
+    pose, settings = swordy()
+    img = draw_guide(pose, settings)
+    (gx, gy), (tx, ty) = pose.sword
+    assert tuple(img[int(gy * 16), int((gx + 0.75 * (tx - gx)) * 16)]) == SWORD_COLOR
+    assert tuple(img[int(gy * 16), int((tx + 1) * 16)]) == (0, 0, 0)
+
+
+def test_sword_samples_start_behind_the_grip():
+    pose, settings = swordy()
+    s = sword_samples(pose, settings)
+    (gx, _), (tx, _) = pose.sword
+    assert s[:, 1].min() == pytest.approx((gx - POMMEL * (tx - gx)) * 16, abs=4)
+    pose2, _ = swordy(grip="two", grip2=-0.4)
+    assert sword_samples(pose2, settings)[:, 1].min() == pytest.approx((gx - 0.4 * (tx - gx)) * 16, abs=4)
+    none = replace(pose, sword=None)
+    assert sword_samples(none, settings).shape == (0, 2)
