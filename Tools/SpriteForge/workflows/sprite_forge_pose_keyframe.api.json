@@ -1,0 +1,431 @@
+{
+ "1": {
+  "class_type": "LoadImage",
+  "_meta": {
+   "title": "4면도"
+  },
+  "inputs": {
+   "image": "sf_hoodie_turnaround.png"
+  }
+ },
+ "2": {
+  "class_type": "SpriteForgeTurnaround",
+  "_meta": {
+   "title": "4면도 자르기"
+  },
+  "inputs": {
+   "image": [
+    "1",
+    0
+   ],
+   "view_names": "LEFT,RIGHT,FRONT,BACK",
+   "side": "RIGHT",
+   "front": "FRONT"
+  }
+ },
+ "5": {
+  "class_type": "SpriteForgePoseEditor",
+  "_meta": {
+   "title": "포즈 편집"
+  },
+  "inputs": {
+   "name": "g_stand",
+   "text": "standing upright and relaxed, arms hanging at the sides, feet together",
+   "pose_json": "{\"grounded\": true, \"text\": \"standing upright and relaxed, arms hanging at the sides, feet together\", \"head\": [32.0, 34.5, 6.4, 6.5], \"points\": {\"nose\": [37.3, 37.9], \"r_eye\": [35.8, 36.6], \"r_ear\": [30.7, 37.3], \"neck\": [32.3, 41.3], \"r_shoulder\": [32.6, 42.8], \"r_elbow\": [32.4, 46.5], \"r_wrist\": [31.7, 50.1], \"l_shoulder\": [31.9, 42.8], \"l_elbow\": [31.6, 46.5], \"l_wrist\": [31.0, 50.1], \"r_hip\": [32.8, 50.2], \"r_knee\": [32.4, 54.2], \"r_ankle\": [32.1, 58.5], \"l_hip\": [32.2, 50.2], \"l_knee\": [31.8, 54.2], \"l_ankle\": [31.5, 58.5]}, \"sword\": null, \"sword_layer\": \"front\", \"edge_flip\": false, \"sword_grip\": \"one\", \"grip2\": null}"
+  }
+ },
+ "6": {
+  "class_type": "PrimitiveInt",
+  "_meta": {
+   "title": "시드 (생성·파일 이름 공용)"
+  },
+  "inputs": {
+   "value": 7
+  }
+ },
+ "7": {
+  "class_type": "SpriteForgeReferences",
+  "_meta": {
+   "title": "참고 그림 합치기"
+  },
+  "inputs": {
+   "side": [
+    "2",
+    0
+   ],
+   "front": [
+    "2",
+    1
+   ],
+   "guide": [
+    "5",
+    0
+   ],
+   "pose": [
+    "5",
+    1
+   ],
+   "style": "2D game character art, side view facing right, full body, flat cel shading, clean dark outline, plain solid bright green background (#00ff00), no shadow on the ground, no floor, no text"
+  }
+ },
+ "10": {
+  "class_type": "UnetLoaderGGUF",
+  "_meta": {
+   "title": "Qwen 편집 모델"
+  },
+  "inputs": {
+   "unet_name": "qwen-image-edit-2511-Q4_K_M.gguf"
+  }
+ },
+ "11": {
+  "class_type": "LoraLoaderModelOnly",
+  "_meta": {
+   "title": "Lightning 4단계"
+  },
+  "inputs": {
+   "model": [
+    "10",
+    0
+   ],
+   "lora_name": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+   "strength_model": 1.0
+  }
+ },
+ "12": {
+  "class_type": "ModelSamplingAuraFlow",
+  "_meta": {
+   "title": "shift"
+  },
+  "inputs": {
+   "model": [
+    "11",
+    0
+   ],
+   "shift": 3.1
+  }
+ },
+ "13": {
+  "class_type": "CFGNorm",
+  "_meta": {
+   "title": "CFGNorm"
+  },
+  "inputs": {
+   "model": [
+    "12",
+    0
+   ],
+   "strength": 1.0
+  }
+ },
+ "14": {
+  "class_type": "CLIPLoader",
+  "_meta": {
+   "title": "텍스트 인코더"
+  },
+  "inputs": {
+   "clip_name": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+   "type": "qwen_image",
+   "device": "default"
+  }
+ },
+ "15": {
+  "class_type": "VAELoader",
+  "_meta": {
+   "title": "VAE"
+  },
+  "inputs": {
+   "vae_name": "qwen_image_vae.safetensors"
+  }
+ },
+ "16": {
+  "class_type": "TextEncodeQwenImageEditPlus",
+  "_meta": {
+   "title": "지시 (옆·앞·포즈)"
+  },
+  "inputs": {
+   "clip": [
+    "14",
+    0
+   ],
+   "prompt": [
+    "7",
+    3
+   ],
+   "vae": [
+    "15",
+    0
+   ],
+   "image1": [
+    "7",
+    0
+   ],
+   "image2": [
+    "7",
+    1
+   ],
+   "image3": [
+    "7",
+    2
+   ]
+  }
+ },
+ "17": {
+  "class_type": "TextEncodeQwenImageEditPlus",
+  "_meta": {
+   "title": "부정 (cfg 1에서는 안 씀)"
+  },
+  "inputs": {
+   "clip": [
+    "14",
+    0
+   ],
+   "prompt": "",
+   "vae": [
+    "15",
+    0
+   ],
+   "image1": [
+    "7",
+    0
+   ],
+   "image2": [
+    "7",
+    1
+   ],
+   "image3": [
+    "7",
+    2
+   ]
+  }
+ },
+ "18": {
+  "class_type": "FluxKontextMultiReferenceLatentMethod",
+  "_meta": {
+   "title": "참조 방식 +"
+  },
+  "inputs": {
+   "conditioning": [
+    "16",
+    0
+   ],
+   "reference_latents_method": "index_timestep_zero"
+  }
+ },
+ "19": {
+  "class_type": "FluxKontextMultiReferenceLatentMethod",
+  "_meta": {
+   "title": "참조 방식 -"
+  },
+  "inputs": {
+   "conditioning": [
+    "17",
+    0
+   ],
+   "reference_latents_method": "index_timestep_zero"
+  }
+ },
+ "20": {
+  "class_type": "EmptySD3LatentImage",
+  "_meta": {
+   "title": "1024 캔버스"
+  },
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 1
+  }
+ },
+ "21": {
+  "class_type": "KSampler",
+  "_meta": {
+   "title": "생성"
+  },
+  "inputs": {
+   "model": [
+    "13",
+    0
+   ],
+   "seed": [
+    "6",
+    0
+   ],
+   "steps": 4,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "positive": [
+    "18",
+    0
+   ],
+   "negative": [
+    "19",
+    0
+   ],
+   "latent_image": [
+    "20",
+    0
+   ],
+   "denoise": 1.0
+  }
+ },
+ "22": {
+  "class_type": "VAEDecode",
+  "_meta": {
+   "title": "디코드"
+  },
+  "inputs": {
+   "samples": [
+    "21",
+    0
+   ],
+   "vae": [
+    "15",
+    0
+   ]
+  }
+ },
+ "30": {
+  "class_type": "SpriteForgeKeyFit",
+  "_meta": {
+   "title": "배경 빼기·가이드 맞춤"
+  },
+  "inputs": {
+   "image": [
+    "22",
+    0
+   ],
+   "pose": [
+    "5",
+    1
+   ]
+  }
+ },
+ "34": {
+  "class_type": "SpriteForgeHiResFinish",
+  "_meta": {
+   "title": "고해상도 마무리"
+  },
+  "inputs": {
+   "image": [
+    "30",
+    0
+   ],
+   "pose": [
+    "5",
+    1
+   ],
+   "resolution": 640,
+   "report": [
+    "30",
+    1
+   ]
+  }
+ },
+ "60": {
+  "class_type": "SpriteForgeKeySave",
+  "_meta": {
+   "title": "키프레임 저장"
+  },
+  "inputs": {
+   "keyframe": [
+    "34",
+    0
+   ],
+   "raw": [
+    "22",
+    0
+   ],
+   "guide": [
+    "5",
+    0
+   ],
+   "report": [
+    "34",
+    2
+   ],
+   "pose": [
+    "5",
+    1
+   ],
+   "character": "hoodie",
+   "seed": [
+    "6",
+    0
+   ],
+   "folder": "",
+   "publish": true
+  }
+ },
+ "40": {
+  "class_type": "PreviewImage",
+  "_meta": {
+   "title": "면 찾기"
+  },
+  "inputs": {
+   "images": [
+    "2",
+    2
+   ]
+  }
+ },
+ "41": {
+  "class_type": "PreviewImage",
+  "_meta": {
+   "title": "포즈 가이드"
+  },
+  "inputs": {
+   "images": [
+    "5",
+    0
+   ]
+  }
+ },
+ "42": {
+  "class_type": "PreviewImage",
+  "_meta": {
+   "title": "맞춤 결과 (가이드 겹침)"
+  },
+  "inputs": {
+   "images": [
+    "30",
+    2
+   ]
+  }
+ },
+ "43": {
+  "class_type": "PreviewAny",
+  "_meta": {
+   "title": "마무리 점수·경고"
+  },
+  "inputs": {
+   "source": [
+    "34",
+    2
+   ]
+  }
+ },
+ "44": {
+  "class_type": "PreviewImage",
+  "_meta": {
+   "title": "키프레임"
+  },
+  "inputs": {
+   "images": [
+    "34",
+    1
+   ]
+  }
+ },
+ "46": {
+  "class_type": "PreviewAny",
+  "_meta": {
+   "title": "프롬프트"
+  },
+  "inputs": {
+   "source": [
+    "7",
+    3
+   ]
+  }
+ }
+}

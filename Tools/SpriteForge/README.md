@@ -132,6 +132,84 @@ python Tools/SpriteForge/make_character.py --turnaround <4면도> --character ho
 - `index.json`(포즈별 고른 시드·점수·경고, 애님별 영상 결과 폴더, 걸린 시간·최대 VRAM), `manifest.json`(4면도 해시, 설정, 데이터 파일 해시, 모델)
 - 애님 영상 결과는 평소처럼 `SpriteForge/<캐릭터>_<애님>_<시각>/`에 생긴다.
 
+## 포즈 편집으로 고해상도 키프레임 만들기
+
+설계: `Docs/superpowers/specs/2026-11-20-game-pose-hires-keyframes-design.md`
+
+4면도 한 장(과 선택으로 무기 그림)에서, 화면에서 직접 짠 포즈대로 고해상도 키프레임(R×R, 기본 640)을 만든다. 포즈는 게임 비율(머리가 키의 약 42%)이고 `data/poses_game.json`(승인된 GPT 4면도 기준)에 기본 세트 `g_*`가 있다. 칼 든 포즈를 지원한다. 위의 Qwen-Image-Edit 체인(모델 4개)을 그대로 쓴다.
+
+```
+4면도 ─▶ 면 찾기 ─┐
+무기 그림 ─▶ 무기 ─┼─▶ 참고 그림 합치기 ─▶ Qwen-Image-Edit 2511 ─▶ 키프레임 맞춤 ─▶ (선택) 무기 붙이기 ─▶ 고해상도 마무리 ─▶ 키프레임 저장
+포즈 편집 ─ guide·pose·report ┘
+```
+
+| 노드 (`SpriteForge/키프레임 생성`) | 하는 일 |
+|---|---|
+| SpriteForge · 포즈 편집 | 노드 안 편집 화면에서 막대 인형을 끌어 포즈를 짠다. 포즈 JSON은 숨은 `pose_json` 칸에 들어 있어 워크플로와 같이 저장된다. 출력: `guide`(1024² 가이드), `pose`, `report`(앞발·경고) |
+| SpriteForge · 무기 | 무기 4면도(또는 옆모습 한 장)를 읽는다. 옆모습을 손잡이가 왼쪽이 되게 눕히고 쥐는 점·날 시작점·칼날 색을 찾는다. 출력: `weapon_ref`(Qwen 참고용), `weapon`, `preview` |
+| SpriteForge · 참고 그림 합치기 | 참고 그림 3장과 프롬프트를 만든다. 무기가 있으면 image1 = 옆·앞모습을 붙인 한 장, image2 = 무기, image3 = 가이드. 없으면 옆·앞·가이드 3장. 프롬프트는 포즈 설명(앞발·양손·칼 위치 문장 포함) + `style` |
+| SpriteForge · 무기 붙이기 | (선택) 그림 속 칼날을 찾아 지우고 무기 옆모습을 포즈에 맞게 돌려 붙인다. `sword_layer`와 쥔 손 주변 순서를 지킨다. 찾은 칼날이 포즈와 20° 넘게 다르거나 못 찾으면 경고를 남긴다 |
+| SpriteForge · 고해상도 마무리 | 초록을 빼고, 칼을 뺀 키(머리 끝~발바닥)를 가이드에 맞춰(±20%) 발바닥은 땅 줄에 둔 뒤, R×R로 줄인다(`resolution` 512~704, 64 단위). 알파는 0/255 이진이다. 결과는 `키프레임 저장`에 이어 output과 input에 낸다 |
+
+### 편집기 사용법
+
+- 화면은 64×64 칸 격자다. 8칸마다 굵은 선이 있고, 초록 실선이 땅 줄, 노란 점선이 선 자세의 머리 끝이다.
+- **손잡이(끌 수 있는 점):**
+  - 손목·팔꿈치·발목·무릎: 끌면 뼈 길이가 유지되며 따라온다. 길이가 기본 체형에서 많이 벗어나면 그 뼈가 주황색으로 바뀐다.
+  - 목(마름모): 상체 기울기. 엉덩이 중심(네모): 몸 전체 이동.
+  - 머리 중심(원)과 머리 크기(머리 타원 오른쪽 아래 작은 네모).
+  - 칼끝: 끌면 칼 든 손과 팔이 따라온다. 칼 손잡이는 칼 든 손 손목에 붙어 있다.
+  - 두 번째 손: 양손일 때만 나온다. 칼 축 위에서만 미끄러진다. 칼끝을 돌리면 두 번째 팔도 따라오고, 닿지 못하면 빨갛게 바뀌며 "두 번째 손이 닿지 않음"이 뜬다.
+  - 점이 칸 밖으로 나가는 편집은 적용하지 않고 경고만 한다.
+- **버튼과 칸:**
+  - 프리셋 목록(`기본 세트`, `사용자 저장`)과 `불러오기`: 고른 프리셋으로 바꾼다. `name`·`text`도 같이 바뀐다.
+  - `저장`: `name` 칸의 이름으로 사용자 프리셋에 저장한다. 이름이 `g_`로 시작하지 않으면 `g_`가 붙고 칸도 그 이름으로 바뀐다.
+  - `다리 바꾸기`: 왼쪽·오른쪽 다리 점을 서로 바꿔 앞뒤 발을 한 번에 뒤집는다.
+  - `칼 없음`, `칼 뒤로`(칼을 몸 뒤에 그림), `날 뒤집기`(외날 무기의 날 방향 반전), `양손`, `땅 딛음`(발바닥을 땅 줄에 맞춤).
+  - `자유 모드`: 관절을 하나씩 따로 움직인다. 어깨·엉덩이·목·코·눈·귀 손잡이도 생긴다.
+  - `text` 칸: 동작 설명(영어). 예: `end of a horizontal slash`.
+- **앞발 표시:** 화면 왼쪽 위에 "앞발: 왼발 / 오른발 / 나란히"가 계산되어 나온다(두 발목의 x 비교). 이 값은 프롬프트의 앞발 문장에도 들어간다.
+- **왼발·오른발의 뜻:** 캐릭터 자신의 왼쪽·오른쪽 발이다. 포즈는 오른쪽을 보는 옆모습이라, 관객에게 가까운 다리가 그녀의 **오른쪽**(`r_*`, 밝은 색, 위에 그림)이고 먼 다리가 **왼쪽**(`l_*`, 어두운 색, 아래에 그림)이다. 그래서 "왼발 앞"은 먼 쪽 다리가 앞이라는 뜻이다. 화면에는 "오른발(가까운 쪽)", "왼발(먼 쪽)"로 적힌다.
+
+### 사용자 프리셋 파일과 백업
+
+- 저장한 프리셋은 `data/poses_user.json`에 쌓인다(같은 이름이면 덮어쓴다). 기본 세트 `data/poses_game.json`은 건드리지 않는다.
+- 덮어쓰기 전에 기존 파일을 `poses_user.json.bak`로 복사해 둔다.
+- 사용자 파일이 깨져 읽을 수 없으면 `poses_user.broken-<시각>.json`으로 옆에 치워 두고 새로 시작한다. 화면에 경고가 뜬다.
+
+### 키 크기 바꾸기 (`rescale_poses.py`)
+
+게임 캐릭터의 선 자세 키를 바꾸면 포즈 전부를 새 키에 맞춰 줄이거나 키우고, 발바닥은 땅 줄에 그대로 둔다.
+
+```powershell
+python Tools/SpriteForge/rescale_poses.py --height 36
+python Tools/SpriteForge/rescale_poses.py --height 36 --ground 60 --center 32 Tools/SpriteForge/data/poses_game.json
+```
+
+- 파일을 안 적으면 `data/poses_game.json`과(있으면) `data/poses_user.json`을 쓴다. 각 파일은 `<파일>.bak`로 복사한 뒤 다시 쓴다.
+- 점이나 칼끝이 칸 밖으로 나가면 아무것도 쓰지 않고 멈춘다.
+
+### 화면에서 실행
+
+`workflows/sprite_forge_pose_keyframe.json`(칼 없는 기본)이나 `workflows/sprite_forge_pose_weapon_keyframe.json`(무기 그림 + 무기 붙이기 포함)을 연다. API 형식은 `.api.json`이다. 4면도(와 무기 그림)를 올리고, 편집기에서 포즈를 짠 뒤 실행한다. 새로 만들려면 아래처럼 ComfyUI를 띄운 채로 빌더를 돌린다.
+
+```powershell
+python Tools/SpriteForge/build_keyframe_workflow.py --which pose
+```
+
+### GPT 무기 4면도 프롬프트
+
+무기 노드는 면들을 세워서 왼쪽에서 오른쪽으로 나란히 놓고, 손잡이가 아래이며 배경이 단색인 그림을 기대한다. GPT에는 다음 프롬프트를 쓴다(영어, 그대로).
+
+> A weapon turnaround sheet of one katana for a 2D game character: four views of the same weapon standing upright side by side from left to right (flat side, edge, front, back), handle at the bottom and tip at the top, all the same size, plain solid light grey background, no shadows, no text, no labels, flat cel shading with a clean dark outline.
+
+무기 노드는 `view_names`를 `SIDE,EDGE,FRONT,BACK`처럼 왼쪽부터 적고 `side`에 옆모습 면 이름을 적는다. 한 장짜리 옆모습이면 `view_names`를 `SIDE` 하나로 둔다. 손잡이가 아래면 `grip_side`는 `bottom`이다.
+
+### 영상 단계로 잇기
+
+고해상도 키프레임 2~5장을 위의 Wan 2.2 영상 워크플로의 키프레임 칸에 넣고 `input_cell = grid = R/64`(R=640이면 10), `downscale = 0`으로 돌린다. 결과는 64×64로 정리된 프레임과 R×R 원본 프레임이다.
+
 ## 출력
 
 `<ComfyUI output>/SpriteForge/<name>_<YYYYMMDD_HHMMSS>/`
@@ -164,6 +242,7 @@ Library/SpriteForge/venv/Scripts/python.exe -m pytest Tools/SpriteForge -q
 py -3.12 Tools/SpriteForge/build_workflow.py                    # API JSON 다시 만들기
 py -3.12 Tools/SpriteForge/run_integration.py --case smoke      # ComfyUI 실행 중일 때, 모델 없이
 py -3.12 Tools/SpriteForge/run_integration.py --case attack --gpu-log
+node --test Tools/SpriteForge/tests_js/                         # 편집기 계산(pose_geom.js) 테스트
 ```
 
 - `spriteforge/`는 numpy·Pillow만 쓰는 코어다. `nodes.py`만 torch·ComfyUI에 의존한다.
