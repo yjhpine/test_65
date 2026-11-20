@@ -29,6 +29,7 @@ from .spriteforge.keyprompt import DEFAULT_KEY_STYLE, compose_key_prompt
 from .spriteforge.poses import draw_guide, load_poses
 from .spriteforge.posestore import list_presets, save_preset
 from .spriteforge.turnaround import crop, find_views
+from .spriteforge.weapon import read_weapon
 
 CATEGORY = "SpriteForge"
 KEY_CATEGORY = "SpriteForge/키프레임 생성"
@@ -509,11 +510,48 @@ class SpriteForgeKeySave:
                 "result": (str(paths["key"]),)}
 
 
+class SpriteForgeWeapon:
+    """Read a weapon turnaround (or one side view): lay it flat, find the grip, the blade start and the blade colours."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "image": ("IMAGE",),
+            "view_names": ("STRING", {"default": "SIDE", "tooltip": "왼쪽부터 면 이름. 하나면 그림 전체가 그 면"}),
+            "side": ("STRING", {"default": "SIDE", "tooltip": "옆모습 면 이름"}),
+            "grip_side": (["bottom", "top", "left", "right"],
+                          {"tooltip": "원래 그림에서 손잡이가 있는 쪽"}),
+            "grip_at": ("FLOAT", {"default": 0.12, "min": 0.0, "max": 0.9, "step": 0.01,
+                                  "tooltip": "쥐는 점 위치. 손잡이 끝에서 무기 길이의 비율"}),
+        }}
+
+    RETURN_TYPES = ("IMAGE", "SF_WEAPON", "IMAGE")
+    RETURN_NAMES = ("weapon_ref", "weapon", "preview")
+    FUNCTION = "run"
+    CATEGORY = KEY_CATEGORY
+
+    def run(self, image, view_names, side, grip_side, grip_at):
+        names = [n.strip() for n in view_names.split(",") if n.strip()]
+        weapon, ref = read_weapon(_single(image), names, side.strip(), grip_side, grip_at)
+        s = weapon.side
+        pic = np.full(s.shape[:2] + (3,), 255, np.uint8)
+        opaque = s[..., 3] >= 128
+        pic[opaque] = s[..., :3][opaque]
+        pil = Image.fromarray(pic).resize((s.shape[1] * 2, s.shape[0] * 2), Image.NEAREST)
+        draw = ImageDraw.Draw(pil)
+        for point, color in ((weapon.grip, (255, 0, 0)), (weapon.guard, (0, 0, 255))):
+            if point is not None:
+                x, y = point[0] * 2 + 1, point[1] * 2 + 1
+                draw.ellipse((x - 4, y - 4, x + 4, y + 4), outline=color, width=2)
+        return (to_tensor(ref), weapon, to_tensor(np.asarray(pil)))
+
+
 NODE_CLASS_MAPPINGS = {
     "SpriteForgeTurnaround": SpriteForgeTurnaround,
     "SpriteForgeReferenceCanvas": SpriteForgeReferenceCanvas,
     "SpriteForgePoseGuide": SpriteForgePoseGuide,
     "SpriteForgePoseEditor": SpriteForgePoseEditor,
+    "SpriteForgeWeapon": SpriteForgeWeapon,
     "SpriteForgeKeyFit": SpriteForgeKeyFit,
     "SpriteForgeKeyFinish": SpriteForgeKeyFinish,
     "SpriteForgeKeySave": SpriteForgeKeySave,
@@ -530,6 +568,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "SpriteForgeReferenceCanvas": "SpriteForge · 팔레트 기준",
     "SpriteForgePoseGuide": "SpriteForge · 포즈 가이드",
     "SpriteForgePoseEditor": "SpriteForge · 포즈 편집",
+    "SpriteForgeWeapon": "SpriteForge · 무기",
     "SpriteForgeKeyFit": "SpriteForge · 키프레임 맞춤",
     "SpriteForgeKeyFinish": "SpriteForge · 키프레임 마무리",
     "SpriteForgeKeySave": "SpriteForge · 키프레임 저장",
