@@ -227,3 +227,51 @@ export function followHands(pose, settings, lengths) {
   q.points[`${second}_wrist`] = r.wrist;
   return { pose: q, reached: r.reached };
 }
+
+// Body outline sizes in cells, read off the chibi side view (data/pose_refs/game_combo/turnaround.png).
+// Display reference for the editor only; it never reaches the stored pose or the guide.
+export const OUTLINE = {
+  chestHalf: 3.0, hemHalf: 3.2, hemBelowHip: 2.0, // hoodie trapezoid, neck -> hip centre axis
+  upperArm: 2.4, foreArm: 2.2, handR: 0.8, // sleeves and hand circle
+  thigh: 2.3, shin: 1.6, // shorts and sock
+  shoe: { x0: -0.8, x1: 2.4, y0: -0.3, y1: 1.4 }, // box in front of (+x) the ankle
+};
+
+// Shapes (cells): {type:"capsule", a, b, w} | {type:"ellipse", c, rx, ry} | {type:"poly", pts}.
+export function bodyOutline(pose, settings) { // eslint-disable-line no-unused-vars
+  const O = OUTLINE, P = pose.points, out = [];
+  const [hx, hy, rx, ry] = pose.head;
+  out.push({ type: "ellipse", c: [hx, hy], rx, ry });
+  if (P.neck && P.r_hip && P.l_hip) {
+    const hc = [(P.r_hip[0] + P.l_hip[0]) / 2, (P.r_hip[1] + P.l_hip[1]) / 2];
+    const d = dist(P.neck, hc);
+    const [ux, uy] = d > 1e-9 ? [(hc[0] - P.neck[0]) / d, (hc[1] - P.neck[1]) / d] : [0, 1];
+    const [nx, ny] = [-uy, ux];
+    const hem = [hc[0] + ux * O.hemBelowHip, hc[1] + uy * O.hemBelowHip];
+    out.push({ type: "poly", pts: [
+      [P.neck[0] + nx * O.chestHalf, P.neck[1] + ny * O.chestHalf],
+      [P.neck[0] - nx * O.chestHalf, P.neck[1] - ny * O.chestHalf],
+      [hem[0] - nx * O.hemHalf, hem[1] - ny * O.hemHalf],
+      [hem[0] + nx * O.hemHalf, hem[1] + ny * O.hemHalf],
+    ] });
+  }
+  const cap = (a, b, w) => {
+    if (P[a] && P[b]) out.push({ type: "capsule", a: [...P[a]], b: [...P[b]], w });
+  };
+  for (const s of ["r", "l"]) {
+    cap(`${s}_shoulder`, `${s}_elbow`, O.upperArm);
+    cap(`${s}_elbow`, `${s}_wrist`, O.foreArm);
+  }
+  for (const s of ["r", "l"]) if (P[`${s}_wrist`]) out.push({ type: "ellipse", c: [...P[`${s}_wrist`]], rx: O.handR, ry: O.handR });
+  for (const s of ["r", "l"]) {
+    cap(`${s}_hip`, `${s}_knee`, O.thigh);
+    cap(`${s}_knee`, `${s}_ankle`, O.shin);
+  }
+  for (const s of ["r", "l"]) {
+    const a = P[`${s}_ankle`];
+    if (!a) continue;
+    const { x0, x1, y0, y1 } = O.shoe;
+    out.push({ type: "poly", pts: [[a[0] + x0, a[1] + y0], [a[0] + x1, a[1] + y0], [a[0] + x1, a[1] + y1], [a[0] + x0, a[1] + y1]] });
+  }
+  return out;
+}

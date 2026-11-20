@@ -25,6 +25,7 @@ const C = {
   near: { torso: "#e6e6e6", arm: "#ffd166", leg: "#7fd1ff", other: "#e6e6e6" },
   far: { torso: "#5f636a", arm: "#8a7334", leg: "#2f6b8f", other: "#7a7e85" },
   face: "#8c8c8c", head: "#c8c8c8", sword: "#dcdcd0", grip2: "#7cf0c8",
+  bodyFill: "#2b3442", bodyEdge: "#9aa6b8",
   warn: "#ff8c1a", miss: "#ff3b3b", hot: "#ffffff",
 };
 const STATUS_COLOR = { info: "var(--descrip-text, #999)", ok: "#8fd88f", warn: "#ffc46b", error: "#ff7a7a" };
@@ -92,6 +93,7 @@ class PoseEditor {
     this.presets = [];
     this.pose = null;
     this.free = false;
+    this.outline = true; // editor display only, never stored in pose_json
     this.drag = null;
     this.hover = null;
     this.side = CANVAS_PX;
@@ -210,7 +212,12 @@ class PoseEditor {
         this.free = on;
         this.hover = null;
         this.draw();
+      }),
+      check("outline", "외곽선", (on) => {
+        this.outline = on;
+        this.draw();
       }));
+    this.labels.outline.title = "몸 외곽선 (포즈 잡는 참고용, 가이드와 결과에는 영향 없음)";
     this.labels.free.title = "관절을 하나씩 따로 움직인다 (어깨·엉덩이·목·코·눈·귀 손잡이도 생긴다)";
 
     this.statusEl = el("div", { className: "sfpe-row sfpe-status" });
@@ -242,7 +249,8 @@ class PoseEditor {
     b.two.checked = has && p.sword_grip === "two";
     b.grounded.checked = !!p?.grounded;
     b.free.checked = this.free;
-    const enable = { noSword: !!p, back: has, flip: has, two: has, grounded: !!p, free: true };
+    b.outline.checked = this.outline;
+    const enable = { noSword: !!p, back: has, flip: has, two: has, grounded: !!p, free: true, outline: true };
     for (const [k, on] of Object.entries(enable)) {
       b[k].disabled = !on;
       this.labels[k].classList.toggle("off", !on);
@@ -478,6 +486,7 @@ class PoseEditor {
         this.line(P[a][0] * k, P[a][1] * k, P[b][0] * k, P[b][1] * k);
       }
     };
+    if (this.outline) this.drawOutline(pose, k);
     if (pose.sword && pose.sword_layer === "back") this.drawSword(pose, k);
     limbs(false);
     this.drawHead(pose, k);
@@ -513,6 +522,43 @@ class PoseEditor {
     ctx.setLineDash([]);
     this.text("땅", side - 4, ground - 4, "right", C.ground, 10);
     this.text("머리 끝(선 자세)", side - 4, top - 4, "right", C.headTop, 10);
+  }
+
+  // Reference silhouette: pass 1 strokes every shape fat in the edge colour, pass 2 fills them,
+  // so inner overlaps vanish and only the outer rim stays. Geometry comes from G.bodyOutline.
+  drawOutline(pose, k) {
+    const ctx = this.ctx, shapes = G.bodyOutline(pose, this.settings), edge = 1.5;
+    const trace = (sh, grow) => {
+      ctx.beginPath();
+      if (sh.type === "capsule") {
+        ctx.lineCap = "round";
+        ctx.lineWidth = sh.w * k + grow;
+        ctx.moveTo(sh.a[0] * k, sh.a[1] * k);
+        ctx.lineTo(sh.b[0] * k, sh.b[1] * k);
+      } else if (sh.type === "ellipse") {
+        ctx.ellipse(sh.c[0] * k, sh.c[1] * k, sh.rx * k + grow / 2, sh.ry * k + grow / 2, 0, 0, Math.PI * 2);
+      } else {
+        sh.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * k, y * k) : ctx.moveTo(x * k, y * k)));
+        ctx.closePath();
+      }
+    };
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = ctx.fillStyle = C.bodyEdge;
+    for (const sh of shapes) {
+      trace(sh, 2 * edge);
+      if (sh.type === "capsule") ctx.stroke();
+      else {
+        ctx.lineWidth = 2 * edge;
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.strokeStyle = ctx.fillStyle = C.bodyFill;
+    for (const sh of shapes) {
+      trace(sh, 0);
+      if (sh.type === "capsule") ctx.stroke();
+      else ctx.fill();
+    }
   }
 
   drawHead(pose, k) {

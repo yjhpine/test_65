@@ -69,3 +69,36 @@ test("free mode also moves the neck and face points alone; normal mode leaves th
   assert.deepEqual(G.dragJoint(p, "nose", [39, 36], L, S, { free: true }).points.nose, [39, 36]);
   assert.deepEqual(G.dragJoint(p, "neck", [33, 40], L, S), p);
 });
+
+test("bodyOutline gives head, torso, sleeves, hands, legs and shoes", () => {
+  const p = stand(), o = G.bodyOutline(p, S);
+  const n = (t) => o.filter((s) => s.type === t).length;
+  assert.equal(o.length, 14);
+  assert.equal(n("ellipse"), 3); // head + two hands
+  assert.equal(n("poly"), 3); // torso + two shoes
+  assert.equal(n("capsule"), 8); // four sleeve parts + four leg parts
+  assert.deepEqual(o[0], { type: "ellipse", c: [33, 34.6], rx: 6, ry: 6.6 });
+});
+
+test("bodyOutline limbs end on the joints and the hem covers the hips", () => {
+  const p = stand(), o = G.bodyOutline(p, S), caps = o.filter((s) => s.type === "capsule");
+  const has = (a, b) => caps.some((c) => dist(c.a, a) < 1e-9 && dist(c.b, b) < 1e-9);
+  const P = p.points;
+  for (const s of ["r", "l"]) {
+    assert.ok(has(P[`${s}_shoulder`], P[`${s}_elbow`])); assert.ok(has(P[`${s}_elbow`], P[`${s}_wrist`]));
+    assert.ok(has(P[`${s}_hip`], P[`${s}_knee`])); assert.ok(has(P[`${s}_knee`], P[`${s}_ankle`]));
+  }
+  const torso = o.find((s) => s.type === "poly");
+  const hipY = (P.r_hip[1] + P.l_hip[1]) / 2;
+  assert.ok(Math.max(...torso.pts.map((q) => q[1])) >= hipY + 2.0 - 1e-9);
+});
+
+test("bodyOutline follows moveBody and leaves the pose alone", () => {
+  const p = stand(), before = structuredClone(p);
+  const a = G.bodyOutline(p, S), b = G.bodyOutline(G.moveBody(p, 3, 0), S);
+  assert.deepEqual(p, before);
+  const flat = (o) => o.flatMap((s) => (s.type === "capsule" ? [s.a, s.b] : s.type === "ellipse" ? [s.c] : s.pts));
+  const fa = flat(a), fb = flat(b);
+  assert.equal(fa.length, fb.length);
+  fa.forEach((q, i) => { close(fb[i][0], q[0] + 3); close(fb[i][1], q[1]); });
+});
