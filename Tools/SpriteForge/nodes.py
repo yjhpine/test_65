@@ -9,7 +9,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 import torch
 
+from aiohttp import web
 import folder_paths
+from server import PromptServer
 
 from .spriteforge.aseprite import find_aseprite
 from .spriteforge.clean import diagnose
@@ -24,11 +26,34 @@ from .spriteforge.keyart import (add_outline, align, character_palette, finish_k
 from .spriteforge.keyfiles import input_name, key_paths, validate_folder
 from .spriteforge.keyprompt import DEFAULT_KEY_STYLE, compose_key_prompt
 from .spriteforge.poses import draw_guide, load_poses
+from .spriteforge.posestore import list_presets, save_preset
 from .spriteforge.turnaround import crop, find_views
 
 CATEGORY = "SpriteForge"
 KEY_CATEGORY = "SpriteForge/키프레임 생성"
-POSE_SETTINGS, POSES = load_poses(Path(__file__).resolve().parent / "data" / "poses.json")
+DATA_DIR = Path(__file__).resolve().parent / "data"
+POSE_SETTINGS, POSES = load_poses(DATA_DIR / "poses.json")
+GAME_POSES_PATH = DATA_DIR / "poses_game.json"
+USER_POSES_PATH = DATA_DIR / "poses_user.json"
+
+
+@PromptServer.instance.routes.get("/spriteforge/poses")
+async def _get_poses(request):
+    try:
+        return web.json_response(list_presets(GAME_POSES_PATH, USER_POSES_PATH))
+    except (ValueError, OSError) as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+
+@PromptServer.instance.routes.post("/spriteforge/poses")
+async def _post_poses(request):
+    try:
+        body = await request.json()
+        if not isinstance(body, dict) or not isinstance(body.get("pose"), dict):
+            raise ValueError("body must be {\"name\": str, \"pose\": object}")
+        return web.json_response(save_preset(GAME_POSES_PATH, USER_POSES_PATH, body.get("name"), body["pose"]))
+    except ValueError as e:
+        return web.json_response({"error": str(e)}, status=400)
 
 
 def _settings(pose):
