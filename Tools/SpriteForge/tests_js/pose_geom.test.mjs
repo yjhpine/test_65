@@ -62,11 +62,11 @@ test("dragging the sword-hand wrist carries the sword", () => {
   close(dist(q.sword[0], q.sword[1]), dist(p.sword[0], p.sword[1]));
 });
 
-test("free mode also moves the neck and face points alone; normal mode leaves them", () => {
+test("free mode moves the neck alone; normal mode leaves it; face points never move alone", () => {
   const p = stand(), L = G.limbLengths(p.points);
   const q = G.dragJoint(p, "neck", [33, 40], L, S, { free: true });
   assert.deepEqual(q.points.neck, [33, 40]); assert.deepEqual(q.points.r_shoulder, p.points.r_shoulder);
-  assert.deepEqual(G.dragJoint(p, "nose", [39, 36], L, S, { free: true }).points.nose, [39, 36]);
+  assert.deepEqual(G.dragJoint(p, "nose", [39, 36], L, S, { free: true }).points.nose, p.points.nose);
   assert.deepEqual(G.dragJoint(p, "neck", [33, 40], L, S), p);
 });
 
@@ -101,4 +101,66 @@ test("bodyOutline follows moveBody and leaves the pose alone", () => {
   const fa = flat(a), fb = flat(b);
   assert.equal(fa.length, fb.length);
   fa.forEach((q, i) => { close(fb[i][0], q[0] + 3); close(fb[i][1], q[1]); });
+});
+
+const withFace = () => {
+  const p = stand();
+  p.points.r_eye = [36, 33.5]; p.points.l_eye = [34.5, 33.5];
+  p.points.r_ear = [31.5, 34.5]; p.points.l_ear = [30.5, 34.5];
+  return p;
+};
+const ang = (c, p) => Math.atan2(p[1] - c[1], p[0] - c[0]);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+test("rotateHead turns head centre and face points about the neck by the same angle", () => {
+  const p = withFace(), before = structuredClone(p);
+  const neck = p.points.neck;
+  const q = G.rotateHead(p, [neck[0] + 4, neck[1] - 6]);
+  assert.deepEqual(p, before);
+  const head = (r) => [r.head[0], r.head[1]];
+  const dAng = wrap(ang(neck, head(q)) - ang(neck, head(p)));
+  assert.ok(Math.abs(dAng) > 0.05);
+  close(dist(neck, head(q)), dist(neck, head(p)));
+  for (const n of G.FACE_POINTS) {
+    close(dist(neck, q.points[n]), dist(neck, p.points[n]));
+    close(wrap(ang(neck, q.points[n]) - ang(neck, p.points[n])), dAng);
+  }
+  assert.deepEqual(q.head.slice(2), p.head.slice(2));
+  for (const n of Object.keys(p.points)) {
+    if (!G.FACE_POINTS.includes(n)) assert.deepEqual(q.points[n], p.points[n]);
+  }
+  assert.deepEqual(q.sword, p.sword);
+});
+
+test("rotateHead clamps to +-60 degrees from the trunk axis, both ways", () => {
+  const p = withFace(), neck = p.points.neck;
+  const right = G.rotateHead(p, [neck[0] + 10, neck[1]]);
+  const left = G.rotateHead(p, [neck[0] - 10, neck[1]]);
+  close(G.headAngle(right), 60);
+  close(G.headAngle(left), -60);
+});
+
+test("the head limit is relative to the tilted trunk axis", () => {
+  const p = withFace(), hip = [32, 50];
+  const t = G.tiltTorso(p, [hip[0] + 8.5 * Math.sin(Math.PI / 6), hip[1] - 8.5 * Math.cos(Math.PI / 6)]);
+  const neck = t.points.neck;
+  const trunk = ang(hip, neck);
+  const far = G.rotateHead(t, [neck[0] + 10 * Math.cos(trunk + Math.PI / 2), neck[1] + 10 * Math.sin(trunk + Math.PI / 2)]);
+  close(G.headAngle(far), 60);
+  const other = G.rotateHead(t, [neck[0] + 10 * Math.cos(trunk - Math.PI / 2), neck[1] + 10 * Math.sin(trunk - Math.PI / 2)]);
+  close(G.headAngle(other), -60);
+});
+
+test("face points cannot be dragged on their own", () => {
+  const p = withFace(), L = G.limbLengths(p.points);
+  assert.deepEqual(G.dragJoint(p, "nose", [40, 30], L, S), p);
+  assert.deepEqual(G.dragJoint(p, "r_eye", [40, 30], L, S, { free: true }), p);
+});
+
+test("headGizmo knob sits on the ring toward the head from the neck", () => {
+  const p = withFace(), g = G.headGizmo(p), neck = p.points.neck;
+  assert.deepEqual(g.center, [p.head[0], p.head[1]]);
+  close(g.radius, Math.max(p.head[2], p.head[3]) + 1.2);
+  close(dist(g.center, g.knob), g.radius);
+  close(wrap(ang(g.center, g.knob) - ang(neck, g.center)), 0);
 });

@@ -17,7 +17,9 @@ export const BODY_LIMBS = [
   ["neck", "l_hip"], ["l_hip", "l_knee"], ["l_knee", "l_ankle"],
 ];
 
-const FACE = ["nose", "r_eye", "l_eye", "r_ear", "l_ear"];
+export const FACE_POINTS = ["nose", "r_eye", "l_eye", "r_ear", "l_ear"];
+export const HEAD_TURN_LIMIT = 60; // degrees from the trunk axis
+const FACE = FACE_POINTS;
 const PARENT = { elbow: "shoulder", wrist: "elbow", knee: "hip", ankle: "knee" };
 const CHILD = { elbow: "wrist", knee: "ankle" };
 
@@ -82,7 +84,7 @@ function rotateGroup(pose, names, withSword, c, from, to) {
 export function dragJoint(pose, joint, target, lengths, settings, { free = false } = {}) {
   const q = clone(pose);
   const m = /^([rl])_(shoulder|elbow|wrist|hip|knee|ankle)$/.exec(joint);
-  if (!q.points[joint] || (!m && !free)) return q;
+  if (!q.points[joint] || FACE_POINTS.includes(joint) || (!m && !free)) return q; // face points stay on the head
   const side = m?.[1], kind = m?.[2];
   const first = hands(settings)[0];
   const swordHand = !!m && side === first && (kind === "elbow" || kind === "wrist") && !!q.sword;
@@ -143,6 +145,43 @@ export function moveHead(pose, target) {
   q.head = [target[0], target[1], q.head[2], q.head[3]];
   for (const n of FACE) if (q.points[n]) q.points[n] = [q.points[n][0] + dx, q.points[n][1] + dy];
   return q;
+}
+
+const hipCentre = (P) => [(P.r_hip[0] + P.l_hip[0]) / 2, (P.r_hip[1] + P.l_hip[1]) / 2];
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// Signed degrees from the trunk axis (hip centre -> neck) to (neck -> head centre); clockwise on screen is +.
+export function headAngle(pose) {
+  const P = pose.points, hc = hipCentre(P);
+  const trunk = Math.atan2(P.neck[1] - hc[1], P.neck[0] - hc[0]);
+  const head = Math.atan2(pose.head[1] - P.neck[1], pose.head[0] - P.neck[0]);
+  return (wrapAngle(head - trunk) * 180) / Math.PI;
+}
+
+// Turn the head about the neck so it points at `target`, limited to +-HEAD_TURN_LIMIT from the trunk axis.
+// The head centre and the face points rotate together; nothing else moves.
+export function rotateHead(pose, target) {
+  const q = clone(pose);
+  const P = q.points, n = P.neck, hc = hipCentre(P);
+  if (dist(n, target) < 1e-9 || dist(n, [q.head[0], q.head[1]]) < 1e-9) return q;
+  const trunk = Math.atan2(n[1] - hc[1], n[0] - hc[0]);
+  const lim = (HEAD_TURN_LIMIT * Math.PI) / 180;
+  const want = Math.max(-lim, Math.min(lim, wrapAngle(Math.atan2(target[1] - n[1], target[0] - n[0]) - trunk)));
+  const cur = Math.atan2(q.head[1] - n[1], q.head[0] - n[0]);
+  const d = trunk + want - cur, cos = Math.cos(d), sin = Math.sin(d);
+  const h = rotateAround([q.head[0], q.head[1]], n, cos, sin);
+  q.head = [h[0], h[1], q.head[2], q.head[3]];
+  for (const f of FACE_POINTS) if (P[f]) P[f] = rotateAround(P[f], n, cos, sin);
+  return q;
+}
+
+// Ring around the head with a knob on the side away from the neck.
+export function headGizmo(pose) {
+  const [cx, cy, rx, ry] = pose.head, n = pose.points.neck;
+  const radius = Math.max(rx, ry) + 1.2;
+  const d = Math.hypot(cx - n[0], cy - n[1]);
+  const [ux, uy] = d > 1e-9 ? [(cx - n[0]) / d, (cy - n[1]) / d] : [0, -1];
+  return { center: [cx, cy], radius, knob: [cx + ux * radius, cy + uy * radius] };
 }
 
 export function resizeHead(pose, corner) {

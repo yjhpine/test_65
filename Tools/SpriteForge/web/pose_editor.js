@@ -32,10 +32,10 @@ const STATUS_COLOR = { info: "var(--descrip-text, #999)", ok: "#8fd88f", warn: "
 const FOOT_NAME = { left: "왼발", right: "오른발", even: "나란히" };
 const PART_NAME = { shoulder: "어깨", elbow: "팔꿈치", wrist: "손목", hip: "엉덩이", knee: "무릎", ankle: "발목", eye: "눈", ear: "귀" };
 const POINT_NAME = { neck: "목", nose: "코" };
-const KIND_NAME = { body: "몸 전체 이동", tilt: "상체 기울기", head: "머리 위치", headSize: "머리 크기", tip: "칼끝",
+const KIND_NAME = { body: "몸 전체 이동", tilt: "상체 기울기", head: "머리 위치", turn: "머리 회전(목 축, ±60°)", headSize: "머리 크기", tip: "칼끝",
   grip2: "두 번째 손 (칼 축 위에서만)" };
 const LIMB_JOINTS = ["wrist", "elbow", "ankle", "knee"];
-const FREE_POINTS = ["neck", "r_shoulder", "l_shoulder", "r_hip", "l_hip", "nose", "r_eye", "l_eye", "r_ear", "l_ear"];
+const FREE_POINTS = ["neck", "r_shoulder", "l_shoulder", "r_hip", "l_hip"]; // face points are locked to the head
 const FACE_LINES = [["neck", "nose"], ["nose", "r_eye"], ["r_eye", "r_ear"], ["nose", "l_eye"], ["l_eye", "l_ear"]];
 const BODY_POINTS = [...new Set(G.BODY_LIMBS.flat())];
 
@@ -218,7 +218,7 @@ class PoseEditor {
         this.draw();
       }));
     this.labels.outline.title = "몸 외곽선 (포즈 잡는 참고용, 가이드와 결과에는 영향 없음)";
-    this.labels.free.title = "관절을 하나씩 따로 움직인다 (어깨·엉덩이·목·코·눈·귀 손잡이도 생긴다)";
+    this.labels.free.title = "관절을 하나씩 따로 움직인다 (어깨·엉덩이·목 손잡이와 머리 위치 손잡이도 생긴다)";
 
     this.statusEl = el("div", { className: "sfpe-row sfpe-status" });
     const stage = el("div", { className: "sfpe-stage" });
@@ -361,7 +361,8 @@ class PoseEditor {
     if (two) add("grip2", "grip2", P[`${second}_wrist`]);
     const [hx, hy, rx, ry] = p.head;
     add("headSize", "headSize", [hx + rx, hy + ry]);
-    add("head", "head", [hx, hy]);
+    add("turn", "turn", G.headGizmo(p).knob);
+    if (this.free) add("head", "head", [hx, hy]);
     for (const s of ["r", "l"]) {
       for (const part of LIMB_JOINTS) {
         const id = `${s}_${part}`;
@@ -394,6 +395,7 @@ class PoseEditor {
       case "body": return G.moveBody(pose, target[0] - h.pos[0], target[1] - h.pos[1]);
       case "tilt": return G.tiltTorso(pose, target);
       case "head": return G.moveHead(pose, target);
+      case "turn": return G.rotateHead(pose, target);
       case "headSize": return G.resizeHead(pose, target);
       case "tip": return G.dragSwordTip(pose, target, S, L);
       case "grip2": return G.slideSecondHand(pose, target, S, L);
@@ -587,6 +589,15 @@ class PoseEditor {
 
   drawHandles(k, near, reached) {
     const ctx = this.ctx, active = this.drag?.h.id ?? this.hover;
+    const g = G.headGizmo(this.pose);
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = active === "turn" ? C.hot : "rgba(255,209,102,0.7)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(g.center[0] * k, g.center[1] * k, g.radius * k, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
     const hs = this.handles().reverse(); // earlier handles win hits, so draw them on top
     for (const h of hs) {
       const x = h.pos[0] * k, y = h.pos[1] * k, hot = h.id === active;
@@ -606,6 +617,9 @@ class PoseEditor {
       } else if (h.kind === "head") {
         ctx.arc(x, y, HANDLE_R, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(200,200,200,0.25)";
+      } else if (h.kind === "turn") {
+        ctx.arc(x, y, HANDLE_R, 0, Math.PI * 2);
+        ctx.fillStyle = "#ff9ff3";
       } else if (h.kind === "headSize") {
         ctx.rect(x - 3.5, y - 3.5, 7, 7);
         ctx.fillStyle = C.head;
