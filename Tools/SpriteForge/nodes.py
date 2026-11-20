@@ -28,6 +28,7 @@ from .spriteforge.keyfiles import input_name, key_paths, validate_folder
 from .spriteforge.keyprompt import DEFAULT_KEY_STYLE, compose_game_prompt, compose_key_prompt
 from .spriteforge.poses import draw_guide, load_poses
 from .spriteforge.posestore import list_presets, save_preset
+from .spriteforge.overlay import overlay_weapon
 from .spriteforge.references import references
 from .spriteforge.turnaround import crop, find_views
 from .spriteforge.weapon import read_weapon
@@ -568,6 +569,34 @@ class SpriteForgeReferences:
         return (to_tensor(a), to_tensor(b), to_tensor(c), prompt)
 
 
+class SpriteForgeWeaponOverlay:
+    """Replace the blade Qwen drew with the real weapon side view, in the right layer order."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), "pose": ("SF_POSE",), "weapon": ("SF_WEAPON",)},
+                "optional": {"report": ("STRING", {"forceInput": True})}}
+
+    RETURN_TYPES = ("IMAGE", "IMAGE", "STRING")
+    RETURN_NAMES = ("image", "preview", "report")
+    FUNCTION = "run"
+    CATEGORY = KEY_CATEGORY
+
+    def run(self, image, pose, weapon, report=None):
+        settings = _settings(pose)
+        out, info = overlay_weapon(_single(image), pose, settings, weapon)
+        data = json.loads(report) if report else {}
+        data["warnings"] = list(data.get("warnings", [])) + info["warnings"]
+        data["weapon_overlay"] = info
+        preview = Image.fromarray(out)
+        if info["anchor"] is not None:
+            draw = ImageDraw.Draw(preview)
+            x, y = info["anchor"]
+            draw.ellipse((x - 8, y - 8, x + 8, y + 8), outline=(255, 0, 0), width=3)
+        preview = preview.resize((preview.width // 2, preview.height // 2), Image.NEAREST)
+        return (to_tensor(out), to_tensor(np.asarray(preview)), json.dumps(data, ensure_ascii=False))
+
+
 NODE_CLASS_MAPPINGS = {
     "SpriteForgeTurnaround": SpriteForgeTurnaround,
     "SpriteForgeReferenceCanvas": SpriteForgeReferenceCanvas,
@@ -575,6 +604,7 @@ NODE_CLASS_MAPPINGS = {
     "SpriteForgePoseEditor": SpriteForgePoseEditor,
     "SpriteForgeWeapon": SpriteForgeWeapon,
     "SpriteForgeReferences": SpriteForgeReferences,
+    "SpriteForgeWeaponOverlay": SpriteForgeWeaponOverlay,
     "SpriteForgeKeyFit": SpriteForgeKeyFit,
     "SpriteForgeKeyFinish": SpriteForgeKeyFinish,
     "SpriteForgeKeySave": SpriteForgeKeySave,
@@ -593,6 +623,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "SpriteForgePoseEditor": "SpriteForge · 포즈 편집",
     "SpriteForgeWeapon": "SpriteForge · 무기",
     "SpriteForgeReferences": "SpriteForge · 참고 그림 합치기",
+    "SpriteForgeWeaponOverlay": "SpriteForge · 무기 붙이기",
     "SpriteForgeKeyFit": "SpriteForge · 키프레임 맞춤",
     "SpriteForgeKeyFinish": "SpriteForge · 키프레임 마무리",
     "SpriteForgeKeySave": "SpriteForge · 키프레임 저장",
