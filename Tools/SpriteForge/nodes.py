@@ -25,9 +25,10 @@ from .spriteforge.shrink import finish_downscaled
 from .spriteforge.keyart import (add_outline, align, character_palette, finish_keyframe, key_out, reference_canvas,
                                  score, snap_to_ground)
 from .spriteforge.keyfiles import input_name, key_paths, validate_folder
-from .spriteforge.keyprompt import DEFAULT_KEY_STYLE, compose_key_prompt
+from .spriteforge.keyprompt import DEFAULT_KEY_STYLE, compose_game_prompt, compose_key_prompt
 from .spriteforge.poses import draw_guide, load_poses
 from .spriteforge.posestore import list_presets, save_preset
+from .spriteforge.references import references
 from .spriteforge.turnaround import crop, find_views
 from .spriteforge.weapon import read_weapon
 
@@ -546,12 +547,34 @@ class SpriteForgeWeapon:
         return (to_tensor(ref), weapon, to_tensor(np.asarray(pil)))
 
 
+class SpriteForgeReferences:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "side": ("IMAGE",), "front": ("IMAGE",), "guide": ("IMAGE",), "pose": ("SF_POSE",),
+            "style": ("STRING", {"default": DEFAULT_KEY_STYLE, "multiline": True,
+                                 "tooltip": "그림체 문구. 포즈·무기 설명은 앞에 자동으로 붙는다"}),
+        }, "optional": {"weapon_ref": ("IMAGE",)}}
+
+    RETURN_TYPES = ("IMAGE", "IMAGE", "IMAGE", "STRING")
+    RETURN_NAMES = ("image1", "image2", "image3", "prompt")
+    FUNCTION = "run"
+    CATEGORY = KEY_CATEGORY
+
+    def run(self, side, front, guide, pose, style, weapon_ref=None):
+        weapon = None if weapon_ref is None else _single(weapon_ref)
+        a, b, c = references(_single(side), _single(front), _single(guide), weapon)
+        prompt = compose_game_prompt(pose, _settings(pose), style, weapon=weapon is not None)
+        return (to_tensor(a), to_tensor(b), to_tensor(c), prompt)
+
+
 NODE_CLASS_MAPPINGS = {
     "SpriteForgeTurnaround": SpriteForgeTurnaround,
     "SpriteForgeReferenceCanvas": SpriteForgeReferenceCanvas,
     "SpriteForgePoseGuide": SpriteForgePoseGuide,
     "SpriteForgePoseEditor": SpriteForgePoseEditor,
     "SpriteForgeWeapon": SpriteForgeWeapon,
+    "SpriteForgeReferences": SpriteForgeReferences,
     "SpriteForgeKeyFit": SpriteForgeKeyFit,
     "SpriteForgeKeyFinish": SpriteForgeKeyFinish,
     "SpriteForgeKeySave": SpriteForgeKeySave,
@@ -569,6 +592,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "SpriteForgePoseGuide": "SpriteForge · 포즈 가이드",
     "SpriteForgePoseEditor": "SpriteForge · 포즈 편집",
     "SpriteForgeWeapon": "SpriteForge · 무기",
+    "SpriteForgeReferences": "SpriteForge · 참고 그림 합치기",
     "SpriteForgeKeyFit": "SpriteForge · 키프레임 맞춤",
     "SpriteForgeKeyFinish": "SpriteForge · 키프레임 마무리",
     "SpriteForgeKeySave": "SpriteForge · 키프레임 저장",
