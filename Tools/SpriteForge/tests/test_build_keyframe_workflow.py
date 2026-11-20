@@ -1,9 +1,10 @@
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
-from build_keyframe_workflow import KEY_SAVE_ID, QWEN_MODELS, api_to_ui, build_keyframe_api
+from build_keyframe_workflow import KEY_SAVE_ID, QWEN_MODELS, api_to_ui, build_keyframe_api, build_pose_keyframe_api
 
 HERE = Path(__file__).resolve().parent.parent
 
@@ -127,3 +128,50 @@ def test_api_to_ui_turns_links_into_links_and_values_into_widgets():
     assert nodes[2]["widgets_values"] == [9, "fixed", "n"]
     assert ui["links"] == [[1, 1, 0, 2, 0, "IMAGE"]]
     assert nodes[2]["inputs"][0]["link"] == 1 and nodes[1]["outputs"][0]["links"] == [1]
+
+
+OLD_API_SHA = "8a1369b710c6ae4a49fc80c9688fcb0f47affebf99b83cd0a0f6f58557f38dd7"  # 바꾸기 전 코드로 잰 값
+
+
+def test_old_builder_output_is_unchanged():
+    api = build_keyframe_api("sf_hoodie_turnaround.png", "punch", character="hoodie", seed=11)
+    assert hashlib.sha256(json.dumps(api, sort_keys=True, ensure_ascii=False).encode()).hexdigest() == OLD_API_SHA
+
+
+def test_pose_workflow_feeds_qwen_from_the_reference_node():
+    api = build_pose_keyframe_api("t.png", character="hoodie")
+    refs, _ = one(api, "SpriteForgeReferences")
+    pos = next(n for _, n in by_type(api, "TextEncodeQwenImageEditPlus") if n["inputs"]["prompt"] == [refs, 3])
+    assert [pos["inputs"][f"image{i}"] for i in (1, 2, 3)] == [[refs, 0], [refs, 1], [refs, 2]]
+    assert not by_type(api, "SpriteForgeWeapon") and "weapon_ref" not in api[refs]["inputs"]
+
+
+def test_fit_then_hires_then_save_with_the_report_chain():
+    api = build_pose_keyframe_api("t.png", character="hoodie", resolution=576)
+    fit, _ = one(api, "SpriteForgeKeyFit"); fin, f = one(api, "SpriteForgeHiResFinish")
+    assert f["inputs"]["image"] == [fit, 0] and f["inputs"]["report"] == [fit, 1] and f["inputs"]["resolution"] == 576
+    save = api[KEY_SAVE_ID]["inputs"]
+    assert save["keyframe"] == [fin, 0] and save["report"] == [fin, 2]
+    assert not by_type(api, "PixelOEPixelize+")
+
+
+def test_weapon_and_overlay_are_wired_in_order():
+    api = build_pose_keyframe_api("t.png", character="hoodie", weapon="w.png", weapon_overlay=True)
+    wpn, _ = one(api, "SpriteForgeWeapon"); ov, o = one(api, "SpriteForgeWeaponOverlay")
+    fit, _ = one(api, "SpriteForgeKeyFit"); fin, f = one(api, "SpriteForgeHiResFinish"); refs, r = one(api, "SpriteForgeReferences")
+    assert r["inputs"]["weapon_ref"] == [wpn, 0] and o["inputs"]["image"] == [fit, 0] and o["inputs"]["weapon"] == [wpn, 1]
+    assert f["inputs"]["image"] == [ov, 0] and f["inputs"]["report"] == [ov, 2] and f["inputs"]["weapon"] == [wpn, 1]
+
+
+def test_pose_editor_gets_the_preset_and_seed_is_shared():
+    api = build_pose_keyframe_api("t.png", character="hoodie", pose_name="g_combo2", seed=5)
+    ed, e = one(api, "SpriteForgePoseEditor")
+    assert e["inputs"]["name"] == "g_combo2" and json.loads(e["inputs"]["pose_json"])["sword"] is not None
+    sampler = one(api, "KSampler")[1]["inputs"]["seed"]
+    assert sampler == api[KEY_SAVE_ID]["inputs"]["seed"] and api[sampler[0]]["inputs"]["value"] == 5
+
+
+@pytest.mark.parametrize("kw", [{"resolution": 600}, {"weapon_overlay": True}, {"pose_name": "punch"}])
+def test_bad_pose_workflow_values_are_rejected(kw):
+    with pytest.raises(ValueError):
+        build_pose_keyframe_api("t.png", character="hoodie", **kw)
