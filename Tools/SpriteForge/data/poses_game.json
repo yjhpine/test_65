@@ -1,0 +1,93 @@
+{
+  "comment": "Game-proportion pose set (head about 41% of the height; standing 32 cells from head top 28 to soles on 60). OpenPose points in grid cells on a 64x64 frame (x right, y down). Side view facing right: r_* is her anatomical right side, the near side towards the viewer; l_* is her left side, the far side. head = [cx, cy, rx, ry]; sword = [[grip = r_wrist], [tip]]. g_stand is traced from pose_refs/game_combo/turnaround.png (right-facing side view); g_combo1..5 pose the g_stand body like key1..key5.png (joint directions from the picture, limb lengths from g_stand).",
+  "settings": {
+    "canvas": 64,
+    "scale": 16,
+    "height_px": 32,
+    "ground_y": 60,
+    "center_x": 32,
+    "near": "r",
+    "sword_hand": "right",
+    "sword_desc": "a slim single-edged silver katana with a yellow guard and a dark grip",
+    "body_rules": "Her body and clothes must stay intact and solid, like a real 3D figure turning and bending: the oversized black hoodie keeps its full length and shape (hood, front pocket, ribbed cuffs and hem), the torso keeps the same length and never squashes, melts or stretches, the black shorts stay visible under the hoodie hem, two arms and two legs are always clearly readable and bend only at the shoulders, elbows, hips and knees, hands, feet and head stay the same size as in the reference; no merged, stretched or missing limbs."
+  },
+  "poses": {
+    "g_stand": {
+      "grounded": true,
+      "text": "standing upright and relaxed, arms hanging at the sides, feet together",
+      "head": [32.0, 34.5, 6.4, 6.5],
+      "points": {
+        "nose": [37.3, 37.9], "r_eye": [35.8, 36.6], "r_ear": [30.7, 37.3], "neck": [32.3, 41.3],
+        "r_shoulder": [32.6, 42.8], "r_elbow": [32.4, 46.5], "r_wrist": [31.7, 50.1],
+        "l_shoulder": [31.9, 42.8], "l_elbow": [31.6, 46.5], "l_wrist": [31.0, 50.1],
+        "r_hip": [32.8, 50.2], "r_knee": [32.4, 54.2], "r_ankle": [32.1, 58.5],
+        "l_hip": [32.2, 50.2], "l_knee": [31.8, 54.2], "l_ankle": [31.5, 58.5]
+      }
+    },
+    "g_combo1": {
+      "grounded": true,
+      "text": "sword wind-up: weight sitting back on the rear leg, the katana raised behind her head, the free arm reaching forward",
+      "head": [31.4, 36.2, 6.4, 6.5],
+      "points": {
+        "nose": [36.3, 40.1], "r_eye": [35.0, 38.6], "r_ear": [29.8, 38.8], "neck": [31.0, 43.0],
+        "r_shoulder": [30.0, 44.0], "r_elbow": [26.9, 41.9], "r_wrist": [26.1, 38.3],
+        "l_shoulder": [31.8, 44.2], "l_elbow": [35.5, 44.7], "l_wrist": [39.1, 44.0],
+        "r_hip": [29.9, 52.0], "r_knee": [26.9, 54.7], "r_ankle": [24.9, 58.5],
+        "l_hip": [30.7, 51.6], "l_knee": [34.6, 52.8], "l_ankle": [35.4, 57.0]
+      },
+      "sword": [[26.1, 38.3], [14.1, 44.4]]
+    },
+    "g_combo2": {
+      "grounded": true,
+      "text": "end of the first horizontal slash: a long lunge onto the front foot, the katana held straight out forward at chest height, the free arm flung back, her back turned toward the viewer",
+      "head": [33.2, 39.1, 6.4, 6.5],
+      "points": {
+        "nose": [38.8, 41.9], "r_eye": [37.2, 40.8], "r_ear": [32.2, 42.1], "neck": [34.3, 45.8],
+        "r_shoulder": [34.6, 47.4], "r_elbow": [38.3, 47.5], "r_wrist": [42.0, 47.2],
+        "l_shoulder": [32.7, 46.1], "l_elbow": [29.0, 46.8], "l_wrist": [25.4, 47.2],
+        "r_hip": [29.1, 53.5], "r_knee": [25.5, 55.3], "r_ankle": [22.0, 58.0],
+        "l_hip": [29.9, 53.1], "l_knee": [33.7, 54.2], "l_ankle": [33.0, 58.5]
+      },
+      "sword": [[42.0, 47.2], [55.4, 46.6]]
+    },
+    "g_combo3": {
+      "grounded": true,
+      "text": "end of the backhand slash: still lunging on the front foot, the katana swung back high behind her, the free arm reaching forward, her chest turned toward the viewer",
+      "head": [33.0, 37.3, 6.4, 6.5],
+      "points": {
+        "nose": [38.2, 41.0], "r_eye": [36.7, 39.6], "r_ear": [31.6, 40.1], "neck": [33.0, 44.1],
+        "r_shoulder": [31.6, 44.7], "r_elbow": [28.4, 42.8], "r_wrist": [25.1, 41.3],
+        "l_shoulder": [33.8, 45.4], "l_elbow": [37.2, 46.9], "l_wrist": [40.9, 46.8],
+        "r_hip": [30.1, 52.9], "r_knee": [26.6, 54.8], "r_ankle": [23.1, 57.4],
+        "l_hip": [30.9, 52.5], "l_knee": [34.5, 54.3], "l_ankle": [33.7, 58.5]
+      },
+      "sword": [[25.1, 41.3], [12.1, 37.6]]
+    },
+    "g_combo4": {
+      "grounded": true,
+      "text": "low crouch before the last slash: knees deeply bent, body hunched forward, the katana held low behind her, the free hand reaching down in front of the front knee",
+      "head": [33.1, 39.3, 6.4, 6.5],
+      "points": {
+        "nose": [38.2, 43.0], "r_eye": [36.8, 41.6], "r_ear": [31.6, 42.0], "neck": [33.0, 46.1],
+        "r_shoulder": [31.5, 46.3], "r_elbow": [28.0, 47.4], "r_wrist": [24.5, 48.6],
+        "l_shoulder": [33.1, 47.6], "l_elbow": [36.1, 49.7], "l_wrist": [37.0, 53.2],
+        "r_hip": [26.9, 53.2], "r_knee": [28.8, 55.8], "r_ankle": [25.5, 58.5],
+        "l_hip": [27.7, 52.8], "l_knee": [31.5, 54.3], "l_ankle": [30.8, 58.5]
+      },
+      "sword": [[24.5, 48.6], [11.3, 45.6]]
+    },
+    "g_combo5": {
+      "grounded": true,
+      "text": "end of the last slash: a long low lunge, the katana held straight out forward, the free fist pulled back behind her",
+      "head": [34.2, 40.3, 6.4, 6.5],
+      "points": {
+        "nose": [39.7, 43.3], "r_eye": [38.1, 42.1], "r_ear": [33.1, 43.2], "neck": [35.0, 47.1],
+        "r_shoulder": [35.0, 48.6], "r_elbow": [38.7, 49.0], "r_wrist": [42.3, 49.2],
+        "l_shoulder": [33.3, 47.0], "l_elbow": [29.6, 47.4], "l_wrist": [26.0, 47.9],
+        "r_hip": [28.3, 53.6], "r_knee": [24.7, 55.5], "r_ankle": [21.7, 58.5],
+        "l_hip": [29.1, 53.2], "l_knee": [33.0, 54.2], "l_ankle": [32.9, 58.5]
+      },
+      "sword": [[42.3, 49.2], [55.8, 48.1]]
+    }
+  }
+}
