@@ -78,13 +78,14 @@ function rotateGroup(pose, names, withSword, c, from, to) {
   return { cos, sin };
 }
 
+// Free mode moves any existing point alone (neck and face points included); otherwise only limb joints move.
 export function dragJoint(pose, joint, target, lengths, settings, { free = false } = {}) {
   const q = clone(pose);
   const m = /^([rl])_(shoulder|elbow|wrist|hip|knee|ankle)$/.exec(joint);
-  if (!m || !q.points[joint]) return q;
-  const side = m[1], kind = m[2];
+  if (!q.points[joint] || (!m && !free)) return q;
+  const side = m?.[1], kind = m?.[2];
   const first = hands(settings)[0];
-  const swordHand = side === first && (kind === "elbow" || kind === "wrist") && !!q.sword;
+  const swordHand = !!m && side === first && (kind === "elbow" || kind === "wrist") && !!q.sword;
   if (free) {
     if (kind === "wrist" && swordHand) {
       const dx = target[0] - q.points[joint][0], dy = target[1] - q.points[joint][1];

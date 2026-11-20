@@ -1,10 +1,11 @@
 from dataclasses import replace
+import json
 import math
 import numpy as np
 import pytest
 from game_fixtures import GAME, armed, base, stand_dict
-from spriteforge.gamepose import (GRIP2_RANGE, front_foot, limb_lengths, parse_game_pose, pose_to_dict,
-                                  rescale_doc, solve_two_bone)
+from spriteforge.gamepose import (GRIP2_RANGE, editor_pose, front_foot, limb_lengths, parse_game_pose,
+                                  pose_to_dict, rescale_doc, solve_two_bone)
 from spriteforge.poses import FOOT
 
 UP = [[33.5, 50.0], [33.5, 38.0]]  # sword held straight up: a second hand at grip2 0.3 is within reach
@@ -95,3 +96,11 @@ def test_rescale_keeps_the_soles_and_reaches_the_new_height():
     assert out["settings"]["height_px"] == 34 and doc["settings"]["height_px"] == 32
     assert s["points"]["r_ankle"][1] + FOOT == pytest.approx(60)
     assert s["head"][1] - s["head"][3] == pytest.approx(60 - 34, abs=1e-6)
+
+def test_editor_pose_takes_the_text_widget_and_validates():
+    p = editor_pose("g_my", "a new text", json.dumps(armed()), GAME, base())
+    assert p.name == "g_my" and p.text == "a new text" and p.sword is not None
+
+def test_editor_pose_reports_broken_json():
+    with pytest.raises(ValueError, match="pose_json"):
+        editor_pose("g_my", "t", "{oops", GAME, base())

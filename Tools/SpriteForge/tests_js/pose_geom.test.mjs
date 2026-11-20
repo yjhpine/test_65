@@ -61,3 +61,11 @@ test("dragging the sword-hand wrist carries the sword", () => {
   assert.deepEqual(q.sword[0], q.points.r_wrist);
   close(dist(q.sword[0], q.sword[1]), dist(p.sword[0], p.sword[1]));
 });
+
+test("free mode also moves the neck and face points alone; normal mode leaves them", () => {
+  const p = stand(), L = G.limbLengths(p.points);
+  const q = G.dragJoint(p, "neck", [33, 40], L, S, { free: true });
+  assert.deepEqual(q.points.neck, [33, 40]); assert.deepEqual(q.points.r_shoulder, p.points.r_shoulder);
+  assert.deepEqual(G.dragJoint(p, "nose", [39, 36], L, S, { free: true }).points.nose, [39, 36]);
+  assert.deepEqual(G.dragJoint(p, "neck", [33, 40], L, S), p);
+});

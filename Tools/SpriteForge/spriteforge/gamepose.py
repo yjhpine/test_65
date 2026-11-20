@@ -139,6 +139,17 @@ def parse_game_pose(name, d, settings, base=None):
                    grip2=grip2, front_foot=front_foot(pts), settings=settings, warnings=tuple(warnings))
 
 
+def editor_pose(name, text, pose_json, settings, base):
+    """The pose editor node's pose: the hidden pose_json widget, with the text widget written over its text."""
+    try:
+        d = json.loads(pose_json)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"pose {name}: pose_json is not valid JSON ({e})") from None
+    if not isinstance(d, dict):
+        raise ValueError(f"pose {name}: pose_json must be a JSON object")
+    return parse_game_pose(name, dict(d, text=text), settings, base)
+
+
 def pose_to_dict(pose) -> dict:
     sword = None if pose.sword is None else [list(pose.sword[0]), list(pose.sword[1])]
     return {"grounded": pose.grounded, "text": pose.text, "head": list(pose.head),

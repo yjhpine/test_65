@@ -17,6 +17,7 @@ from .spriteforge.aseprite import find_aseprite
 from .spriteforge.clean import diagnose
 from .spriteforge.compat import alias_pixeloe
 from .spriteforge.export import validate_name
+from .spriteforge.gamepose import editor_pose, load_game_poses, pose_to_dict
 from .spriteforge.job import export_result
 from .spriteforge.pipeline import MAX_KEYFRAMES, clean_frames, pick_frames, prepare
 from .spriteforge.prompts import DEFAULT_STYLE, NEGATIVE, compose_positive
@@ -34,6 +35,7 @@ KEY_CATEGORY = "SpriteForge/키프레임 생성"
 DATA_DIR = Path(__file__).resolve().parent / "data"
 POSE_SETTINGS, POSES = load_poses(DATA_DIR / "poses.json")
 GAME_POSES_PATH = DATA_DIR / "poses_game.json"
+GAME_SETTINGS, GAME_POSES = load_game_poses(GAME_POSES_PATH)
 USER_POSES_PATH = DATA_DIR / "poses_user.json"
 
 
@@ -376,6 +378,31 @@ class SpriteForgePoseGuide:
         return (to_tensor(draw_guide(p, _settings(p))), p, compose_key_prompt(p.text, style))
 
 
+class SpriteForgePoseEditor:
+    """Game pose from the in-node editor (web/pose_editor.js), which keeps the pose in the hidden pose_json widget."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        stand = GAME_POSES["g_stand"]
+        return {"required": {
+            "name": ("STRING", {"default": "g_pose", "tooltip": "키프레임 이름 (파일 이름에 쓰임, g_로 시작)"}),
+            "text": ("STRING", {"multiline": True, "default": stand.text,
+                                "tooltip": "동작 설명 (영어). 예: end of a horizontal slash"}),
+            "pose_json": ("STRING", {"default": json.dumps(pose_to_dict(stand)),
+                                     "tooltip": "편집 화면이 쓰는 포즈 JSON (화면에서는 숨김)"}),
+        }}
+
+    RETURN_TYPES = ("IMAGE", "SF_POSE", "STRING")
+    RETURN_NAMES = ("guide", "pose", "report")
+    FUNCTION = "run"
+    CATEGORY = KEY_CATEGORY
+
+    def run(self, name, text, pose_json):
+        pose = editor_pose(name, text, pose_json, GAME_SETTINGS, GAME_POSES["g_stand"])
+        report = {"name": pose.name, "front_foot": pose.front_foot, "warnings": list(pose.warnings)}
+        return (to_tensor(draw_guide(pose, _settings(pose))), pose, json.dumps(report, ensure_ascii=False))
+
+
 class SpriteForgeKeyFit:
     """Key out the green, check the figure against the guide and move it onto the guide / ground row."""
 
@@ -486,6 +513,7 @@ NODE_CLASS_MAPPINGS = {
     "SpriteForgeTurnaround": SpriteForgeTurnaround,
     "SpriteForgeReferenceCanvas": SpriteForgeReferenceCanvas,
     "SpriteForgePoseGuide": SpriteForgePoseGuide,
+    "SpriteForgePoseEditor": SpriteForgePoseEditor,
     "SpriteForgeKeyFit": SpriteForgeKeyFit,
     "SpriteForgeKeyFinish": SpriteForgeKeyFinish,
     "SpriteForgeKeySave": SpriteForgeKeySave,
@@ -501,6 +529,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "SpriteForgeTurnaround": "SpriteForge · 4면도",
     "SpriteForgeReferenceCanvas": "SpriteForge · 팔레트 기준",
     "SpriteForgePoseGuide": "SpriteForge · 포즈 가이드",
+    "SpriteForgePoseEditor": "SpriteForge · 포즈 편집",
     "SpriteForgeKeyFit": "SpriteForge · 키프레임 맞춤",
     "SpriteForgeKeyFinish": "SpriteForge · 키프레임 마무리",
     "SpriteForgeKeySave": "SpriteForge · 키프레임 저장",
