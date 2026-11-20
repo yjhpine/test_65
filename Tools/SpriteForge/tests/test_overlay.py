@@ -14,7 +14,7 @@ def weapon(guard=True):
     side[:, :50] = (*BROWN, 255); side[:, 50:] = (*SIL, 255); side[:3, 50:] = (*EDGE, 255)
     return Weapon(side, (24.0, 6.0), (50.0, 6.0) if guard else None, np.array([SIL], np.uint8))
 
-def scene(pose, blade_angle=0.0, blade=True):
+def scene(pose, blade_angle=0.0, blade=True, half=5):
     """Body block (the sword-hand wrist is inside it) and, optionally, a silver blade drawn from the grip."""
     rgb = np.zeros((1024, 1024, 3), np.uint8) + np.array(BG, np.uint8)
     rgb[int(pose.points["neck"][1] * S):int(58.5 * S), int(29 * S):int(36 * S)] = DARK
@@ -24,7 +24,7 @@ def scene(pose, blade_angle=0.0, blade=True):
         L = np.hypot(tx - gx, ty - gy) * S
         for t in np.linspace(0.1, 1, 400):
             x, y = gx * S + np.cos(a) * L * t, gy * S + np.sin(a) * L * t
-            rgb[int(y) - 5:int(y) + 5, int(x) - 5:int(x) + 5] = SIL
+            rgb[int(y) - half:int(y) + half, int(x) - half:int(x) + half] = SIL
     return rgb
 
 def pose(**kw):
@@ -80,3 +80,38 @@ def test_no_guard_weapon_is_placed_at_the_wrist_even_when_a_blade_is_found():
     p = pose()
     _, info = overlay_weapon(scene(p), p, GAME, weapon(guard=False))
     assert info["blade_found"] and info["anchor"] == pytest.approx([p.sword[0][0] * S, p.sword[0][1] * S], abs=1)
+
+
+def _blade_point(p, blade_angle, x_cells=None, frac=None):
+    (gx, gy), (tx, ty) = p.sword
+    a = np.arctan2(ty - gy, tx - gx) + np.radians(blade_angle)
+    L = np.hypot(tx - gx, ty - gy) * S
+    if frac is None:
+        frac = (x_cells * S - gx * S) / (np.cos(a) * L)
+    return gx * S + np.cos(a) * L * frac, gy * S + np.sin(a) * L * frac
+
+
+def test_blade_crossing_the_body_keeps_its_pixels_over_the_body_in_back_mode():
+    p = pose(sword_layer="back")
+    out, info = overlay_weapon(scene(p, blade_angle=30, half=24), p, GAME, weapon())
+    assert info["blade_found"]
+    assert colour_at(out, *_blade_point(p, 30, x_cells=35.5)) != BG
+    assert colour_at(out, *_blade_point(p, 30, frac=0.95)) == BG
+
+
+def test_enclosed_blade_coloured_patch_inside_the_body_stays():
+    p = pose()
+    rgb = scene(p)
+    cx, cy = int(32 * S), int(54 * S)
+    rgb[cy - 3:cy + 3, cx - 3:cx + 3] = SIL
+    out, _ = overlay_weapon(rgb, p, GAME, weapon())
+    assert colour_at(out, cx, cy) == SIL
+
+
+def test_two_hand_keeps_the_second_hand_on_top():
+    p = pose(sword_grip="two", grip2=0.3, sword=[[33.5, 50.0], [33.5, 38.0]])
+    wx, wy = p.points["l_wrist"]
+    rgb = scene(p, blade=False)
+    rgb[int(wy * S) - 20:int(wy * S) + 20, int(wx * S) - 20:int(wx * S) + 20] = DARK
+    out, _ = overlay_weapon(rgb, p, GAME, weapon())
+    assert colour_at(out, wx * S, wy * S) == DARK

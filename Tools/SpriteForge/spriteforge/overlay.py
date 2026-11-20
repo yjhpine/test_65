@@ -1,7 +1,6 @@
 """Weapon overlay: find the blade Qwen drew, erase it, paste the real weapon side view and order the layers."""
 import numpy as np
 from PIL import Image
-from scipy import ndimage
 
 from .color import oklab
 from .gamepose import hands
@@ -13,11 +12,7 @@ REACH = 1.2
 HAND_CELLS = 2
 ANGLE_WARN = 20
 MIN_BLADE_CELLS = 2
-
-
-def _disk(r: int) -> np.ndarray:
-    y, x = np.mgrid[-r:r + 1, -r:r + 1]
-    return x * x + y * y <= r * r
+FLANK_PAD = 3   # px added to one blade width when looking for body pixels on both flanks
 
 
 def _angle_diff(a: float, b: float) -> float:
@@ -66,11 +61,38 @@ def find_blade(rgb, mask, pose, settings, colors):
 
 
 def erase_blade(rgb, mask, pixels, settings):
-    """Paint the blade pixels that lie outside the body over with the background."""
+    """Paint the found blade pixels over with the background, except those lying over the body.
+
+    A blade pixel is over the body when character pixels that are not blade lie on both sides of it
+    along the blade's normal, within half the measured blade width plus a few pixels.
+    """
     rgb = np.asarray(rgb, np.uint8).copy()
     mask = np.asarray(mask, bool)
-    body = ndimage.binary_fill_holes(ndimage.binary_closing(mask & ~pixels, _disk(settings.scale)))
-    gone = pixels & ~body
+    pixels = np.asarray(pixels, bool)
+    ys, xs = np.nonzero(pixels)
+    if len(xs) < 2:
+        return rgb, mask
+    pts = np.stack([xs, ys], 1).astype(float)
+    mean = pts.mean(0)
+    v = np.linalg.eigh(np.cov((pts - mean).T))[1][:, -1]
+    proj = (pts - mean) @ v
+    width = len(xs) / max(float(proj.max() - proj.min()), 1.0)
+    reach = width + FLANK_PAD   # an edge pixel sees the far flank a full blade width away
+    n = np.array([-v[1], v[0]])
+    other = mask & ~pixels
+    h, w = mask.shape
+
+    def flank(sign):
+        hit = np.zeros(len(xs), bool)
+        for k in np.arange(2.0, reach + 1.0, 2.0):
+            fx = np.clip(np.rint(xs + sign * n[0] * k).astype(int), 0, w - 1)
+            fy = np.clip(np.rint(ys + sign * n[1] * k).astype(int), 0, h - 1)
+            hit |= other[fy, fx]
+        return hit
+
+    over_body = flank(1) & flank(-1)
+    gone = np.zeros_like(pixels)
+    gone[ys[~over_body], xs[~over_body]] = True
     rgb[gone] = BG
     return rgb, mask & ~gone
 
