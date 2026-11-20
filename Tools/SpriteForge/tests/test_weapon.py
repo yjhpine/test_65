@@ -61,3 +61,30 @@ def test_a_spear_without_a_distinct_grip_has_no_guard():
 def test_wrong_view_count_is_an_error():
     with pytest.raises(ValueError, match="views"):
         read_weapon(sheet(3), ["A", "B", "C", "D"], "A")
+
+
+OUTLINE = (20, 20, 24)
+
+def outlined_tilted(scale=4, outline_px=8, tilt=4):
+    """The upright() sword at 4x with a dark outline around grip, guard and blade, slightly tilted, LANCZOS-downsampled."""
+    h, w = 600 * scale, 30 * scale
+    inner = upright(h, w)
+    o = outline_px
+    big = np.zeros((h + 2 * o, w + 2 * o, 3), np.uint8) + np.array(OUTLINE, np.uint8)
+    big[o:o + h, o:o + w] = inner
+    img = Image.fromarray(big)
+    canvas = Image.new("RGB", (img.width + 400 * scale // 4 * 2, img.height + 200), (240, 240, 240))
+    canvas.paste(img, ((canvas.width - img.width) // 2, 100))
+    canvas = canvas.rotate(tilt, resample=Image.BICUBIC, fillcolor=(240, 240, 240))
+    small = canvas.resize((canvas.width // scale, canvas.height // scale), Image.LANCZOS)
+    return np.asarray(small)
+
+@pytest.mark.parametrize("outline_px", [2, 8])
+def test_outlined_antialiased_tilted_blade_finds_the_guard_and_clean_colors(outline_px):
+    w, _ = read_weapon(outlined_tilted(outline_px=outline_px), ["SIDE"], "SIDE")
+    L = w.length
+    assert w.guard is not None
+    assert w.guard[0] == pytest.approx(0.28 * L, abs=0.04 * L)
+    dist = np.linalg.norm(oklab(w.blade_colors / 255) - oklab(np.array(OUTLINE, np.float32) / 255), axis=-1)
+    assert (dist > 0.1).all()
+    assert near(w.blade_colors, SILVER, 0.08)

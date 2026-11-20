@@ -56,14 +56,36 @@ def orient(view_rgb: np.ndarray, mask: np.ndarray, grip_side: str) -> np.ndarray
     return out[oy.min():oy.max() + 1, ox.min():ox.max() + 1]
 
 
-def blade_palette(side_rgba: np.ndarray) -> np.ndarray:
-    side = np.asarray(side_rgba, np.uint8)
+INTERIOR = 4             # px eroded from the silhouette so outlines and edge blends drop out
+HANDLE_BAND = (0.05, 0.2)  # of the length: where the handle colours are taken
+GUARD_GAP = 0.03         # of the length: blade-coloured run may be interrupted this long
+
+
+def _interior(side: np.ndarray) -> np.ndarray:
+    alpha = side[..., 3] >= 128
+    for n in range(INTERIOR, 0, -1):
+        inner = ndimage.binary_erosion(alpha, iterations=n)
+        if inner.any():
+            return inner
+    return alpha
+
+
+def _band_palette(side: np.ndarray, inner: np.ndarray, band, max_colors: int) -> np.ndarray:
     length = side.shape[1]
-    x0, x1 = int(TIP_BAND[0] * length), max(int(TIP_BAND[0] * length) + 1, int(TIP_BAND[1] * length))
-    band = side[:, x0:x1]
-    if not (band[..., 3] >= 128).any():
-        band = side
-    return extract_palette([band], max_colors=4)
+    x0 = int(band[0] * length)
+    x1 = max(x0 + 1, int(band[1] * length))
+    sel = np.zeros_like(inner)
+    sel[:, x0:x1] = inner[:, x0:x1]
+    if not sel.any():
+        sel = inner
+    px = np.concatenate([side[sel][:, :3], np.full((int(sel.sum()), 1), 255, np.uint8)], axis=1)
+    return extract_palette([px], max_colors=max_colors)
+
+
+def blade_palette(side_rgba: np.ndarray) -> np.ndarray:
+    """Up to 4 blade colours from the interior (outline-free) opaque pixels of TIP_BAND."""
+    side = np.asarray(side_rgba, np.uint8)
+    return _band_palette(side, _interior(side), TIP_BAND, 4)
 
 
 def _opaque_center(side: np.ndarray, x: int):
@@ -71,23 +93,35 @@ def _opaque_center(side: np.ndarray, x: int):
     return float((ys.min() + ys.max()) / 2) if len(ys) else side.shape[0] / 2
 
 
+def _nearest(lab: np.ndarray, ref_lab: np.ndarray) -> float:
+    return float(np.linalg.norm(lab[None] - ref_lab, axis=-1).min())
+
+
 def find_guard(side_rgba: np.ndarray, colors: np.ndarray) -> "float | None":
+    """x where the blade starts, or None when the handle reads like the blade (colors = blade colours)."""
     side = np.asarray(side_rgba, np.uint8)
     length = side.shape[1]
-    colors = np.asarray(colors, np.float32).reshape(-1, 3)
-    blade_lab = oklab(colors / 255)
-    start = None
+    inner = _interior(side)
+    blade_lab = oklab(np.asarray(colors, np.float32).reshape(-1, 3) / 255)
+    handle_lab = oklab(_band_palette(side, inner, HANDLE_BAND, 4).astype(np.float32) / 255)
+    if all(_nearest(h, blade_lab) < BLADE_MATCH for h in handle_lab):
+        return None                                   # the handle is drawn in blade colours
+    gap = max(1, int(GUARD_GAP * length))
+    start, misses = None, 0
     for x in range(length - 1, -1, -1):
-        col = side[:, x]
-        col = col[col[:, 3] >= 128][:, :3]
-        is_blade = False
-        if len(col):
-            d = np.linalg.norm(oklab(col.astype(np.float32) / 255)[:, None] - blade_lab[None], axis=-1).min(1)
-            is_blade = (d < BLADE_MATCH).mean() >= BLADE_COLUMN
-        if is_blade:
-            start = x
+        px = side[:, x][inner[:, x]][:, :3]
+        if len(px) == 0:
+            kind = None
+        else:
+            lab = oklab(np.median(px, axis=0).astype(np.float32) / 255)
+            db, dh = _nearest(lab, blade_lab), _nearest(lab, handle_lab)
+            kind = db < BLADE_MATCH and db < dh
+        if kind:
+            start, misses = x, 0
         elif start is not None:
-            break
+            misses += 1
+            if misses > gap:
+                break
     if start is None or start < NO_GUARD * length:
         return None
     return float(start)
