@@ -28,6 +28,7 @@ from .spriteforge.keyfiles import input_name, key_paths, validate_folder
 from .spriteforge.keyprompt import DEFAULT_KEY_STYLE, compose_game_prompt, compose_key_prompt
 from .spriteforge.poses import draw_guide, load_poses
 from .spriteforge.posestore import list_presets, save_preset
+from .spriteforge.hires import RESOLUTIONS, finish_hires
 from .spriteforge.overlay import overlay_weapon
 from .spriteforge.references import references
 from .spriteforge.turnaround import crop, find_views
@@ -506,7 +507,7 @@ class SpriteForgeKeySave:
             Image.fromarray(keyframe, "RGBA").save(Path(folder_paths.get_input_directory())
                                                    / input_name(character, pose.name))
         preview_name = f"spriteforge_key_{uuid.uuid4().hex[:8]}.png"
-        Image.fromarray(on_white(keyframe, 8)).save(Path(folder_paths.get_temp_directory()) / preview_name)
+        Image.fromarray(on_white(keyframe, max(1, 512 // keyframe.shape[1]))).save(Path(folder_paths.get_temp_directory()) / preview_name)
         return {"ui": {"images": [{"filename": preview_name, "subfolder": "", "type": "temp"}],
                        "text": [str(paths["key"])]},
                 "result": (str(paths["key"]),)}
@@ -597,6 +598,29 @@ class SpriteForgeWeaponOverlay:
         return (to_tensor(out), to_tensor(np.asarray(preview)), json.dumps(data, ensure_ascii=False))
 
 
+class SpriteForgeHiResFinish:
+    """Scale the aligned 1024 keyframe to the guide height (sword ignored) and reduce it to R x R with binary alpha."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), "pose": ("SF_POSE",),
+                             "resolution": ("INT", {"default": 640, "min": RESOLUTIONS[0], "max": RESOLUTIONS[-1],
+                                                    "step": 64, "tooltip": "결과 한 변 (화소)"})},
+                "optional": {"weapon": ("SF_WEAPON",), "report": ("STRING", {"forceInput": True})}}
+
+    RETURN_TYPES = ("SF_KEYFRAME", "IMAGE", "STRING")
+    RETURN_NAMES = ("keyframe", "preview", "report")
+    FUNCTION = "run"
+    CATEGORY = KEY_CATEGORY
+
+    def run(self, image, pose, resolution, weapon=None, report=None):
+        key, info = finish_hires(_single(image), pose, _settings(pose), resolution, weapon)
+        data = json.loads(report) if report else {}
+        data["warnings"] = list(data.get("warnings", [])) + info["warnings"]
+        data["hires"] = info
+        return (key, to_tensor(on_white(key)), json.dumps(data, ensure_ascii=False))
+
+
 NODE_CLASS_MAPPINGS = {
     "SpriteForgeTurnaround": SpriteForgeTurnaround,
     "SpriteForgeReferenceCanvas": SpriteForgeReferenceCanvas,
@@ -605,6 +629,7 @@ NODE_CLASS_MAPPINGS = {
     "SpriteForgeWeapon": SpriteForgeWeapon,
     "SpriteForgeReferences": SpriteForgeReferences,
     "SpriteForgeWeaponOverlay": SpriteForgeWeaponOverlay,
+    "SpriteForgeHiResFinish": SpriteForgeHiResFinish,
     "SpriteForgeKeyFit": SpriteForgeKeyFit,
     "SpriteForgeKeyFinish": SpriteForgeKeyFinish,
     "SpriteForgeKeySave": SpriteForgeKeySave,
@@ -624,6 +649,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "SpriteForgeWeapon": "SpriteForge · 무기",
     "SpriteForgeReferences": "SpriteForge · 참고 그림 합치기",
     "SpriteForgeWeaponOverlay": "SpriteForge · 무기 붙이기",
+    "SpriteForgeHiResFinish": "SpriteForge · 고해상도 마무리",
     "SpriteForgeKeyFit": "SpriteForge · 키프레임 맞춤",
     "SpriteForgeKeyFinish": "SpriteForge · 키프레임 마무리",
     "SpriteForgeKeySave": "SpriteForge · 키프레임 저장",
