@@ -29,6 +29,12 @@ from .spriteforge.turnaround import crop, find_views
 CATEGORY = "SpriteForge"
 KEY_CATEGORY = "SpriteForge/키프레임 생성"
 POSE_SETTINGS, POSES = load_poses(Path(__file__).resolve().parent / "data" / "poses.json")
+
+
+def _settings(pose):
+    return pose.settings or POSE_SETTINGS
+
+
 SEGMENTS = MAX_KEYFRAMES - 1
 MODEL_INPUTS = ("unet_name", "clip_name", "vae_name", "lora_name", "ckpt_name")
 
@@ -342,7 +348,7 @@ class SpriteForgePoseGuide:
 
     def run(self, pose, style):
         p = POSES[pose]
-        return (to_tensor(draw_guide(p, POSE_SETTINGS)), p, compose_key_prompt(p.text, style))
+        return (to_tensor(draw_guide(p, _settings(p))), p, compose_key_prompt(p.text, style))
 
 
 class SpriteForgeKeyFit:
@@ -359,16 +365,17 @@ class SpriteForgeKeyFit:
 
     def run(self, image, pose):
         rgb = _single(image)
-        size = POSE_SETTINGS.canvas * POSE_SETTINGS.scale
+        cfg = _settings(pose)
+        size = cfg.canvas * cfg.scale
         notes = []
         if rgb.shape[:2] != (size, size):
             notes.append(f"resized from {rgb.shape[1]}x{rgb.shape[0]}")
             rgb = np.asarray(Image.fromarray(rgb).resize((size, size), Image.LANCZOS))
-        out, mask, info = align(rgb, key_out(rgb), pose, POSE_SETTINGS)
-        info["warnings"] = notes + info["warnings"]
+        out, mask, info = align(rgb, key_out(rgb), pose, cfg)
+        info["warnings"] = list(pose.warnings) + notes + info["warnings"]
         info["score"] = round(score(info), 4)
         info["pose"] = pose.name
-        guide = draw_guide(pose, POSE_SETTINGS)
+        guide = draw_guide(pose, cfg)
         preview = np.where(guide.any(-1, keepdims=True), (guide * 0.6 + out * 0.4).astype(np.uint8), out)
         return (to_tensor(out), json.dumps(info, ensure_ascii=False), to_tensor(preview))
 
@@ -394,7 +401,8 @@ class SpriteForgeKeyFinish:
 
     def run(self, image, palette_source, pose, max_colors, tidy, outline):
         rgb64 = _single(image)
-        c = POSE_SETTINGS.canvas
+        cfg = _settings(pose)
+        c = cfg.canvas
         if rgb64.shape[:2] != (c, c):
             raise ValueError(f"expected a {c}x{c} image from the downscale node, got {rgb64.shape[1]}x{rgb64.shape[0]}")
         palette = character_palette(_single(palette_source), max_colors)
@@ -402,7 +410,7 @@ class SpriteForgeKeyFinish:
         if outline:
             key = add_outline(key, palette)
         if pose.grounded:
-            key = snap_to_ground(key, POSE_SETTINGS)
+            key = snap_to_ground(key, cfg)
         strip = np.repeat(np.repeat(palette[None], 16, axis=0), 16, axis=1)
         return (key, to_tensor(on_white(key, 4)), to_tensor(strip))
 

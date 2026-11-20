@@ -1,9 +1,12 @@
 from pathlib import Path
 
+import hashlib
+from dataclasses import replace
+
 import numpy as np
 from scipy import ndimage
 
-from spriteforge.keyart import (BG, MIN_SCORE, add_outline, align, character_palette, despill, drop_floor_shadow,
+from spriteforge.keyart import (_guide_bands, BG, MIN_SCORE, add_outline, align, character_palette, despill, drop_floor_shadow,
                                 finish_keyframe, fit, key_out, reference_canvas, score, snap_to_ground)
 from spriteforge.poses import draw_guide, load_poses
 
@@ -217,3 +220,24 @@ def test_finished_keyframe_is_binary_alpha_inside_the_palette():
     used = {tuple(c) for c in out[out[..., 3] == 255][:, :3]}
     assert used <= {tuple(c) for c in palette}
     assert out[0, 0, 3] == 0 and out[20, 30, 3] == 255
+
+
+OLD_BANDS_SHA = "28f6359be6ed533a4d6344d6a7a2e969f665b6fcc1f7b03876a22d6a2fac0a8e"  # 바꾸기 전 코드로 잰 값
+
+
+def test_old_pose_bands_are_unchanged():
+    h = hashlib.sha256()
+    for n in sorted(POSES):
+        narrow, wide = _guide_bands(POSES[n], SETTINGS, 3)
+        h.update(np.packbits(narrow).tobytes()); h.update(np.packbits(wide).tobytes())
+    assert h.hexdigest() == OLD_BANDS_SHA
+
+
+def test_a_drawn_sword_does_not_lower_precision():
+    p = POSES["punch"]
+    w = p.points["l_wrist"]
+    armed = replace(p, sword=(w, (min(63.0, w[0] + 14), w[1])))
+    mask = ndimage.binary_dilation(draw_guide(armed, SETTINGS).any(-1), iterations=6)
+    with_band = fit(mask, armed, SETTINGS)["precision"]
+    without = fit(mask, p, SETTINGS)["precision"]
+    assert with_band >= 0.95 and with_band > without + 0.02

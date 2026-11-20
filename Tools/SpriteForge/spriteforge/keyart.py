@@ -12,7 +12,7 @@ from scipy import ndimage, signal
 from .clean import validate_frame
 from .color import oklab
 from .palette import extract_palette
-from .poses import Pose, Settings, guide_bottom, head_top, limb_samples
+from .poses import Pose, Settings, guide_bottom, head_top, limb_samples, sword_samples
 from .shrink import finish_downscaled
 from .turnaround import FG_DIST, background_color
 
@@ -96,9 +96,10 @@ def _coverage(dist: np.ndarray, samples: np.ndarray, d, radius: float) -> float:
 
 
 def _guide_bands(pose: Pose, settings: Settings, widen: float = 0.0):
-    """(narrow, wide): body limbs widened by COVER_RADIUS (and by `widen` more cells) plus the head ellipse."""
+    """(narrow, wide): body limbs and the sword line widened by COVER_RADIUS (and by `widen` more cells) plus the head ellipse."""
     size, s = settings.canvas * settings.scale, settings.scale
-    pts = np.rint(limb_samples(pose, settings, step_px=2)).astype(int)
+    pts = np.rint(np.concatenate([limb_samples(pose, settings, step_px=2),
+                                  sword_samples(pose, settings, step_px=2)])).astype(int)
     seed = np.ones((size, size), bool)
     seed[pts[:, 0], pts[:, 1]] = False
     d = ndimage.distance_transform_edt(seed)
