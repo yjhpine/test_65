@@ -1163,3 +1163,25 @@ MovementLab Play Mode에서 IPlayerInputSource를 통한 입력으로 추가 확
 - RED: 새 테스트 `EnemyPatternTests.ShieldKilledByInterruptingHitKeepsItsDeathDelay`가 수정 전 코드에서 "Expected: Death But was: Reacting"으로 실패했다.
 - GREEN: `EnemyPatternTests`·`EnemySharedRuleTests`·`AttackZoneTests`·`EnemyHitVisualTests`·`PlayerGlitchCombatTests` 202개 중 201개 통과. 실패 1개(`PlayerGlitchCombatTests.AirAttackHoversAtItsStartPositionThenDescendsAndHits`, 순찰 돼지 대상·방패병 무관)는 클래스 재실행에서 150/150 통과해 배치 모드 간헐 실패로 판단했다.
 - 환경: Editor가 닫혀 있고 사용자가 게임 중이라 창 없는 배치 모드(낮은 우선순위)로 실행했다.
+
+## 2026-11-24 — 조작감 산나비 쪽 조정 (배치 모드)
+
+- 범위: `PlayerTuning.asset` 다섯 값(Air Braking 150→90, Fall Gravity 80→90, Max Fall Speed 32→34, Coyote 0.10→0.12, Input Buffer 0.13→0.15)과 `MovementRulesTests` 공중 정지 예산 4→7단계. 낙하 중력은 거의 모든 플레이 테스트에 영향을 주므로 전체를 돌렸다.
+- 환경: Editor가 닫혀 있어 창 없는 배치 모드(낮은 우선순위, 2코어 남김)로 실행했다. 결과는 `Library/PrototypeValidation/SanabiTuning/EditMode.xml`·`PlayMode.xml`.
+- EditMode 152/152, PlayMode 498/504(약 6분). 실패 6개는 11-19 배치 실행의 실패 6개와 같다: `BossPatternTests` 돌진·근접 2, `CutsceneTests.BubbleFollowsAnchor…`·`VirtualKeyboard…` 2, `OutGameFlowTests.NewGameOverExistingProgress…`·`TitleWithoutSavesOffersNewGame…` 2(모두 이번 변경 전부터 배치에서 실패). 새로 실패한 테스트는 없다.
+- 배치 실행이 지운 ProjectSettings의 `SENTIS_ANALYTICS_ENABLED`와 줄 끝만 바뀐 EditorBuildSettings는 Git으로 되돌렸다.
+- 실제 손으로 해 보는 조작감 확인은 하지 않았다. 자동 검사로는 '산나비 같은 느낌'인지 판단할 수 없다.
+
+## 2026-11-29 — 조작감 튜닝용 씬 TuningLab
+
+- 새 PlayMode 테스트 `TuningLabTests` 2개(돼지 1마리 생성·사망 후 재생성·죽은 개체 제거, 플레이어·돼지 착지).
+- RED(배치, 재생성 코드 없는 상태): 재생성 테스트 실패, 착지 테스트 통과. GREEN(열린 Editor, 재생성 추가 후): 2/2 통과. 전체 테스트는 다시 돌리지 않았다(새 컴포넌트·씬만 추가, 기존 코드 변경 없음).
+- 편집 모드 Game 뷰 캡처 `Library/PrototypeValidation/TuningLab/Layout.png`로 지형 배치를 확인했다. 손으로 하는 플레이 확인은 하지 않았다.
+- 씬은 일회용 편집기 스크립트(BossTest 복사 후 수정)로 만들고 스크립트는 지웠다.
+
+## 2026-11-29 — 사용자 튜닝 값 커밋 전 전체 테스트 (배치 모드)
+
+- 범위: 사용자가 조정한 PlayerTuning(속도 15·점프 6·상승 48·낙하 80/36)·GlitchTuning(거리 12·조준 3.5·중심 0.5), TuningLab, `MovementRulesTests` 단계 예산 갱신(4·7·3, 5·9·9). 결과 `Library/PrototypeValidation/TuningCommit/`.
+- EditMode 152/152. PlayMode 481/506.
+- 실패 25개 중 6개는 11-19·11-24와 같은 기존 배치 실패(BossPattern 2, Cutscene 2, OutGameFlow 2).
+- 나머지 19개는 새 값과 맞지 않는 테스트 가정이다: `PlayerGlitchCombatTests` 18(잠복 진입·글리치 방향에 따른 Slam/Lift 선택·조준 보정·락온 4유닛), `StageFlowTests.AimingAtAnUnusableGlitchTarget…` 1(거리 밖 판정이 거리 8 전제). 같은 코드에 이전 값으로 돌린 11-24 실행에서는 모두 통과했다. 테스트는 아직 고치지 않았다. 새 값에서 실제 게임 동작(잠복 진입, 위쪽 글리치 뒤 내려찍기)이 의도대로인지 손으로 확인해야 한다.
