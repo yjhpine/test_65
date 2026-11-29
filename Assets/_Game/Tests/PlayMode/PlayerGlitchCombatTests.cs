@@ -1257,6 +1257,8 @@ namespace ActionPlatformer.Tests
 
         [Test] public void UnusableTargetsUnderTheCursorExplainWhileUsableOnesWin()
         {
+            // The positions below put the far target just past an 8-unit reach.
+            Set(glitchSettings, "maxDistance", 8f);
             PlacePlayer(new Vector2(-7.5f, 61.32f));
             var far = CreateEnemy(1f); Physics2D.SyncTransforms();
             Vector2 cursor = (Vector2)far.transform.position + new Vector2(0.1f, 0f);

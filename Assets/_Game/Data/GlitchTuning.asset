@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Player.GlitchTuning
   maxDistance: 12
   aimAssistRadius: 3.5
-  centerRadius: 0.5
+  centerRadius: 0.1
   clearance: 0.15
   cooldown: 0
   undergroundEnabled: 1

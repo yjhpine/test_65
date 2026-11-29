@@ -1067,6 +1067,6 @@ Regenerate with node Tools/PixelFx/pipeline.mjs render custom/glitch-slash-1 (re
 사용자가 TuningLab에서 직접 조정한 값이다. 앞의 11-24 '산나비 쪽' 값과 11-29 TuningLab 초기 설정을 대체한다.
 
 - `PlayerTuning.asset`: 최고 속도 **15**(이전 12), 점프 높이 **6**(이전 4), 상승 중력 **48**(이전 64), 낙하 중력 **80**, 최대 낙하 **36**(내려찍기 하강 36과 같음), Air Braking 90, 코요테 0.12, 버퍼 0.15. 지상 가속 240·제동 300, 공중 가속 180, 점프 컷 0.45는 그대로다.
-- `GlitchTuning.asset`: 최대 거리 **12**(이전 8), 조준 보정 반경 **3.5**(이전 1.5), 중심 반경 **0.5**(이전 0.1).
+- `GlitchTuning.asset`: 최대 거리 **12**(이전 8), 조준 보정 반경 **3.5**(이전 1.5). 중심 반경은 0.5로 올렸다가 위·아래 글리치가 몸 위에서 안 골라져 **0.1**로 되돌렸다(같은 날).
 - TuningLab 카메라: 좌우 경계 -31~31(항상 가운데), Vertical Dead Zone 0, Catch Up 0, Vertical Smooth Time 0.08. 높이 약 8의 발판 `Floor (1)`을 추가했다. 본 게임 씬의 카메라 값은 바꾸지 않았다.
 - 점프 높이 6은 CoreLoopStage 발판(높이 4 + 글리치 전제)보다 여유가 커졌다.

@@ -407,7 +407,8 @@ namespace ActionPlatformer.Tests
                 enemy.GetComponent<GroundMovement2D>()?.Stop();
             }
             var target = enemies.Single(e => e.Owner.Definition.UnitId == "enemy.patrol");
-            target.GetComponent<Rigidbody2D>().position = new Vector2(22f, .52f);
+            // Two units past the live glitch reach, whatever it is tuned to.
+            target.GetComponent<Rigidbody2D>().position = new Vector2(12f + player.GlitchMaxDistance + 2f, .52f);
             Physics2D.SyncTransforms();
             player.Motor.Teleport(new Vector2(12f, .82f));
             var driver = new Driver();

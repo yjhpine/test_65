@@ -1185,3 +1185,12 @@ MovementLab Play Mode에서 IPlayerInputSource를 통한 입력으로 추가 확
 - EditMode 152/152. PlayMode 481/506.
 - 실패 25개 중 6개는 11-19·11-24와 같은 기존 배치 실패(BossPattern 2, Cutscene 2, OutGameFlow 2).
 - 나머지 19개는 새 값과 맞지 않는 테스트 가정이다: `PlayerGlitchCombatTests` 18(잠복 진입·글리치 방향에 따른 Slam/Lift 선택·조준 보정·락온 4유닛), `StageFlowTests.AimingAtAnUnusableGlitchTarget…` 1(거리 밖 판정이 거리 8 전제). 같은 코드에 이전 값으로 돌린 11-24 실행에서는 모두 통과했다. 테스트는 아직 고치지 않았다. 새 값에서 실제 게임 동작(잠복 진입, 위쪽 글리치 뒤 내려찍기)이 의도대로인지 손으로 확인해야 한다.
+
+## 2026-11-29 — 튜닝 후 실패 테스트 원인 규명 (배치 모드)
+
+- 대상: 커밋 `a68d5b52` 뒤 새로 실패한 19개(`PlayerGlitchCombatTests` 18, `StageFlowTests` 1). 두 클래스(165개)를 GlitchTuning 값만 바꿔 실행(`Library/PrototypeValidation/TuningCause/`).
+- 17개 원인: `centerRadius` 0.5. 조준점이 대상 중심에서 이 반경 안이면 `GlitchUtility.Direction`이 위·아래 대신 좌우로 정한다. 순찰 돼지(높이 1)는 몸 위 대부분이 반경 안이라 잠복(아래 조준)·위 글리치 내려찍기가 되지 않았고, 락온·영역 즉사 검사도 도착 쪽이 바뀌었다. 코드 결함은 아니고 값이 만든 실제 동작 변화다.
+- 2개 원인: `maxDistance` 12. 테스트가 거리 8.5~10의 대상을 '거리 밖'으로 전제한다(`UnusableTargets…`, `AimingAtAnUnusable…`).
+- `aimAssistRadius` 3.5와 PlayerTuning(속도 15·점프 6)이 원인인 실패는 두 클래스에서 없었다(`MovementRulesTests`는 앞서 예산 갱신).
+- 사용자 요청으로 `centerRadius`를 **0.1**로 되돌렸다. 이 상태(나머지는 튜닝 값) 실행: 162/165. 실패는 위 2개와 `CombatWithoutGlitch…` 1개로, 글리치를 만들지 않는 구성이고 다른 두 실행에서는 통과해 간헐 실패로 판단했다. 모든 GlitchTuning을 이전 값으로 둔 실행은 164/165(다른 간헐 1개, 하강 대기 2초 초과).
+- 같은 날 사용자 요청으로 거리 12 전제 테스트 2개를 고쳤다: `UnusableTargets…`는 테스트 안에서 `maxDistance` 8을 고정하고, `AimingAtAnUnusable…`는 대상을 현재 최대 거리 + 2에 놓는다. 두 클래스 재실행 165/165 통과(`TuningCause/Fixed.xml`). 전체 테스트는 다시 돌리지 않았다.
