@@ -30,6 +30,8 @@ namespace ActionPlatformer.Tests
             public Bounds AttackBounds { get; set; } = new Bounds(Vector3.right, Vector3.one);
             public PlayerShockwave Shockwave => default;
             public ShieldPresentation ShieldPresentation { get; set; }
+            public ChargePresentation ChargePresentation { get; set; }
+            public Vector2 StrongDirection { get; set; }
         }
 
         private PlayerVisual Visual(State state, Vector3 position = default)
@@ -100,6 +102,48 @@ namespace ActionPlatformer.Tests
             yield return new WaitForSecondsRealtime(.3f);
             yield return RenderFrame();
             Assert.That(ring.enabled, Is.False);
+        }
+
+        [UnityTest] public IEnumerator ChargeArrowTurnsGoldWhenReady()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            var arrow = Ring(visual, "Charge arrow");
+            Assert.That(arrow.enabled, Is.False);
+            state.ChargePresentation = new ChargePresentation { Active = true, Progress = .5f, Direction = Vector2.right };
+            yield return RenderFrame();
+            Assert.That(arrow.enabled, Is.True);
+            Assert.That(arrow.color.r, Is.LessThan(.6f), "cyan while charging");
+            state.ChargePresentation = new ChargePresentation { Active = true, Ready = true, Progress = 1f, Direction = Vector2.up };
+            yield return RenderFrame();
+            Assert.That(arrow.color.r, Is.GreaterThan(.9f), "gold when ready");
+            Assert.That(arrow.color.b, Is.LessThan(.4f));
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(arrow.transform.eulerAngles.z, 90f)), Is.LessThan(1f), "points where it aims");
+            state.ChargePresentation = default;
+            yield return RenderFrame();
+            Assert.That(arrow.enabled, Is.False);
+        }
+
+        [UnityTest] public IEnumerator StrongAttackUsesTheSidePoseOrLiftWhenAimedUp()
+        {
+            var state = new State(); var visual = Visual(state);
+            var animator = visual.GetComponent<Animator>();
+            Attack(state, PlayerAttack.Side, 3, false, PlayerAttackPhase.Active, .5f);
+            yield return RenderFrame();
+            int side = animator.GetCurrentAnimatorStateInfo(0).fullPathHash;
+            Attack(state, PlayerAttack.Lift, 3, false, PlayerAttackPhase.Active, .5f);
+            yield return RenderFrame();
+            int lift = animator.GetCurrentAnimatorStateInfo(0).fullPathHash;
+            state.StrongDirection = Vector2.right;
+            Attack(state, PlayerAttack.Strong, 1, false, PlayerAttackPhase.Active, .5f);
+            yield return RenderFrame();
+            Assert.That(animator.GetCurrentAnimatorStateInfo(0).fullPathHash, Is.EqualTo(side));
+            Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Ready);
+            yield return RenderFrame();
+            state.StrongDirection = Vector2.up;
+            Attack(state, PlayerAttack.Strong, 1, false, PlayerAttackPhase.Active, .5f);
+            yield return RenderFrame();
+            Assert.That(animator.GetCurrentAnimatorStateInfo(0).fullPathHash, Is.EqualTo(lift));
         }
 
         [UnityTest] public IEnumerator BasicSlashFollowsAttackTimingDirectionAndInterruptions()

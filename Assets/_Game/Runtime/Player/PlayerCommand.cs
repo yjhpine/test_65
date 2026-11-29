@@ -12,6 +12,7 @@ namespace ActionPlatformer.Player
         public bool HasAim;
         public bool GlitchPressed;
         public bool AttackPressed;
+        public bool AttackHeld;
         public bool ShieldPressed;
     }
 

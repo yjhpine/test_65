@@ -13,6 +13,7 @@ namespace ActionPlatformer.Player
         [SerializeField] private PlayerVisual visual;
         [SerializeField] private GlitchTuning glitchTuning;
         [SerializeField] private ShieldTuning shieldTuning;
+        [SerializeField] private StrongStrikeTuning strongTuning;
         [SerializeField] private PlayerCombatTuning combatTuning;
         [SerializeField] private Camera aimCamera;
         [Tooltip("Optional camera overlay material for player damage flashes and vignette.")]
@@ -44,6 +45,14 @@ namespace ActionPlatformer.Player
         private float invulnerableRemaining;
         private bool pendingJumpRelease;
         private bool pendingGlitch, pendingAttack, pendingCancel, pendingShield;
+        // Set while the world is stopped (pause, not a hit stop): a button let go meanwhile ends the charge.
+        private bool chargeSuspended;
+        // A charged release waits for the first step that allows a new attack.
+        private bool strongBuffered;
+        private Vector2 strongAim;
+        private Vector2 chargeAim;
+        private uint strongCount;
+        private readonly System.Collections.Generic.List<UnitHealth> struckByStrong = new System.Collections.Generic.List<UnitHealth>(8);
         private GlitchRequest glitchRequest;
         // A Shift press while a swing cannot be left yet (windup, active, slam descent): the latest one is kept,
         // with the target and direction aimed at the press, and runs once the attack allows repositioning.
@@ -123,6 +132,7 @@ namespace ActionPlatformer.Player
         public bool IsGrounded => Motor != null && Motor.IsGrounded;
         public PlayerGlitch Glitch { get; private set; }
         public PlayerShield Shield { get; private set; }
+        public PlayerCharge Charge { get; private set; }
         public PlayerCombat Combat { get; private set; }
         public PlayerImpactFeedback Feedback { get; private set; }
         public GlitchPreview GlitchPreview { get; private set; }
@@ -181,6 +191,71 @@ namespace ActionPlatformer.Player
                 health.SetInvulnerable(true);
             }
             return true;
+        }
+
+        private void UpdateCharge(PlayerCommand command)
+        {
+            if (Charge == null) return;
+            if (Time.timeScale <= 0f && (Feedback == null || !Feedback.IsHitStopped))
+            {
+                chargeSuspended = true;
+                return;
+            }
+            if (chargeSuspended && !command.AttackHeld) Charge.Cancel();
+            chargeSuspended = false;
+            if (IsControlLocked || IsUnderground)
+            {
+                Charge.Cancel();
+                return;
+            }
+            double now = Time.timeAsDouble;
+            if (command.AttackPressed) Charge.Press(now);
+            Charge.Hold(command.AttackHeld, now);
+            if (Charge.IsCharging(now)) chargeAim = AimDirection(command);
+            if (!Charge.ConsumeRelease()) return;
+            strongBuffered = true;
+            strongAim = AimDirection(command);
+        }
+
+        public ChargePresentation ChargePresentation
+        {
+            get
+            {
+                double now = Time.timeAsDouble;
+                if (Charge == null || !Charge.IsCharging(now)) return default;
+                return new ChargePresentation { Active = true, Ready = Charge.IsReady(now), Progress = Charge.Progress(now),
+                    Direction = chargeAim };
+            }
+        }
+
+        public Vector2 StrongDirection => Combat != null ? Combat.StrongDirection : default;
+
+        // From the body center toward the cursor; without a cursor, straight ahead.
+        private Vector2 AimDirection(PlayerCommand command)
+        {
+            var ahead = new Vector2(Facing, 0f);
+            if (!command.HasAim || aimCamera == null) return ahead;
+            Ray ray = Feedback != null ? Feedback.ScreenPointToRay(command.AimScreenPosition) :
+                aimCamera.ScreenPointToRay(command.AimScreenPosition);
+            var plane = new Plane(Vector3.forward, new Vector3(0f, 0f, transform.position.z));
+            if (!plane.Raycast(ray, out float distance)) return ahead;
+            Vector2 offset = (Vector2)ray.GetPoint(distance) - BodyCenter;
+            return offset.sqrMagnitude > .01f ? offset.normalized : ahead;
+        }
+
+        private void PerformStrongStrike(Vector2 direction)
+        {
+            unchecked { strongCount++; }
+            float speed = strongTuning.LaunchSpeed;
+            // Unless aimed down, a little lift so ground enemies fly.
+            var velocity = new Vector2(direction.x * speed,
+                direction.y > -.3f ? Mathf.Max(direction.y * speed, strongTuning.LaunchLift) : direction.y * speed);
+            int hits = PlayerLaunchStrike.Execute(this, BodyCenter, strongTuning.Radius, strongTuning.Damage,
+                strongTuning.TargetMask, strongTuning.ObstacleMask, _ => velocity, strongTuning.LaunchMaxDuration,
+                0x40000000u | strongCount, Combat.Facing, burstOverlaps, burstRays, PresentBurstHit, struckByStrong);
+            if (hits > 0) Feedback?.Play(new PlayerImpact(direction, PlayerImpactStrength.Heavy), Time.unscaledTimeAsDouble, false);
+            // A short chase: glitches to the struck enemies ignore the distance limit.
+            if (struckByStrong.Count > 0) Glitch?.ExemptRange(struckByStrong, Time.timeAsDouble + strongTuning.ChaseWindow);
         }
 
         private void StepShield(double now)
@@ -244,6 +319,11 @@ namespace ActionPlatformer.Player
             {
                 if (health == null || !shieldTuning.TryValidate()) { Debug.LogError("The shield needs valid tuning and UnitHealth.", this); return false; }
                 Shield = new PlayerShield(shieldTuning);
+            }
+            if (strongTuning != null && Combat != null)
+            {
+                if (!strongTuning.TryValidate()) { Debug.LogError("The strong strike needs valid tuning.", this); return false; }
+                Charge = new PlayerCharge(strongTuning);
             }
             if (combatTuning != null) Feedback = new PlayerImpactFeedback(combatTuning, aimCamera, damageScreenMaterial);
             if (health != null) health.DamageApplied += OnDamageApplied;
@@ -383,6 +463,7 @@ namespace ActionPlatformer.Player
                 }
             }
             if (command.ShieldPressed) pendingShield = true;
+            UpdateCharge(command);
             // A glitch in this physics step changes the attack's position. Validate the attack after it executes.
             if (command.AttackPressed && !pendingAttack && (Combat != null || IsUnderground))
             {
@@ -454,6 +535,7 @@ namespace ActionPlatformer.Player
             if (!UpdateReactions(now))
             {
                 Shield?.Cancel(now);
+                Charge?.Cancel();
                 pendingShield = false;
                 ClearRecoil();
                 if (isActiveAndEnabled)
@@ -560,12 +642,20 @@ namespace ActionPlatformer.Player
             pendingAttack = pendingAttack && !wasUnderground && IsUnderground;
             pendingGlitch = pendingCancel = false;
             glitchRequest = default;
-            if (IsUnderground) return;
+            // Burrowing drops a charge or a released strike; nothing fires after coming back up.
+            if (IsUnderground) { strongBuffered = false; Charge?.Cancel(); return; }
             bool wasDescending = Combat != null && Combat.IsDescending;
             if (Combat != null && Combat.Tick(now))
             {
                 Motor.SetVerticalVelocity(Combat.LaunchSpeed);
                 relocated = true;
+            }
+            if (Combat != null && Combat.ConsumeStrong(out var strikeDirection)) PerformStrongStrike(strikeDirection);
+            if (strongBuffered && Combat != null && Combat.CanAttack(now))
+            {
+                strongBuffered = false;
+                Motor.RefreshContacts();
+                if (Combat.TryStrongAttack(strongAim, strongTuning, now, Motor.IsGrounded, facing)) facing = Combat.Facing;
             }
             if (Combat != null && Combat.ConsumeBufferedAttack(now))
             {
@@ -680,6 +770,8 @@ namespace ActionPlatformer.Player
                 }
                 if (Combat != null && (Combat.IsDescending || Combat.IsPreparingSlam)) Motor.StopSlam();
                 Combat?.Interrupt(now);
+                Charge?.Cancel();
+                strongBuffered = false;
                 Feedback?.Reset();
                 PresentDamage();
                 Glitch?.CancelUnderground();
@@ -715,6 +807,8 @@ namespace ActionPlatformer.Player
             pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = pendingShield = false;
             glitchRequest = bufferedGlitchRequest = default;
             Shield?.Cancel(Time.timeAsDouble);
+            Charge?.Cancel();
+            strongBuffered = false;
             ClearJumpState();
             ClearRecoil();
             horizontalInput = 0f;

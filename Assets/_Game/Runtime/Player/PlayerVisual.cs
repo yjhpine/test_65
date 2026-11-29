@@ -57,6 +57,7 @@ namespace ActionPlatformer.Player
         private Texture2D previewDiscTexture, previewRingTexture, rangeRingTexture;
         private SpriteRenderer glitchRange;
         private SpriteRenderer shieldRing, burstRing;
+        private SpriteRenderer chargeArrow, chargeArrowHead;
         private uint observedBurst;
         private double burstShownAt = double.NegativeInfinity;
         private Vector2 burstCenter;
@@ -144,6 +145,8 @@ namespace ActionPlatformer.Player
                 shieldRing.sprite = rangeRingSprite;
                 burstRing = CreateShape("Shield burst", Color.white);
                 burstRing.sprite = rangeRingSprite;
+                chargeArrow = CreateShape("Charge arrow", Color.white);
+                chargeArrowHead = CreateShape("Charge arrow head", Color.white);
             }
         }
 
@@ -222,6 +225,7 @@ namespace ActionPlatformer.Player
             UpdateGlitchPreview(underground);
             UpdateLockOn(underground);
             UpdateShield(underground);
+            UpdateCharge(underground);
             if (glitchRange != null)
             {
                 float range = actions.GlitchMaxDistance;
@@ -297,7 +301,10 @@ namespace ActionPlatformer.Player
                 return;
             }
             int strike = alternation.Variant;
-            int state = attack.Kind == PlayerAttack.Slam
+            // The strong strike reuses the side swing, or the lift when thrown upward.
+            bool upwardStrong = attack.Kind == PlayerAttack.Strong && (actions?.StrongDirection.y ?? 0f) > .7f;
+            int state = attack.Kind == PlayerAttack.Strong ? (upwardStrong ? Lift : attack.Airborne ? AirAttacks[0] : GroundAttacks[0])
+                : attack.Kind == PlayerAttack.Slam
                 ? (phase == PlayerAttackPhase.Windup ? SlamHover : phase == PlayerAttackPhase.Descending ? SlamFall : SlamLand)
                 : attack.Kind == PlayerAttack.Lift ? Lift : attack.Kind == PlayerAttack.Emergence ? Emergence
                 : attack.Kind == PlayerAttack.Air ? AirAttacks[strike] : GroundAttacks[strike];
@@ -386,6 +393,28 @@ namespace ActionPlatformer.Player
                     new Color(.7f, 1f, 1f, 1f - progress));
         }
 
+        // An arrow toward the cursor while charging: cyan and growing, gold once releasing would strike.
+        private void UpdateCharge(bool underground)
+        {
+            if (chargeArrow == null || actions == null) return;
+            var charge = actions.ChargePresentation;
+            bool show = charge.Active && !underground && charge.Direction.sqrMagnitude > .01f;
+            chargeArrow.enabled = chargeArrowHead.enabled = show;
+            if (!show) return;
+            Vector2 direction = charge.Direction.normalized;
+            float length = Mathf.Lerp(.6f, 1.6f, charge.Progress);
+            Color color = charge.Ready ? new Color(.95f, .76f, .31f, .95f) : new Color(.35f, .95f, 1f, .8f);
+            Vector2 start = (Vector2)transform.position + direction * .6f;
+            PlaceArrow(chargeArrow, start + direction * (length * .5f), direction, new Vector2(length, .08f), color, 0f);
+            PlaceArrow(chargeArrowHead, start + direction * length, direction, Vector2.one * .22f, color, 45f);
+        }
+
+        private void PlaceArrow(SpriteRenderer shape, Vector2 center, Vector2 direction, Vector2 size, Color color, float turn)
+        {
+            SetPreviewShape(shape, center, size, color);
+            shape.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + turn);
+        }
+
         private static Sprite CreatePreviewCircle(bool ring, out Texture2D texture, int resolution = 64, float band = 4f)
         {
             texture = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false);
@@ -460,6 +489,7 @@ namespace ActionPlatformer.Player
             if (lockOnMarker != null) lockOnMarker.enabled = false;
             if (shieldRing != null) shieldRing.enabled = false;
             if (burstRing != null) burstRing.enabled = false;
+            if (chargeArrow != null) chargeArrow.enabled = chargeArrowHead.enabled = false;
             observedBurst = actions?.ShieldPresentation.BurstVersion ?? 0;
             burstShownAt = double.NegativeInfinity;
         }

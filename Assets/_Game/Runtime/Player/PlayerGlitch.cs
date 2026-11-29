@@ -41,7 +41,20 @@ namespace ActionPlatformer.Player
         // Targets whose center is outside this camera's view are not selectable. Null skips the check.
         public void SetView(Camera camera) => view = camera;
 
-        public GlitchRequest Select(Vector2 cursor) => GlitchUtility.Select(owner, motor.Position, cursor, tuning, view, overlaps, hits);
+        public GlitchRequest Select(Vector2 cursor) =>
+            GlitchUtility.Select(owner, motor.Position, cursor, tuning, view, overlaps, hits, ChasingNow);
+
+        // The struck targets ignore the distance limit until the given game time.
+        public void ExemptRange(System.Collections.Generic.IReadOnlyList<UnitHealth> targets, double until)
+        {
+            exempt.Clear();
+            for (int i = 0; i < targets.Count; i++) exempt.Add(targets[i]);
+            exemptUntil = until;
+        }
+
+        private readonly System.Collections.Generic.List<UnitHealth> exempt = new System.Collections.Generic.List<UnitHealth>(8);
+        private double exemptUntil = double.NegativeInfinity;
+        private bool ChasingNow(UnitHealth target) => Time.timeAsDouble <= exemptUntil && exempt.Contains(target);
 
         public GlitchPreview Preview(GlitchRequest request, double now) => Evaluate(request, now, out _);
 
@@ -51,7 +64,8 @@ namespace ActionPlatformer.Player
             support = null;
             if (IsUnderground || !UnitPhysics2D.IsAvailable(health) ||
                 !GlitchUtility.IsCandidate(owner, request.Target, tuning)) return default;
-            var reason = GlitchUtility.TargetBlock(request.Target, motor.Position, tuning, view, hits);
+            var reason = GlitchUtility.TargetBlock(request.Target, motor.Position, tuning, view, hits,
+                target => now <= exemptUntil && exempt.Contains(target));
             var target = UnitPhysics2D.Body(request.Target).bounds;
             Vector2 destination = GlitchUtility.Placement(body.bounds, motor.Position, target, request.Direction, tuning.Clearance);
             var preview = new GlitchPreview
@@ -189,6 +203,8 @@ namespace ActionPlatformer.Player
 
         public void Reset()
         {
+            exempt.Clear();
+            exemptUntil = double.NegativeInfinity;
             CancelUnderground();
             nextUseAt = 0; blockedUntil = 0;
         }

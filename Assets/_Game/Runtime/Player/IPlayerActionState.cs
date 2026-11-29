@@ -3,7 +3,8 @@ using UnityEngine;
 namespace ActionPlatformer.Player
 {
     public enum GlitchDirection { Left, Right, Up, Down }
-    public enum PlayerAttack { Side, Lift, Slam, Emergence, Shockwave, Air }
+    // Strong is the charged strike; append new kinds at the end.
+    public enum PlayerAttack { Side, Lift, Slam, Emergence, Shockwave, Air, Strong }
     public enum PlayerAttackPhase { Ready, Windup, Active, Recovery, Descending }
 
     public enum PlayerReaction { None, Hit, Die }
@@ -73,6 +74,15 @@ namespace ActionPlatformer.Player
         public float BurstRadius;
     }
 
+    // The strong strike being charged: where it will throw, and whether releasing now performs it.
+    public struct ChargePresentation
+    {
+        public bool Active;
+        public bool Ready;
+        public float Progress;
+        public Vector2 Direction;
+    }
+
     public interface IPlayerActionState
     {
         GlitchPreview GlitchPreview { get; }
@@ -94,5 +104,8 @@ namespace ActionPlatformer.Player
         PlayerShockwave Shockwave { get; }
         // The right-click shield; inactive without shield tuning.
         ShieldPresentation ShieldPresentation => default;
+        ChargePresentation ChargePresentation => default;
+        // Where the current strong strike throws.
+        Vector2 StrongDirection => default;
     }
 }

@@ -1083,3 +1083,15 @@ Regenerate with node Tools/PixelFx/pipeline.mjs render custom/glitch-slash-1 (re
 - 설정: `Assets/_Game/Data/ShieldTuning.asset`(지속·재사용·반경·피해·속도). Player 프리팹의 `Shield Tuning`을 비우면 기능 전체가 꺼진다.
 - 표시: 켜진 동안 청록 원(시간이 줄면 옅어지고 마지막 0.4초 깜빡임), 폭발 때 퍼지는 원. 설정의 조작 키·조작 안내에 '방어막'이 추가됐다. 게임패드에는 연결하지 않았다.
 - 구조: `Units/Features/LaunchContracts.cs`(`ILaunchable`)·`LaunchSweep.cs`를 두 이동 컴포넌트가 쓰고, 즉사 규칙은 `Player/ShieldBurst.cs`가 콜백으로 넘긴다. 다음에 만들 강타·던지기도 같은 `Launch`를 쓰면 된다. 피해 가로채기는 `IUnitHitAbsorber`(PlayerUnit).
+
+## 2026-11-29 — 강타와 추격
+
+근거: 새 전투 기획서 2장. 사용자 결정: 평타 후 계속 누르면 차지, 공격 거리 2.4 안의 적 모두를 커서 방향으로, 1초 안의 Shift는 일반 글리치처럼 조준하되 맞은 적은 거리 제한 없음, 차지 중 이동 속도는 평소와 같음. 계획 `Docs/superpowers/plans/2026-11-29-charged-strike-and-chase.md`.
+
+- 조작: 좌클릭(J)을 누르면 지금처럼 평타가 나가고, **계속 누르면** 0.12초부터 화살표(청록)가 커서 쪽으로 나타나고 **0.3초에 금색**이 된다. 금색에서 떼면 강타. 그 전에 떼면 아무 일 없음. 연타로는 차지되지 않는다.
+- 강타: 몸 중심에서 2.4 안의 벽에 가리지 않은 적 모두에게 20 피해, 커서 방향으로 22(아래 조준이 아니면 위로 최소 8) 날린다. 벽·천장·다른 적에 부딪히면 즉사. 방패병 앞면·보스·포탑 규칙은 방어막 폭발과 같다. 콤보는 끝난다. 평타 중에 떼면 평타가 끝나는 즉시 나간다.
+- 추격: 강타 후 게임 시간 1초 동안 맞은 적에게는 글리치 거리 제한이 없다. 화면 밖·닫힌 문·공간 없음 규칙은 그대로라, 화면을 벗어난 적은 쫓을 수 없다.
+- 취소: 피격(약한 탄 피격은 유지)·사망·컷신·잠복·일시정지 중에 떼기.
+- 설정: `Assets/_Game/Data/StrongStrikeTuning.asset`. Player 프리팹의 `Strong Tuning`을 비우면 기능이 꺼진다.
+- 구조: 날리기·충돌 처치는 `Player/PlayerLaunchStrike.cs`(방어막 폭발과 공용), 차지는 `PlayerCharge`, 강타 단계는 `PlayerCombat.TryStrongAttack`(`PlayerAttack.Strong`), 추격은 `PlayerGlitch.ExemptRange`.
+- 자세·효과·효과음은 기존 3타 검격(위로 조준하면 띄우기 자세)을 쓴다. 전용 그림은 없다.

@@ -28,11 +28,13 @@ namespace ActionPlatformer.Player
         }
 
         // Checks a candidate's position only; the arrival space is checked separately by the caller.
+        // rangeExempt names targets that ignore the distance limit (the charged strike's chase).
         public static GlitchBlockReason TargetBlock(UnitHealth target, Vector2 origin, GlitchTuning tuning, Camera view,
-            List<RaycastHit2D> hits)
+            List<RaycastHit2D> hits, System.Predicate<UnitHealth> rangeExempt = null)
         {
             Vector2 center = Body(target).bounds.center;
-            if (Vector2.Distance(origin, center) > tuning.MaxDistance) return GlitchBlockReason.OutOfRange;
+            if (Vector2.Distance(origin, center) > tuning.MaxDistance && (rangeExempt == null || !rangeExempt(target)))
+                return GlitchBlockReason.OutOfRange;
             if (view != null && !OnScreen(view, center)) return GlitchBlockReason.OffScreen;
             return BarrierBetween(origin, center, tuning.ObstacleMask, hits) ? GlitchBlockReason.GateClosed : GlitchBlockReason.None;
         }
@@ -55,7 +57,7 @@ namespace ActionPlatformer.Player
         }
 
         public static GlitchRequest Select(Unit owner, Vector2 origin, Vector2 cursor, GlitchTuning tuning, Camera view,
-            List<Collider2D> candidates, List<RaycastHit2D> hits)
+            List<Collider2D> candidates, List<RaycastHit2D> hits, System.Predicate<UnitHealth> rangeExempt = null)
         {
             // Unusable targets under the cursor stay selectable so the preview can explain them; usable ones win.
             Physics2D.OverlapCircle(cursor, tuning.AimAssistRadius + 0.01f, Filter(tuning.TargetMask), candidates);
@@ -69,7 +71,7 @@ namespace ActionPlatformer.Player
                 var body = Body(candidate);
                 float distance = (body.ClosestPoint(cursor) - cursor).sqrMagnitude;
                 if (distance > tuning.AimAssistRadius * tuning.AimAssistRadius) continue;
-                bool usable = TargetBlock(candidate, origin, tuning, view, hits) == GlitchBlockReason.None;
+                bool usable = TargetBlock(candidate, origin, tuning, view, hits, rangeExempt) == GlitchBlockReason.None;
                 if (best != null && ((bestUsable && !usable) || (bestUsable == usable && (distance > bestDistance ||
                     (distance == bestDistance && candidate.GetInstanceID() >= best.GetInstanceID()))))) continue;
                 best = candidate;

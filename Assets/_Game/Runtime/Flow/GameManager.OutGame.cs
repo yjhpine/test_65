@@ -817,7 +817,7 @@ namespace ActionPlatformer.Flow
                 rows.Add(("왼쪽 이동", keyBindings.DisplayAll("Move", "left")));
                 rows.Add(("오른쪽 이동", keyBindings.DisplayAll("Move", "right")));
                 rows.Add(("점프 · 잠복 취소", keyBindings.DisplayAll("Jump")));
-                rows.Add(("공격", keyBindings.DisplayAll("Attack")));
+                rows.Add(("공격 · 차지 강타", keyBindings.DisplayAll("Attack")));
                 rows.Add(("글리치", keyBindings.DisplayAll("Glitch")));
                 rows.Add(("방어막", keyBindings.DisplayAll("Shield")));
             }

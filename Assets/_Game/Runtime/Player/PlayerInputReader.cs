@@ -54,6 +54,7 @@ namespace ActionPlatformer.Player
                 HasAim = aim != null && aim.enabled && playerInput.currentControlScheme == "Keyboard&Mouse",
                 GlitchPressed = glitch != null && glitch.enabled && glitch.WasPressedThisFrame(),
                 AttackPressed = attack != null && attack.enabled && attack.WasPressedThisFrame(),
+                AttackHeld = attack != null && attack.enabled && attack.IsPressed(),
                 ShieldPressed = shield != null && shield.enabled && shield.WasPressedThisFrame()
             };
         }

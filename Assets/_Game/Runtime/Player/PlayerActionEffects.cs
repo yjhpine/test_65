@@ -90,9 +90,12 @@ namespace ActionPlatformer.Player
             }
             var phase = actions.AttackPhase;
             bool down = attack.Kind == PlayerAttack.Slam;
-            bool up = attack.Kind == PlayerAttack.Lift || attack.Kind == PlayerAttack.Emergence;
+            bool up = attack.Kind == PlayerAttack.Lift || attack.Kind == PlayerAttack.Emergence ||
+                (attack.Kind == PlayerAttack.Strong && actions.StrongDirection.y > .7f);
+            // The strong strike borrows the third combo slash.
             var comboFrames = attack.Kind == PlayerAttack.Side || attack.Kind == PlayerAttack.Air
-                ? profile?.ComboSlashFrames(attack.Strike) : null;
+                ? profile?.ComboSlashFrames(attack.Strike)
+                : attack.Kind == PlayerAttack.Strong && !up ? profile?.ComboSlashFrames(3) : null;
             bool authoredCombo = HasFrames(comboFrames);
             var frames = authoredCombo ? comboFrames : slashFrames;
             slash.enabled = !actions.IsUnderground && HasFrames(frames) &&

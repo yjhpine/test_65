@@ -1,0 +1,462 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Collections.Generic;
+using ActionPlatformer.Flow;
+using ActionPlatformer.Player;
+using ActionPlatformer.Units;
+using ActionPlatformer.Units.Features;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace ActionPlatformer.Tests
+{
+    // Holding attack after a swing charges; releasing a full charge is the strong strike.
+    public sealed class PlayerStrongStrikeTests
+    {
+        private readonly List<Object> created = new List<Object>();
+        private PlayerUnit player;
+        private UnitHealth health;
+        private Driver input;
+        private Camera camera;
+        private float timeScale, fixedStep;
+        private static readonly WaitForFixedUpdate Step = new WaitForFixedUpdate();
+
+        private sealed class Driver : IPlayerInputSource
+        {
+            public PlayerCommand Command;
+            public PlayerCommand Sample()
+            {
+                var result = Command;
+                Command.AttackPressed = Command.GlitchPressed = Command.JumpPressed = false;
+                return result;
+            }
+        }
+
+        [UnitySetUp] public IEnumerator Setup()
+        {
+            timeScale = Time.timeScale; fixedStep = Time.fixedDeltaTime;
+            var floor = new GameObject("Strong strike floor"); created.Add(floor);
+            floor.transform.position = new Vector3(0, 150, 0);
+            floor.AddComponent<BoxCollider2D>().size = new Vector2(60, 1);
+            var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab"),
+                new Vector3(0, 151.32f, 0), Quaternion.identity);
+            created.Add(go);
+            player = go.GetComponent<PlayerUnit>();
+            input = new Driver();
+            player.SetInputSource(input);
+            health = go.GetComponent<UnitHealth>();
+            var cameraGo = new GameObject("Strong strike camera"); created.Add(cameraGo);
+            camera = cameraGo.AddComponent<Camera>(); camera.orthographic = true; camera.orthographicSize = 8;
+            camera.transform.position = new Vector3(0f, 151f, -10f); camera.enabled = false;
+            player.SetAimCamera(camera);
+            yield return null;
+            for (int i = 0; i < 5; i++) yield return Step;
+        }
+
+        [TearDown] public void Cleanup()
+        {
+            var manager = GameManager.Existing; if (manager != null && manager.IsPaused) manager.Resume();
+            for (int i = created.Count - 1; i >= 0; i--) if (created[i] != null) Object.DestroyImmediate(created[i]);
+            created.Clear();
+            Time.timeScale = timeScale; Time.fixedDeltaTime = fixedStep;
+        }
+
+        private IEnumerator PressAndHold(float seconds)
+        {
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            yield return null;
+            yield return new WaitForSeconds(seconds);
+        }
+
+        private IEnumerator Release()
+        {
+            input.Command.AttackHeld = false;
+            yield return null; yield return Step; yield return null;
+        }
+
+        private double Now => Time.timeAsDouble;
+
+        [UnityTest] public IEnumerator QuickClicksNeverCharge()
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                input.Command.AttackPressed = input.Command.AttackHeld = true;
+                yield return null;
+                input.Command.AttackHeld = false;
+                yield return new WaitForSeconds(.1f);
+                Assert.That(player.Charge.IsCharging(Now), Is.False);
+            }
+            Assert.That(player.Charge.ReleaseVersion, Is.Zero);
+        }
+
+        [UnityTest] public IEnumerator HoldingPastTheDelayChargesThenReady()
+        {
+            yield return PressAndHold(.17f);
+            Assert.That(player.Charge.IsCharging(Now), Is.True);
+            Assert.That(player.Charge.IsReady(Now), Is.False);
+            yield return new WaitForSeconds(.25f);
+            Assert.That(player.Charge.IsReady(Now), Is.True);
+            Assert.That(player.Charge.Progress(Now), Is.EqualTo(1f));
+        }
+
+        [UnityTest] public IEnumerator ReleasingBeforeReadyDoesNothing()
+        {
+            yield return PressAndHold(.15f);
+            yield return Release();
+            Assert.That(player.Charge.ReleaseVersion, Is.Zero);
+            Assert.That(player.Charge.IsCharging(Now), Is.False);
+        }
+
+        [UnityTest] public IEnumerator ReleasingAfterReadyRequestsOneStrike()
+        {
+            yield return PressAndHold(.4f);
+            yield return Release();
+            yield return new WaitForSeconds(.1f);
+            Assert.That(player.Charge.ReleaseVersion, Is.EqualTo(1u));
+        }
+
+        [UnityTest] public IEnumerator ChargingKeepsWalkingSpeed()
+        {
+            input.Command.Move = Vector2.right;
+            yield return PressAndHold(.6f);
+            yield return Step;
+            Assert.That(player.Charge.IsCharging(Now), Is.True);
+            float runSpeed = AssetDatabase.LoadAssetAtPath<PlayerTuning>("Assets/_Game/Data/PlayerTuning.asset").RunSpeed;
+            Assert.That(player.Motor.Velocity.x, Is.EqualTo(runSpeed).Within(.5f));
+        }
+
+        [UnityTest] public IEnumerator DamageCancelsTheCharge()
+        {
+            yield return PressAndHold(.4f);
+            health.ApplyDamage(5);
+            yield return null; yield return new WaitForSeconds(.1f);
+            yield return Release();
+            Assert.That(player.Charge.ReleaseVersion, Is.Zero);
+        }
+
+        [UnityTest] public IEnumerator ControlLockCancelsTheCharge()
+        {
+            yield return PressAndHold(.4f);
+            using (player.AcquireControlLock()) yield return null;
+            yield return Release();
+            Assert.That(player.Charge.ReleaseVersion, Is.Zero);
+        }
+
+        [UnityTest] public IEnumerator BurrowCancelsTheCharge()
+        {
+            var dummy = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/TrainingDummy.prefab"),
+                new Vector3(4f, 151.02f, 0f), Quaternion.identity);
+            created.Add(dummy);
+            yield return null;
+            for (int i = 0; i < 10; i++) yield return Step;
+            Physics2D.SyncTransforms();
+            yield return PressAndHold(.5f);
+            Assert.That(player.Glitch.TryExecute(new GlitchRequest { Target = dummy.GetComponent<UnitHealth>(), Direction = GlitchDirection.Down },
+                Now), Is.True);
+            yield return null; yield return null;
+            Assert.That(player.IsUnderground, Is.True);
+            yield return Release();
+            Assert.That(player.Charge.ReleaseVersion, Is.Zero);
+        }
+
+        [UnityTest] public IEnumerator PauseThenReleaseDoesNotLeaveAStaleCharge()
+        {
+            yield return PressAndHold(.4f);
+            var manager = GameManager.Instance;
+            Assert.That(manager.TryPause(), Is.True);
+            input.Command.AttackHeld = false;
+            yield return null; yield return null;
+            manager.Resume();
+            yield return null; yield return Step; yield return null;
+            Assert.That(player.Charge.ReleaseVersion, Is.Zero);
+            Assert.That(player.Charge.IsCharging(Now), Is.False);
+        }
+
+        private Vector2 PlayerCenter => player.GetComponent<CapsuleCollider2D>().bounds.center;
+        private StrongStrikeTuning Strong => AssetDatabase.LoadAssetAtPath<StrongStrikeTuning>("Assets/_Game/Data/StrongStrikeTuning.asset");
+
+        private GameObject Wall(float x, float y = 153f, float height = 6f)
+        {
+            var go = new GameObject("Strong strike wall"); created.Add(go);
+            go.transform.position = new Vector3(x, y, 0f);
+            go.AddComponent<BoxCollider2D>().size = new Vector2(.4f, height);
+            Physics2D.SyncTransforms();
+            return go;
+        }
+
+        private UnitHealth Enemy(string prefab, Vector2 position, bool keepFsm = false)
+        {
+            var parent = new GameObject("Strong strike enemy"); parent.SetActive(false); created.Add(parent);
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/" + prefab + ".prefab"),
+                position, Quaternion.identity, parent.transform);
+            if (!keepFsm)
+            {
+                var unit = instance.GetComponent<Unit>();
+                var definition = Object.Instantiate(unit.Definition); created.Add(definition);
+                var so = new SerializedObject(definition);
+                so.FindProperty("fsm").objectReferenceValue = null;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                var link = new SerializedObject(unit);
+                link.FindProperty("definition").objectReferenceValue = definition;
+                link.ApplyModifiedPropertiesWithoutUndo();
+            }
+            parent.SetActive(true);
+            Physics2D.SyncTransforms();
+            return instance.GetComponent<UnitHealth>();
+        }
+
+        private UnitHealth Patrol(float x, float y = 151.01f) => Enemy("Enemies/PatrolEnemy", new Vector2(x, y));
+        private static Rigidbody2D Body(UnitHealth unit) => unit.GetComponent<Rigidbody2D>();
+
+        // The first press swings; enemies are spawned after it ends so only the strike can reach them.
+        private IEnumerator ChargeUp(Vector2 aimFromPlayer)
+        {
+            input.Command.HasAim = true;
+            input.Command.AimScreenPosition = camera.WorldToScreenPoint(PlayerCenter + aimFromPlayer);
+            yield return PressAndHold(.5f);
+        }
+
+        private static IEnumerator UntilHit(UnitHealth unit, float seconds = 1f)
+        {
+            int before = unit.CurrentHealth;
+            float until = Time.realtimeSinceStartup + seconds;
+            while (unit.CurrentHealth == before && Time.realtimeSinceStartup < until) yield return null;
+        }
+
+        [UnityTest] public IEnumerator ChargedReleaseLaunchesEveryEnemyInReachTowardTheCursor()
+        {
+            yield return ChargeUp(new Vector2(4f, 3f));
+            var right = Patrol(1.5f);
+            var left = Patrol(-1.5f);
+            yield return null; yield return Step;
+            input.Command.AttackHeld = false;
+            yield return UntilHit(left);
+            Assert.That(right.CurrentHealth, Is.EqualTo(30));
+            Assert.That(left.CurrentHealth, Is.EqualTo(30));
+            foreach (var enemy in new[] { right, left })
+            {
+                Assert.That(Body(enemy).linearVelocity.x, Is.GreaterThan(5f), "toward the cursor, not outward");
+                Assert.That(Body(enemy).linearVelocity.y, Is.GreaterThan(1f));
+            }
+        }
+
+        [UnityTest] public IEnumerator EnemiesOutsideReachAreUntouched()
+        {
+            yield return ChargeUp(new Vector2(4f, 0f));
+            var far = Patrol(3.5f);
+            yield return null; yield return Step;
+            yield return Release();
+            yield return new WaitForSeconds(.4f);
+            Assert.That(far.CurrentHealth, Is.EqualTo(50));
+        }
+
+        [UnityTest] public IEnumerator AimingDownLaunchesDownwardWithoutLift()
+        {
+            yield return ChargeUp(new Vector2(3f, -3f));
+            var enemy = Patrol(1f, 152.8f);
+            Body(enemy).gravityScale = 0f;
+            yield return null;
+            input.Command.AttackHeld = false;
+            yield return UntilHit(enemy);
+            Assert.That(enemy.CurrentHealth, Is.EqualTo(30));
+            Assert.That(Body(enemy).linearVelocity.y, Is.LessThan(-1f));
+        }
+
+        [UnityTest] public IEnumerator LaunchedByStrikeIntoWallDies()
+        {
+            yield return ChargeUp(new Vector2(4f, .3f));
+            var enemy = Patrol(1.2f);
+            Wall(3.2f);
+            yield return null; yield return Step;
+            yield return Release();
+            float until = Time.time + 2f;
+            while (enemy.IsAlive && Time.time < until) yield return Step;
+            Assert.That(enemy.IsAlive, Is.False);
+        }
+
+        [UnityTest] public IEnumerator ShieldSoldierFrontAndBossFollowTheBurstRules()
+        {
+            yield return ChargeUp(new Vector2(0f, 4f));
+            var soldier = Enemy("Enemies/ShieldSoldier", new Vector2(10f, 151.31f), true);
+            yield return null;
+            float facing = soldier.GetComponent<EnemyCombat2D>().Facing;
+            soldier.Owner.Fsm.Stop();
+            Body(soldier).position = new Vector2(-facing * 1.5f, 151.31f);
+            soldier.transform.position = Body(soldier).position;
+            var boss = Enemy("Bosses/TestBoss", new Vector2(facing * 2f, 151.72f));
+            yield return null;
+            Physics2D.SyncTransforms();
+            Vector2 bossAt = Body(boss).position;
+            input.Command.AttackHeld = false;
+            yield return UntilHit(boss);
+            yield return Step;
+            Assert.That(soldier.CurrentHealth, Is.EqualTo(75), "the front shield takes the strike");
+            Assert.That(boss.CurrentHealth, Is.EqualTo(boss.MaxHealth - 20));
+            for (int i = 0; i < 10; i++) yield return Step;
+            Assert.That(Mathf.Abs(Body(boss).position.x - bossAt.x), Is.LessThan(.05f));
+        }
+
+        [UnityTest] public IEnumerator ReleaseDuringASwingFiresWhenReady()
+        {
+            yield return ChargeUp(new Vector2(4f, 0f));
+            var left = Patrol(-1.5f);
+            yield return null; yield return Step;
+            Assert.That(player.Combat.TryAttack(null, 1f, false, Now), Is.True, "a swing that cannot reach the left side");
+            input.Command.AttackHeld = false;
+            yield return null;
+            Assert.That(player.Combat.Phase, Is.Not.EqualTo(PlayerAttackPhase.Ready), "released mid-swing");
+            Assert.That(left.CurrentHealth, Is.EqualTo(50));
+            yield return new WaitForSeconds(.6f);
+            Assert.That(left.CurrentHealth, Is.EqualTo(30));
+        }
+
+        [UnityTest] public IEnumerator BurrowingDropsAReleasedStrike()
+        {
+            var dummy = Dummy(4f);
+            yield return null;
+            for (int i = 0; i < 10; i++) yield return Step;
+            yield return ChargeUp(new Vector2(4f, 0f));
+            var left = Patrol(-1.5f);
+            yield return null; yield return Step;
+            Assert.That(player.Combat.TryAttack(null, 1f, false, Now), Is.True);
+            input.Command.AttackHeld = false;
+            yield return null;
+            Assert.That(player.Glitch.TryExecute(new GlitchRequest { Target = dummy, Direction = GlitchDirection.Down }, Now), Is.True);
+            yield return new WaitForSeconds(.4f);
+            player.Glitch.CancelUnderground();
+            yield return new WaitForSeconds(.5f);
+            Assert.That(left.CurrentHealth, Is.EqualTo(50), "no strike after the burrow");
+            Assert.That(player.Combat.Attack, Is.Not.EqualTo(PlayerAttack.Strong));
+        }
+
+        [UnityTest] public IEnumerator StraightUpStrikeKeepsTheCurrentFacing()
+        {
+            yield return ChargeUp(new Vector2(4f, 0f));
+            input.Command.Move = Vector2.left;
+            yield return new WaitForSeconds(.2f);
+            input.Command.Move = Vector2.zero;
+            yield return new WaitForSeconds(.1f);
+            Assert.That(player.Facing, Is.EqualTo(-1f));
+            input.Command.AimScreenPosition = camera.WorldToScreenPoint(PlayerCenter + new Vector2(0f, 4f));
+            input.Command.AttackHeld = false;
+            float until = Time.time + .5f;
+            while (player.Combat.Attack != PlayerAttack.Strong && Time.time < until) yield return null;
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Strong));
+            Assert.That(player.Facing, Is.EqualTo(-1f));
+        }
+
+        [UnityTest] public IEnumerator StrongStrikeResetsTheCombo()
+        {
+            yield return ChargeUp(new Vector2(4f, 0f));
+            yield return Release();
+            yield return new WaitForSeconds(.6f);
+            input.Command.AttackPressed = true;
+            yield return null; yield return Step; yield return null;
+            Assert.That(player.Combat.Strike, Is.EqualTo(1));
+        }
+
+        // A wide view so targets past the glitch reach (12) are still on screen.
+        private void WidenView() { camera.aspect = 2f; camera.transform.position = new Vector3(6f, 151f, -10f); }
+
+        private UnitHealth Dummy(float x)
+        {
+            var dummy = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/TrainingDummy.prefab"),
+                new Vector3(x, 151.02f, 0f), Quaternion.identity);
+            created.Add(dummy);
+            return dummy.GetComponent<UnitHealth>();
+        }
+
+        private GlitchPreview PreviewTo(UnitHealth target) =>
+            player.Glitch.Preview(new GlitchRequest { Target = target, Direction = GlitchDirection.Left }, Now);
+
+        [UnityTest] public IEnumerator ExemptTargetsIgnoreRangeForTheWindowOnly()
+        {
+            WidenView();
+            var far = Dummy(13f);
+            var other = Dummy(-13f);
+            yield return null;
+            for (int i = 0; i < 5; i++) yield return Step;
+            Physics2D.SyncTransforms();
+            Assert.That(PreviewTo(far).Reason, Is.EqualTo(GlitchBlockReason.OutOfRange));
+            player.Glitch.ExemptRange(new[] { far }, Now + 1.0);
+            Assert.That(PreviewTo(far).CanExecute, Is.True);
+            camera.transform.position = new Vector3(-6f, 151f, -10f);
+            Assert.That(PreviewTo(other).Reason, Is.EqualTo(GlitchBlockReason.OutOfRange), "others keep the normal range");
+            camera.transform.position = new Vector3(6f, 151f, -10f);
+            yield return new WaitForSeconds(1.1f);
+            Assert.That(PreviewTo(far).Reason, Is.EqualTo(GlitchBlockReason.OutOfRange));
+        }
+
+        [UnityTest] public IEnumerator StrikeLetsTheStruckEnemyBeChasedPastTheRange()
+        {
+            yield return ChargeUp(new Vector2(4f, 3f));
+            var enemy = Patrol(1.5f);
+            yield return null; yield return Step;
+            input.Command.AttackHeld = false;
+            yield return UntilHit(enemy);
+            enemy.GetComponent<GroundMovement2D>().CancelForcedMovement();
+            Body(enemy).position = new Vector2(13f, 151.01f);
+            enemy.transform.position = Body(enemy).position;
+            Physics2D.SyncTransforms();
+            WidenView();
+            yield return Step;
+            Assert.That(PreviewTo(enemy).CanExecute, Is.True, "the struck enemy ignores the range for a moment");
+            yield return new WaitForSeconds(1.1f);
+            Assert.That(PreviewTo(enemy).Reason, Is.EqualTo(GlitchBlockReason.OutOfRange));
+        }
+
+        [UnityTest] public IEnumerator ShiftAfterTheStrikeArrivesNextToTheFlyingEnemy()
+        {
+            yield return ChargeUp(new Vector2(4f, 3f));
+            var enemy = Patrol(1.5f);
+            yield return null; yield return Step;
+            input.Command.AttackHeld = false;
+            yield return UntilHit(enemy);
+            yield return new WaitForSeconds(.12f);
+            input.Command.HasAim = true;
+            input.Command.AimScreenPosition = camera.WorldToScreenPoint(enemy.GetComponent<Collider2D>().bounds.center);
+            input.Command.GlitchPressed = true;
+            uint before = player.Glitch.SuccessVersion;
+            float until = Time.time + .5f;
+            while (player.Glitch.SuccessVersion == before && Time.time < until) yield return null;
+            Assert.That(player.Glitch.SuccessVersion, Is.EqualTo(before + 1));
+            Assert.That(Vector2.Distance(player.Motor.Position, Body(enemy).position), Is.LessThan(2f));
+        }
+
+        [UnityTest] public IEnumerator HeldAttackReachesTheCommand()
+        {
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                var playerInput = player.GetComponent<PlayerInput>();
+                var reader = new PlayerInputReader(playerInput);
+                playerInput.enabled = false; playerInput.enabled = true;
+                InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+                InputSystem.Update();
+                Assert.That(reader.Sample().AttackHeld, Is.True);
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                InputSystem.Update();
+                Assert.That(reader.Sample().AttackHeld, Is.False);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+            }
+            yield return null;
+        }
+    }
+}
+#endif
