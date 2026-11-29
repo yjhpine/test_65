@@ -56,6 +56,12 @@ namespace ActionPlatformer.Player
         private Sprite previewDiscSprite, previewRingSprite, rangeRingSprite;
         private Texture2D previewDiscTexture, previewRingTexture, rangeRingTexture;
         private SpriteRenderer glitchRange;
+        private SpriteRenderer shieldRing, burstRing;
+        private uint observedBurst;
+        private double burstShownAt = double.NegativeInfinity;
+        private Vector2 burstCenter;
+        private float burstRadius;
+        private const float BurstShowDuration = .2f;
         private Sprite shapeSprite;
         private static readonly int Moving = Animator.StringToHash("Moving");
         private static readonly int Grounded = Animator.StringToHash("Grounded");
@@ -134,6 +140,10 @@ namespace ActionPlatformer.Player
                 rangeRingSprite = CreatePreviewCircle(true, out rangeRingTexture, 256, 3f);
                 glitchRange = CreateShape("Glitch range", new Color(0.15f, 1f, 1f, 0.35f));
                 glitchRange.sprite = rangeRingSprite;
+                shieldRing = CreateShape("Shield ring", Color.white);
+                shieldRing.sprite = rangeRingSprite;
+                burstRing = CreateShape("Shield burst", Color.white);
+                burstRing.sprite = rangeRingSprite;
             }
         }
 
@@ -211,6 +221,7 @@ namespace ActionPlatformer.Player
             }
             UpdateGlitchPreview(underground);
             UpdateLockOn(underground);
+            UpdateShield(underground);
             if (glitchRange != null)
             {
                 float range = actions.GlitchMaxDistance;
@@ -349,6 +360,32 @@ namespace ActionPlatformer.Player
             SetPreviewShape(glitchRing, center, size, color);
         }
 
+        // A cyan ring while the shield is up (fading, blinking for the last 0.4 s) and an expanding ring per burst.
+        private void UpdateShield(bool underground)
+        {
+            if (shieldRing == null || actions == null) return;
+            var shield = actions.ShieldPresentation;
+            shieldRing.enabled = shield.Active && !underground;
+            if (shieldRing.enabled)
+            {
+                float alpha = Mathf.Lerp(.35f, .9f, shield.Remaining01);
+                if (shield.Remaining01 < .2f && Mathf.Repeat(Time.unscaledTime, .12f) < .06f) alpha = .1f;
+                SetPreviewShape(shieldRing, transform.position, Vector2.one * 2.2f, new Color(.35f, .95f, 1f, alpha));
+            }
+            if (shield.BurstVersion != observedBurst)
+            {
+                observedBurst = shield.BurstVersion;
+                burstShownAt = Time.unscaledTimeAsDouble;
+                burstCenter = shield.BurstCenter;
+                burstRadius = shield.BurstRadius;
+            }
+            float progress = (float)(Time.unscaledTimeAsDouble - burstShownAt) / BurstShowDuration;
+            burstRing.enabled = progress >= 0f && progress < 1f;
+            if (burstRing.enabled)
+                SetPreviewShape(burstRing, burstCenter, Vector2.one * Mathf.Lerp(.8f, burstRadius * 2f, progress),
+                    new Color(.7f, 1f, 1f, 1f - progress));
+        }
+
         private static Sprite CreatePreviewCircle(bool ring, out Texture2D texture, int resolution = 64, float band = 4f)
         {
             texture = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false);
@@ -421,6 +458,10 @@ namespace ActionPlatformer.Player
             if (glitchFill != null) glitchFill.enabled = false;
             if (glitchRing != null) glitchRing.enabled = false;
             if (lockOnMarker != null) lockOnMarker.enabled = false;
+            if (shieldRing != null) shieldRing.enabled = false;
+            if (burstRing != null) burstRing.enabled = false;
+            observedBurst = actions?.ShieldPresentation.BurstVersion ?? 0;
+            burstShownAt = double.NegativeInfinity;
         }
 
         private void OnDisable()

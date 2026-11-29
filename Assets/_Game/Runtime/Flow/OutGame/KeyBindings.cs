@@ -39,6 +39,7 @@ namespace ActionPlatformer.Flow
             Define("점프", "Jump", null, "<Keyboard>/space");
             Define("공격", "Attack", null, "<Mouse>/leftButton");
             Define("글리치", "Glitch", null, "<Keyboard>/leftShift");
+            Define("방어막", "Shield", null, "<Mouse>/rightButton");
         }
 
         public InputActionAsset Asset => asset;

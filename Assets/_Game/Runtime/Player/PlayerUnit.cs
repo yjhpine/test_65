@@ -6,12 +6,13 @@ using UnityEngine.InputSystem;
 namespace ActionPlatformer.Player
 {
     [RequireComponent(typeof(PlayerInput), typeof(Rigidbody2D), typeof(CapsuleCollider2D))]
-    public sealed class PlayerUnit : Unit, IPlayerActionState, IUnitRepositionState, IUnitViewSource, ICharacterMotionState
+    public sealed class PlayerUnit : Unit, IPlayerActionState, IUnitRepositionState, IUnitViewSource, ICharacterMotionState, IUnitHitAbsorber
     {
         [SerializeField] private PlayerTuning tuning;
         [SerializeField] private LayerMask groundMask = 1;
         [SerializeField] private PlayerVisual visual;
         [SerializeField] private GlitchTuning glitchTuning;
+        [SerializeField] private ShieldTuning shieldTuning;
         [SerializeField] private PlayerCombatTuning combatTuning;
         [SerializeField] private Camera aimCamera;
         [Tooltip("Optional camera overlay material for player damage flashes and vignette.")]
@@ -42,7 +43,7 @@ namespace ActionPlatformer.Player
         // Real-time protection after a hit; see PlayerCombatTuning.DamageInvulnerability.
         private float invulnerableRemaining;
         private bool pendingJumpRelease;
-        private bool pendingGlitch, pendingAttack, pendingCancel;
+        private bool pendingGlitch, pendingAttack, pendingCancel, pendingShield;
         private GlitchRequest glitchRequest;
         // A Shift press while a swing cannot be left yet (windup, active, slam descent): the latest one is kept,
         // with the target and direction aimed at the press, and runs once the attack allows repositioning.
@@ -121,6 +122,7 @@ namespace ActionPlatformer.Player
         public Vector2 Velocity => Motor == null ? Vector2.zero : Motor.Velocity;
         public bool IsGrounded => Motor != null && Motor.IsGrounded;
         public PlayerGlitch Glitch { get; private set; }
+        public PlayerShield Shield { get; private set; }
         public PlayerCombat Combat { get; private set; }
         public PlayerImpactFeedback Feedback { get; private set; }
         public GlitchPreview GlitchPreview { get; private set; }
@@ -166,6 +168,57 @@ namespace ActionPlatformer.Player
             }
         }
 
+        private readonly System.Collections.Generic.List<Collider2D> burstOverlaps = new System.Collections.Generic.List<Collider2D>(16);
+        private readonly System.Collections.Generic.List<RaycastHit2D> burstRays = new System.Collections.Generic.List<RaycastHit2D>(16);
+
+        // A hit the raised shield takes: no damage, the same protection a hit grants, and a burst next physics step.
+        bool IUnitHitAbsorber.TryAbsorb(Vector2 direction)
+        {
+            if (Shield == null || !isActiveAndEnabled || !Shield.Absorb(Time.timeAsDouble)) return false;
+            if (combatTuning != null && combatTuning.DamageInvulnerability > 0f)
+            {
+                invulnerableRemaining = combatTuning.DamageInvulnerability;
+                health.SetInvulnerable(true);
+            }
+            return true;
+        }
+
+        private void StepShield(double now)
+        {
+            bool pressed = pendingShield;
+            pendingShield = false;
+            if (Shield == null) return;
+            if (pressed) Shield.TryPress(now, health.IsAlive && !IsControlLocked && !IsUnderground);
+            Shield.Tick(now);
+            if (Shield.ConsumeBurst()) Burst();
+        }
+
+        private uint executedBursts;
+        private Vector2 lastBurstCenter;
+
+        public ShieldPresentation ShieldPresentation => Shield == null ? default : new ShieldPresentation
+        {
+            Active = Shield.Phase == ShieldPhase.Active, Remaining01 = Shield.Remaining01(Time.timeAsDouble),
+            BurstVersion = executedBursts, BurstCenter = lastBurstCenter, BurstRadius = shieldTuning.BurstRadius
+        };
+
+        private void Burst()
+        {
+            lastBurstCenter = BodyCenter;
+            unchecked { executedBursts++; }
+            int hits = ShieldBurst.Execute(this, BodyCenter, facing, shieldTuning, burstOverlaps, burstRays, PresentBurstHit);
+            if (hits > 0) Feedback?.Play(new PlayerImpact(Vector2.up, PlayerImpactStrength.Heavy), Time.unscaledTimeAsDouble, false);
+        }
+
+        // Burst hits and wall kills reuse the attack hit effects; a kill adds its own hit stop.
+        private void PresentBurstHit(PlayerHitPresentation hit)
+        {
+            if (!this || !isActiveAndEnabled) return;
+            visual?.PresentHit(hit);
+            Feedback?.PlayHit(hit, Time.unscaledTimeAsDouble);
+            if (hit.Killed) Feedback?.Play(new PlayerImpact(hit.Direction, PlayerImpactStrength.Heavy, true), Time.unscaledTimeAsDouble, false);
+        }
+
         protected override bool TryInitializeUnit()
         {
             if (tuning == null) { Debug.LogError("Player tuning is missing.", this); return false; }
@@ -186,6 +239,11 @@ namespace ActionPlatformer.Player
                         combatTuning.EnableCombo ? new SequentialComboRule(combatTuning.ComboLength, combatTuning.RetainComboOnTargetChange) : null,
                         combatTuning.EnablePositionAttacks ? new PositionAttackSelector(combatTuning) : null,
                         combatTuning.EnableHitReactions ? new GroundHitReaction(combatTuning) : null);
+            }
+            if (shieldTuning != null)
+            {
+                if (health == null || !shieldTuning.TryValidate()) { Debug.LogError("The shield needs valid tuning and UnitHealth.", this); return false; }
+                Shield = new PlayerShield(shieldTuning);
             }
             if (combatTuning != null) Feedback = new PlayerImpactFeedback(combatTuning, aimCamera, damageScreenMaterial);
             if (health != null) health.DamageApplied += OnDamageApplied;
@@ -324,6 +382,7 @@ namespace ActionPlatformer.Player
                     }
                 }
             }
+            if (command.ShieldPressed) pendingShield = true;
             // A glitch in this physics step changes the attack's position. Validate the attack after it executes.
             if (command.AttackPressed && !pendingAttack && (Combat != null || IsUnderground))
             {
@@ -394,6 +453,8 @@ namespace ActionPlatformer.Player
             double now = Time.timeAsDouble;
             if (!UpdateReactions(now))
             {
+                Shield?.Cancel(now);
+                pendingShield = false;
                 ClearRecoil();
                 if (isActiveAndEnabled)
                 {
@@ -404,6 +465,7 @@ namespace ActionPlatformer.Player
                 return;
             }
             if (IsScriptedTransferring) return;
+            StepShield(now);
             if (recoilQueued)
             {
                 recoilQueued = false;
@@ -650,8 +712,9 @@ namespace ActionPlatformer.Player
             else Glitch?.Reset();
             if (Combat != null && (Combat.IsDescending || Combat.IsPreparingSlam)) Motor?.StopSlam();
             Combat?.Reset();
-            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = false;
+            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = pendingShield = false;
             glitchRequest = bufferedGlitchRequest = default;
+            Shield?.Cancel(Time.timeAsDouble);
             ClearJumpState();
             ClearRecoil();
             horizontalInput = 0f;

@@ -102,6 +102,37 @@ namespace ActionPlatformer.Tests
             }
         }
 
+#if UNITY_EDITOR
+        [UnityTest] public IEnumerator BurstWallKillCountsTowardTheRoomClear()
+        {
+            var enemies = flow.ActiveEnemies.ToList();
+            var victim = enemies.First(e => e.Owner.Definition.UnitId == "enemy.patrol");
+            foreach (var other in enemies) if (other != victim) other.ApplyDamage(int.MaxValue);
+            yield return null;
+            Assert.That(flow.RemainingEnemies, Is.EqualTo(1));
+            var exit = Object.FindObjectsByType<StageGate>(FindObjectsSortMode.None)
+                .Where(g => g.EntryX < flow.CurrentRestArea.NextEntry.EntryX).OrderByDescending(g => g.EntryX).First();
+            Assert.That(exit.IsLocked, Is.True);
+            victim.Owner.Fsm.Stop();
+            var body = victim.GetComponent<Rigidbody2D>();
+            var wall = new GameObject("Burst test wall");
+            wall.transform.position = body.position + new Vector2(2f, 2f);
+            wall.AddComponent<BoxCollider2D>().size = new Vector2(.4f, 6f);
+            Physics2D.SyncTransforms();
+            var tuning = UnityEditor.AssetDatabase.LoadAssetAtPath<ShieldTuning>("Assets/_Game/Data/ShieldTuning.asset");
+            Vector2 center = (Vector2)victim.GetComponent<Collider2D>().bounds.center + Vector2.left * 1.2f;
+            Assert.That(ShieldBurst.Execute(player, center, 1f, tuning,
+                new System.Collections.Generic.List<Collider2D>(16), new System.Collections.Generic.List<RaycastHit2D>(16), null), Is.EqualTo(1));
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (victim.IsAlive && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(victim.IsAlive, Is.False);
+            yield return Until(EncounterPhase.TransferPending);
+            Assert.That(flow.RemainingEnemies, Is.Zero);
+            Assert.That(exit.IsLocked, Is.False);
+            Object.Destroy(wall);
+        }
+#endif
+
         // Barrage shots outlive their shooter, but the group's last kill clears whatever they left flying.
         [UnityTest] public IEnumerator ClearingARoomRemovesLeftoverEnemyShots()
         {

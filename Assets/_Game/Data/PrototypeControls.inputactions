@@ -55,6 +55,16 @@
           "interactions": "",
           "initialStateCheck": false,
           "priority": 0
+        },
+        {
+          "name": "Shield",
+          "type": "Button",
+          "id": "95784097-27a3-4866-929b-017b9ddd0954",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": false,
+          "priority": 0
         }
       ],
       "bindings": [
@@ -275,6 +285,17 @@
           "processors": "",
           "groups": "Keyboard&Mouse",
           "action": "Attack",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "c94703e6-3ca4-406e-b892-657adecd9712",
+          "path": "<Mouse>/rightButton",
+          "interactions": "",
+          "processors": "",
+          "groups": "Keyboard&Mouse",
+          "action": "Shield",
           "isComposite": false,
           "isPartOfComposite": false
         }

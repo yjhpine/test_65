@@ -136,7 +136,8 @@ namespace ActionPlatformer.Flow
         private string GlitchKeyName()
         {
             if (keyBindings == null || !keyBindings.IsConfigured) return "SHIFT";
-            int glitch = keyBindings.Slots.Count - 1;
+            int glitch = 0;
+            while (glitch < keyBindings.Slots.Count - 1 && keyBindings.Slots[glitch].Action != "Glitch") glitch++;
             return keyBindings.EffectivePath(glitch) == keyBindings.Slots[glitch].DefaultPath ? "SHIFT" : keyBindings.Display(glitch);
         }
 
@@ -818,6 +819,7 @@ namespace ActionPlatformer.Flow
                 rows.Add(("점프 · 잠복 취소", keyBindings.DisplayAll("Jump")));
                 rows.Add(("공격", keyBindings.DisplayAll("Attack")));
                 rows.Add(("글리치", keyBindings.DisplayAll("Glitch")));
+                rows.Add(("방어막", keyBindings.DisplayAll("Shield")));
             }
             rows.Add(("조준", "마우스"));
             rows.Add(("일시정지", "Esc"));

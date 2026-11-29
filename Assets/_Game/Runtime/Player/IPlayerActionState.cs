@@ -63,6 +63,16 @@ namespace ActionPlatformer.Player
         public Bounds Bounds;
     }
 
+    public struct ShieldPresentation
+    {
+        public bool Active;
+        public float Remaining01;
+        // Advances when a burst happens, at BurstCenter with BurstRadius.
+        public uint BurstVersion;
+        public Vector2 BurstCenter;
+        public float BurstRadius;
+    }
+
     public interface IPlayerActionState
     {
         GlitchPreview GlitchPreview { get; }
@@ -82,5 +92,7 @@ namespace ActionPlatformer.Player
         PlayerGlitchPresentation GlitchPresentation { get; }
         Bounds AttackBounds { get; }
         PlayerShockwave Shockwave { get; }
+        // The right-click shield; inactive without shield tuning.
+        ShieldPresentation ShieldPresentation => default;
     }
 }

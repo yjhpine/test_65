@@ -654,6 +654,9 @@ namespace ActionPlatformer.Tests
                 Assert.That(keys.EffectivePath(glitch), Is.EqualTo("<Keyboard>/k"));
                 Assert.That(SettingsData.FromJson(storage.Entries[OutGameSaves.SettingsName], out _).bindingOverrides, Does.Contain("<Keyboard>/k"));
                 Assert.That(game.ControlRows().Single(r => r.action == "글리치").keys, Does.StartWith("K"), "The guide shows the new key.");
+                Assert.That(game.ControlRows().Count(r => r.action == "방어막"), Is.EqualTo(1), "The guide lists the shield.");
+                game.View.ShowTransferHint(true);
+                Assert.That(game.View.GoalHintText, Does.EndWith("OR K"), "The rest hint names the glitch key, not another slot.");
 
                 yield return new WaitForSecondsRealtime(.35f);
                 settings.KeyItems[jump].Activate();

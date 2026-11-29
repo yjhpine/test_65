@@ -13,6 +13,7 @@ namespace ActionPlatformer.Units.Features
         private Unit owner;
         private bool initialized;
         private IUnitDamageGuard damageGuard;
+        private IUnitHitAbsorber hitAbsorber;
 
         public int CurrentHealth { get; private set; }
         public int MaxHealth { get; private set; }
@@ -48,6 +49,7 @@ namespace ActionPlatformer.Units.Features
         {
             owner = GetComponent<Unit>();
             damageGuard = GetComponent<IUnitDamageGuard>();
+            hitAbsorber = GetComponent<IUnitHitAbsorber>();
             if (owner.Definition == null || !owner.Definition.TryValidate(out _))
             {
                 Debug.LogError("Unit health needs a valid Unit Definition.", this);
@@ -65,6 +67,7 @@ namespace ActionPlatformer.Units.Features
         {
             if (amount < 0) throw new System.ArgumentOutOfRangeException(nameof(amount));
             if (amount == 0 || !CanReceiveDamage || Invulnerable) return 0;
+            if (hitAbsorber != null && hitAbsorber.TryAbsorb((Vector2)transform.position - sourcePosition)) return 0;
             if (!bypassDirectionalGuard && damageGuard != null && damageGuard.BlocksDamage(sourcePosition))
             {
                 unchecked { GuardBlockVersion++; }
@@ -80,7 +83,9 @@ namespace ActionPlatformer.Units.Features
         public int ApplyDirectedDamage(int amount, Vector2 direction, bool light = false)
         {
             if (amount < 0) throw new System.ArgumentOutOfRangeException(nameof(amount));
-            return Invulnerable ? 0 : ApplyDamageCore(amount, direction, false, light);
+            if (amount == 0 || !CanReceiveDamage || Invulnerable) return 0;
+            if (hitAbsorber != null && hitAbsorber.TryAbsorb(direction)) return 0;
+            return ApplyDamageCore(amount, direction, false, light);
         }
 
         private int ApplyDamageCore(int amount, Vector2 direction, bool interruptsAttack = false, bool light = false)

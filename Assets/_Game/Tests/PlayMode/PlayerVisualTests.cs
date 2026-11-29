@@ -29,6 +29,7 @@ namespace ActionPlatformer.Tests
             public PlayerGlitchPresentation GlitchPresentation { get; set; }
             public Bounds AttackBounds { get; set; } = new Bounds(Vector3.right, Vector3.one);
             public PlayerShockwave Shockwave => default;
+            public ShieldPresentation ShieldPresentation { get; set; }
         }
 
         private PlayerVisual Visual(State state, Vector3 position = default)
@@ -62,6 +63,43 @@ namespace ActionPlatformer.Tests
         {
             for (int i = created.Count - 1; i >= 0; i--) if (created[i] != null) Object.DestroyImmediate(created[i]);
             created.Clear();
+        }
+
+        private static SpriteRenderer Ring(PlayerVisual visual, string name)
+        {
+            foreach (var renderer in visual.GetComponentsInChildren<SpriteRenderer>(true))
+                if (renderer.name == name) return renderer;
+            Assert.Fail("no renderer " + name);
+            return null;
+        }
+
+        [UnityTest] public IEnumerator ShieldRingShowsOnlyWhileActive()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            var ring = Ring(visual, "Shield ring");
+            Assert.That(ring.enabled, Is.False);
+            state.ShieldPresentation = new ShieldPresentation { Active = true, Remaining01 = 1f };
+            yield return RenderFrame();
+            Assert.That(ring.enabled, Is.True);
+            state.ShieldPresentation = default;
+            yield return RenderFrame();
+            Assert.That(ring.enabled, Is.False);
+        }
+
+        [UnityTest] public IEnumerator BurstRingAppearsOnceAndDisappears()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            var ring = Ring(visual, "Shield burst");
+            Assert.That(ring.enabled, Is.False);
+            state.ShieldPresentation = new ShieldPresentation { BurstVersion = 1u, BurstCenter = Vector2.zero, BurstRadius = 2.5f };
+            yield return null;
+            yield return null;
+            Assert.That(ring.enabled, Is.True);
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return RenderFrame();
+            Assert.That(ring.enabled, Is.False);
         }
 
         [UnityTest] public IEnumerator BasicSlashFollowsAttackTimingDirectionAndInterruptions()
