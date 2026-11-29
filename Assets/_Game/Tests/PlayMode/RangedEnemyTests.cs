@@ -317,6 +317,55 @@ namespace ActionPlatformer.Tests
             Assert.That(field.bounds.size.x, Is.EqualTo(5.05f).Within(.01f)); Assert.That(field.bounds.size.y, Is.EqualTo(4.21f).Within(.01f));
             Assert.That(visual.LinkRoot.Find("Attack zone").GetComponent<SpriteRenderer>().enabled, Is.True, "linked to its owner");
         }
+
+        [UnityTest] public IEnumerator BarrageArtFollowsItsState([Values("RangedStraight", "RangedShotgun", "RangedHeavy")] string name)
+        {
+            yield return Spawn(name, new Vector2(-40, 51));
+            var visual = enemy.GetComponentInChildren<RangedVisual2D>();
+            var animator = visual.GetComponent<Animator>();
+            var renderer = visual.GetComponent<SpriteRenderer>();
+            void Shows(string state, string art, string why)
+            {
+                visual.SendMessage("LateUpdate"); animator.Update(0f);
+                Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName(state), Is.True, state + ": " + why);
+                StringAssert.Contains("/PK_22/" + art + "/", AssetDatabase.GetAssetPath(renderer.sprite), why);
+            }
+            Shows("Idle", "normal/idle", "nobody in range"); Assert.That(renderer.flipX, Is.False, "drawn facing left");
+            MoveTarget(new Vector2(5, 51)); Tick(); Shows("AngryIdle", "angry/idle", "recognized");
+            Assert.That(renderer.flipX, Is.True, "turned to the player on the right");
+            Tick(.2f); Assert.That(Phase, Is.EqualTo(RangedPhase.Preparing)); Shows("AngryPose", "angry/pose", "holds still for the telegraph");
+            Tick(.41f); Assert.That(Mine(), Is.Not.Empty); Shows("AngryIdle", "angry/idle", "fired, still watching");
+        }
+
+        [UnityTest] public IEnumerator SweepLaserArtFollowsItsState()
+        {
+            yield return Spawn("SweepLaser", new Vector2(-40, 51));
+            var visual = enemy.GetComponentInChildren<RangedVisual2D>();
+            var animator = visual.GetComponent<Animator>();
+            var renderer = visual.GetComponent<SpriteRenderer>();
+            void Shows(string state, string why)
+            {
+                visual.SendMessage("LateUpdate"); animator.Update(0f);
+                Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName(state), Is.True, state + ": " + why);
+            }
+            Shows("Idle", "nobody in range"); Assert.That(renderer.flipX, Is.False, "starts facing left, as drawn");
+            // Movement under its own power walks; being shoved does not.
+            var body = enemy.GetComponent<Rigidbody2D>();
+            body.linearVelocity = new Vector2(1, 0); Shows("Walk", "moving");
+            body.linearVelocity = Vector2.zero; Shows("Idle", "stopped");
+            enemy.GetComponent<GroundMovement2D>().ApplyForcedMovement(new Vector2(3, 0), .2f);
+            body.linearVelocity = new Vector2(3, 0); Shows("Idle", "shoved, not walking");
+            enemy.GetComponent<GroundMovement2D>().CancelForcedMovement(); body.linearVelocity = Vector2.zero;
+
+            MoveTarget(new Vector2(5, 51)); Tick(); Shows("AngryIdle", "recognized");
+            Assert.That(renderer.flipX, Is.True, "turned to the player on the right");
+            body.linearVelocity = new Vector2(1, 0); Shows("AngryWalk", "moving while aware"); body.linearVelocity = Vector2.zero;
+            Tick(.2f); Assert.That(Phase, Is.EqualTo(RangedPhase.Preparing)); Shows("AngryPose", "holds still for the telegraph");
+            Tick(.41f); Assert.That(Phase, Is.EqualTo(RangedPhase.Sweeping)); Shows("AngryIdle", "the core churns while the beam is live");
+            Health.ApplyDamage(1, Combat.Center + Vector2.left, true, true); Tick();
+            Assert.That(Phase, Is.EqualTo(RangedPhase.Reacting)); Shows("AngryPose", "launched or slammed");
+            Health.ApplyDamage(Health.CurrentHealth); Tick(); Shows("AngryPose", "fades out on the still pose");
+        }
     }
 
     public sealed class ViewProbe : MonoBehaviour, IUnitViewSource { public Camera View { get; set; } }

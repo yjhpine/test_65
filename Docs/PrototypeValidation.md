@@ -1221,3 +1221,13 @@ MovementLab Play Mode에서 IPlayerInputSource를 통한 입력으로 추가 확
 - 글꼴: Galmuri 3종(비트맵·굵게·TMP)에 '잡·던'을 추가했다(411 → 413자). 일회용 편집기 스크립트로 넣고 지웠다.
 - 하지 않은 확인: TuningLab에서 손으로 하는 플레이, 설정 '조작 키' 7줄 화면과 조작 안내 화면, 화살표 모양, 빌드.
 - 남긴 항목(고치지 않음): F를 이미 다른 동작에 저장해 둔 키 설정은 잡기와 겹친다(우클릭 방어막과 같은 문제). 날아가는 드론이 공중에서 예고할 수 있는 기존 동작은 던지기에도 같다.
+
+## 2026-11-30 — 사용자 제공 몬스터 그림 (배치 모드)
+
+- 대상: 훑기 레이저(FL_99), 직선·샷건·큰 탄 탄막병(PK_22), 돌진·전면 방패병(KE-01). 판정·수치·충돌체·씬은 바꾸지 않았다.
+- 테스트 먼저: `MonsterArtAssetTests`(EditMode), 원거리 그림 상태 테스트(`RangedEnemyTests.SweepLaserArtFollowsItsState`·`BarrageArtFollowsItsState`), 방패 그림 테스트(`EnemyPatternTests`, 새 그림·좌우·서서히 사라짐 기준으로 고침)가 바꾸기 전 실패하는 것을 확인한 뒤 구현했다. `EnemyPatternDefinitionTests`의 방패 클립 수는 9 → 10(중복 제외)이다.
+- 전체 실행: EditMode 161/161, PlayMode 615/621. 실패 6개는 이 작업 전부터의 배치 실패(`BossPatternTests` 돌진·근접, `CutsceneTests` 2, `OutGameFlowTests` 2)다. 첫 실패 확인 실행에서 `RangedEnemyTests.MortarTracksAlignsAndItsGroundBlastHurtsOnce`(그림을 바꾸지 않은 투하병, 기존 간헐)가 한 번 실패했고 전체 실행에서는 통과했다. 결과 `Library/PrototypeValidation/MonsterArt/full2-*.xml`.
+- 화면: 임시 테스트로 EnemyTest를 불러 대기·예고·공격·좌우·사망을 캡처해 확인했다. `Library/PrototypeValidation/MonsterArt/overview-barrage.png`·`overview-shield.png`(원본 `Ranged*`·`Shield*`·`laser-*.png`). 방패병 뒤의 청록 표시는 배치 화면의 마우스 위치 때문에 뜬 주인공 순간이동 조준 표시로 판단했다.
+- 가져오기 중 기존 방패병 프리팹의 기본 그림이 옛 Monster3로 남아(기존 Animator가 컨트롤러 교체 때 원래 값을 되돌림) 따로 다시 썼다.
+- 배치 실행이 바꾼 `ProjectSettings.asset`(SENTIS 정의 삭제)과 `EditorBuildSettings.asset`(줄 끝)은 Git으로 되돌렸다. 임시 가져오기·캡처 스크립트는 지웠다.
+- 하지 않은 확인: Editor에서 손으로 하는 플레이, CoreLoopStage 화면, 1080p의 픽셀 모양, 빌드.

@@ -3,8 +3,9 @@ using UnityEngine;
 
 namespace ActionPlatformer.Units.Features
 {
-    // Placeholder body plus every telegraph of the barrage, laser and domain enemies. All renderers belong to the
-    // global VFX manager; this only says, once per frame, where the coming attack lands and how close it is.
+    // Body sprite (a placeholder shape, or animated art when an Animator is attached) plus every telegraph of the
+    // barrage, laser and domain enemies. All telegraph renderers belong to the global VFX manager; this only says,
+    // once per frame, where the coming attack lands and how close it is.
     [DisallowMultipleComponent, RequireComponent(typeof(SpriteRenderer))]
     public sealed class RangedVisual2D : MonoBehaviour
     {
@@ -29,6 +30,11 @@ namespace ActionPlatformer.Units.Features
         private EffectOwnerHandle laserOwner, audioOwner;
         private Color originalColor;
         private uint shotVersion;
+        // Optional: only enemies with supplied art have an Animator; its states are sprite loops with no transitions.
+        private Animator animator;
+        private Rigidbody2D body;
+        private IForcedMovementReceiver movement;
+        private string animationName;
         public Transform TelegraphRoot(int index) => telegraph[index].SessionRoot;
         public Transform FieldRoot => field.SessionRoot;
         public Transform LinkRoot => link.SessionRoot;
@@ -39,6 +45,8 @@ namespace ActionPlatformer.Units.Features
         {
             spriteRenderer = GetComponent<SpriteRenderer>(); originalColor = spriteRenderer.color;
             health = stateSource.GetComponent<UnitHealth>(); shotVersion = stateSource.ShotVersion;
+            animator = GetComponent<Animator>(); body = stateSource.GetComponent<Rigidbody2D>();
+            movement = stateSource.GetComponent<IForcedMovementReceiver>();
             for (int i = 0; i < TelegraphZones; i++) telegraph[i] = new AttackZoneOwner();
             EnemyProjectileView.Use(projectileLook, spriteRenderer);
             EnsureEffects();
@@ -80,6 +88,7 @@ namespace ActionPlatformer.Units.Features
             Color color = originalColor;
             if (dead) color.a *= 1f - (settings.DeathDuration <= 0f ? 1f : Mathf.Clamp01(state.Elapsed / settings.DeathDuration));
             spriteRenderer.color = color;
+            Animate(state, dead);
             if (dead) return;
             // An open field stays for its time whatever the owner does (self-centered follows the owner, fixed stays put).
             if (stateSource.DomainActive)
@@ -102,6 +111,21 @@ namespace ActionPlatformer.Units.Features
                     effects?.SubmitEnemyBeam(laserOwner, stateSource.CurrentBeam, stateSource.Center, false, .7f + .3f * state.Progress, true);
                     break;
             }
+        }
+        // Calm face until a player is recognized, angry after. The still angry pose marks the telegraph, a launch or
+        // slam and the fade-out; walking shows only for its own movement, never for being shoved.
+        private void Animate(IRangedActionState state, bool dead)
+        {
+            if (animator == null) return;
+            bool aware = stateSource.Target != null;
+            bool walking = Mathf.Abs(body.linearVelocity.x) > .2f && (movement == null || !movement.IsForcedMoving);
+            string desired = dead || state.Phase == RangedPhase.Preparing || state.Phase == RangedPhase.Reacting ? "AngryPose"
+                : state.Phase == RangedPhase.Sweeping || state.Phase == RangedPhase.Afterimage ? "AngryIdle"
+                : walking ? (aware ? "AngryWalk" : "Walk")
+                : aware ? "AngryIdle" : "Idle";
+            if (desired == animationName) return;
+            animationName = desired;
+            animator.Play(desired, 0, 0f);
         }
         private void DrawTelegraph(IRangedActionState state, Fsm.RangedFsmDefinition settings, float urgency)
         {
@@ -147,6 +171,7 @@ namespace ActionPlatformer.Units.Features
             field.Release(); link.Release();
             effects?.ReleaseOwner(laserOwner); laserOwner = default;
             audio?.ReleaseOwner(audioOwner); audioOwner = default;
+            animationName = null;
             if (spriteRenderer != null) { spriteRenderer.color = originalColor; spriteRenderer.flipX = !spriteFacesRight; }
             if (stateSource != null) shotVersion = stateSource.ShotVersion;
         }

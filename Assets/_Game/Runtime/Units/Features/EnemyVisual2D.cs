@@ -100,8 +100,13 @@ namespace ActionPlatformer.Units.Features
                 audio?.PlayShot(audioOwner);
                 shotEmitter = stateSource.Center; shotVertical = state.Vertical;
             }
-            spriteRenderer.flipX = (state.Facing > 0f) != spriteFacesRight;
-            spriteRenderer.color = originalColor; // UnitDamageFlash owns the short, unscaled hit brightness.
+            // Shield art is drawn for each side (the shield shows its back when facing right), so it is never mirrored.
+            spriteRenderer.flipX = shieldVisual == null && (state.Facing > 0f) != spriteFacesRight;
+            Color color = originalColor; // UnitDamageFlash owns the short, unscaled hit brightness.
+            // The shield art has no death frames: its still pose fades out over the death delay.
+            if (shieldVisual != null && state.Phase == EnemyPhase.Death)
+                color.a *= 1f - (settings.DeathDuration <= 0f ? 1f : Mathf.Clamp01(state.Elapsed / settings.DeathDuration));
+            spriteRenderer.color = color;
             string desired = dead ? "Death" : state.Phase == EnemyPhase.Dash || Time.time < shotUntil ? "Attack" :
                 state.Phase == EnemyPhase.Idle && body.linearVelocity.sqrMagnitude > .04f ? "Run" : "Idle";
             float actionTime = dead ? (settings.DeathDuration <= 0f ? 1f : state.Elapsed / settings.DeathDuration) :
@@ -111,7 +116,7 @@ namespace ActionPlatformer.Units.Features
                     stateSource.LastShot.End - stateSource.LastShot.Start);
             else if (shieldVisual != null && settings.Pattern == EnemyPattern.Shield)
                 shieldVisual.Render(state, dead, actionTime, body.linearVelocity.sqrMagnitude > .04f,
-                    health.DamageVersion, stateSource.BlockVersion);
+                    stateSource.Target != null || state.Phase != EnemyPhase.Idle, health.DamageVersion, stateSource.BlockVersion);
             else
             {
                 if (desired != animationName) { animationName = desired; animator.Play(desired, 0, 0f); }
@@ -166,7 +171,7 @@ namespace ActionPlatformer.Units.Features
             if (stateSource != null) { blockVersion = stateSource.BlockVersion; shotVersion = stateSource.ShotVersion; }
             if (health != null) damageVersion = health.DamageVersion;
             if (shieldVisual != null) shieldVisual.ResetPresentation(damageVersion, blockVersion);
-            if (spriteRenderer != null) { spriteRenderer.color = originalColor; spriteRenderer.flipX = !spriteFacesRight; }
+            if (spriteRenderer != null) { spriteRenderer.color = originalColor; spriteRenderer.flipX = shieldVisual == null && !spriteFacesRight; }
         }
     }
 }

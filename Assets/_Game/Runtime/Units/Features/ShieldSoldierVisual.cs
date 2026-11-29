@@ -3,12 +3,14 @@ using UnityEngine;
 namespace ActionPlatformer.Units.Features
 {
     // Samples presentation only; guarding, damage and dash timing remain in the combat/FSM.
+    // Each state's motion is a left/right blend on FacingRight: the art is drawn for both sides and never mirrored.
     [DisallowMultipleComponent, RequireComponent(typeof(Animator))]
     public sealed class ShieldSoldierVisual : MonoBehaviour
     {
         private const float ReactionDuration = .32f;
         private const float BlockDuration = .24f;
         private static readonly int ActionTime = Animator.StringToHash("ActionTime");
+        private static readonly int FacingRight = Animator.StringToHash("FacingRight");
         private Animator animator;
         private string animationName;
         private uint damageVersion, blockVersion;
@@ -20,9 +22,11 @@ namespace ActionPlatformer.Units.Features
             ResetPresentation(damage, block);
         }
 
+        // aware: it has recognized a player or is in the middle of an action (angry face).
         public void Render(IEnemyActionState state, bool dead, float deathProgress,
-            bool moving, uint damage, uint block)
+            bool moving, bool aware, uint damage, uint block)
         {
+            animator.SetFloat(FacingRight, state.Facing > 0f ? 1f : 0f);
             bool newHit = damage != damageVersion;
             bool newBlock = block != blockVersion;
             if (newHit) { damageVersion = damage; hurtAt = Time.time; }
@@ -37,7 +41,7 @@ namespace ActionPlatformer.Units.Features
             else if (Time.time - blockedAt < BlockDuration)
             { desired = "Block"; progress = (Time.time - blockedAt) / BlockDuration; }
             else if (state.Phase == EnemyPhase.Dash || state.Phase == EnemyPhase.Strike)
-            { desired = "Attack"; progress = state.Progress; }
+            { desired = state.Phase == EnemyPhase.Dash ? "Attack" : "Strike"; progress = state.Progress; }
             else if (state.Phase == EnemyPhase.Preparing)
             {
                 // Fit raise/hold/lower into the existing preparation; never delay the dash.
@@ -47,7 +51,8 @@ namespace ActionPlatformer.Units.Features
                 { desired = "GuardExit"; progress = (state.Progress - .8f) / .2f; }
                 else desired = "GuardHold";
             }
-            else desired = state.Phase == EnemyPhase.Idle && moving ? "Run" : "Idle";
+            else if (state.Phase == EnemyPhase.Idle && moving) desired = aware ? "AngryRun" : "Run";
+            else desired = aware ? "AngryIdle" : "Idle";
 
             if (desired != animationName || (desired == "Hit" && newHit) || (desired == "Block" && newBlock))
             {

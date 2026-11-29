@@ -190,6 +190,7 @@ GameObject:
   - component: {fileID: 4935414709829956385}
   - component: {fileID: 1268441455607656469}
   - component: {fileID: 4573711962519094777}
+  - component: {fileID: 2194241312718627590}
   m_Layer: 2
   m_Name: Visual
   m_TagString: Untagged
@@ -205,9 +206,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3276977356180870229}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0.38268346, w: 0.9238795}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.648, y: 0.648, z: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.45, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 6949024800158289054}
@@ -261,8 +262,8 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 10
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 2537882373423050008, guid: 388ad2e908298d04bad8c352166b49ad, type: 3}
-  m_Color: {r: 0.88, g: 0.29, b: 0.55, a: 1}
+  m_Sprite: {fileID: 21300000, guid: 56d14998c867b4742a64bf8d5186c820, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -284,7 +285,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Units.Features.RangedVisual2D
   stateSource: {fileID: 3839177902926107506}
-  spriteFacesRight: 1
+  spriteFacesRight: 0
   attackZone: {fileID: 11400000, guid: b4d2f719d68bf914e85ae2c6bc04526d, type: 2}
   domainField: {fileID: 0}
   laserLook: {fileID: 11400000, guid: 72b1f8db65a37d6409bae0a39187c143, type: 2}
@@ -302,3 +303,25 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 31a8ada3cc52d1d419dc9e5613fa0079, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Units.Features.UnitDamageFlash
+--- !u!95 &2194241312718627590
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3276977356180870229}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: c1e81409db4590a41b0a951e673be3f9, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
