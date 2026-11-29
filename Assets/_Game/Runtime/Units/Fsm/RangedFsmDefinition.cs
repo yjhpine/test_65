@@ -222,6 +222,9 @@ namespace ActionPlatformer.Units.Fsm
             public void Exit()
             {
                 if (phase == RangedPhase.Sweeping) c.Combat.EndSweep();
+                // Picked up (the FSM is stopped): the attack and any open field end; it starts again from waiting.
+                if ((c.Ground != null && c.Ground.IsHeld) || (c.Flying != null && c.Flying.IsHeld))
+                { c.Combat.CancelAction(); c.Combat.CloseDomain(); c.Phase = RangedPhase.Idle; c.Elapsed = 0f; }
                 if (!c.Owner.isActiveAndEnabled)
                 {
                     c.Combat.CancelAction(); c.Combat.CloseDomain(); c.Stop();

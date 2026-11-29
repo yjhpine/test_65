@@ -307,9 +307,10 @@ namespace ActionPlatformer.Tests
             {
                 var keys = new KeyBindings(asset);
                 Assert.That(keys.IsConfigured, Is.True);
-                Assert.That(keys.Slots.Select(s => s.Label), Is.EqualTo(new[] { "왼쪽 이동", "오른쪽 이동", "점프", "공격", "글리치", "방어막" }));
+                Assert.That(keys.Slots.Select(s => s.Label), Is.EqualTo(new[] { "왼쪽 이동", "오른쪽 이동", "점프", "공격", "글리치", "방어막", "잡기" }));
                 int jump = keys.Slots.ToList().FindIndex(s => s.Action == "Jump");
                 Assert.That(keys.FindConflict("<Keyboard>/j", jump), Is.EqualTo("공격"));
+                Assert.That(keys.FindConflict("<Keyboard>/f", jump), Is.EqualTo("잡기"));
                 Assert.That(keys.FindConflict("<Keyboard>/space", jump), Is.Null, "The slot's own key is no conflict.");
                 Assert.That(keys.FindConflict("<Keyboard>/w", jump), Is.EqualTo("위 이동"));
                 Assert.That(keys.FindConflict("<Keyboard>/k", jump), Is.Null);

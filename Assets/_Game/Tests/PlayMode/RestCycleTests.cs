@@ -158,6 +158,34 @@ namespace ActionPlatformer.Tests
             Assert.That(exit.IsLocked, Is.False);
             Object.Destroy(wall);
         }
+
+        [UnityTest] public IEnumerator ThrownWallKillCountsTowardTheRoomClear()
+        {
+            var enemies = flow.ActiveEnemies.ToList();
+            var victim = enemies.First(e => e.Owner.Definition.UnitId == "enemy.patrol");
+            foreach (var other in enemies) if (other != victim) other.ApplyDamage(int.MaxValue);
+            yield return null;
+            var exit = Object.FindObjectsByType<StageGate>(FindObjectsSortMode.None)
+                .Where(g => g.EntryX < flow.CurrentRestArea.NextEntry.EntryX).OrderByDescending(g => g.EntryX).First();
+            victim.Owner.Fsm.Stop();
+            var body = victim.GetComponent<Rigidbody2D>();
+            var wall = new GameObject("Throw test wall");
+            wall.transform.position = body.position + new Vector2(2f, 2f);
+            wall.AddComponent<BoxCollider2D>().size = new Vector2(.4f, 6f);
+            player.Motor.Teleport(body.position + new Vector2(-1.2f, .3f));
+            Physics2D.SyncTransforms();
+            yield return new WaitForFixedUpdate();
+            var capsule = player.GetComponent<CapsuleCollider2D>();
+            Assert.That(player.Grab.TryGrab(capsule.bounds.center, 1f, Time.timeAsDouble), Is.True);
+            Assert.That(player.Grab.Throw(capsule.bounds.center, Vector2.right, null), Is.True);
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (victim.IsAlive && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(victim.IsAlive, Is.False);
+            yield return Until(EncounterPhase.TransferPending);
+            Assert.That(flow.RemainingEnemies, Is.Zero);
+            Assert.That(exit.IsLocked, Is.False);
+            Object.Destroy(wall);
+        }
 #endif
 
         // Barrage shots outlive their shooter, but the group's last kill clears whatever they left flying.

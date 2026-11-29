@@ -1095,3 +1095,17 @@ Regenerate with node Tools/PixelFx/pipeline.mjs render custom/glitch-slash-1 (re
 - 설정: `Assets/_Game/Data/StrongStrikeTuning.asset`. Player 프리팹의 `Strong Tuning`을 비우면 기능이 꺼진다.
 - 구조: 날리기·충돌 처치는 `Player/PlayerLaunchStrike.cs`(방어막 폭발과 공용), 차지는 `PlayerCharge`, 강타 단계는 `PlayerCombat.TryStrongAttack`(`PlayerAttack.Strong`), 추격은 `PlayerGlitch.ExemptRange`.
 - 자세·효과·효과음은 기존 3타 검격(위로 조준하면 띄우기 자세)을 쓴다. 전용 그림은 없다.
+
+## 2026-11-29 — 잡기와 던지기
+
+근거: 새 전투 기획서 3장(1장 충돌 처치). 사용자 결정: 밀 수 있는 적은 모두 잡되 방패병은 뒤에서만, 보스·포탑 제외, 잡은 동안 이동·점프만, 3초 뒤 자동으로 놓음, 맞으면 놓침. 계획 `Docs/superpowers/plans/2026-11-29-grab-and-throw.md`.
+
+- 조작: **F**로 몸 중심에서 1.6 안의 가장 가까운 적을 붙잡는다(벽 너머 제외). 들린 적은 바라보는 쪽 앞 위(0.7, 0.9)에 따라다니며 행동을 멈춘다. 지형·닫힌 문 속이나 너머로는 들어가지 않고, 그럴 자리면 머리 위나 플레이어 자리로 당겨 든다. 공격 중·잠복·조작 잠금·방어막 중에는 잡히지 않는다.
+- 들고 있는 동안: 걷기·점프만 된다. 글리치·방어막·차지·평타는 막힌다. 금색 화살표가 던질 방향(커서)을 보여 준다.
+- 던지기: **좌클릭(J)**. 피해 10(끊는 타격, 방패 무시) 후 커서 방향으로 22(아래 조준이 아니면 위로 최소 8), 최대 1.2초. 벽·천장·다른 적에 부딪히면 즉사. 그 10 피해로 죽으면 날지 않는다. 든 자리가 지형에 막혀 있으면 플레이어 위치에서 던진다.
+- 내려놓기: **F**를 다시. 바라보는 쪽 1.0 앞(지형이 있으면 더 가까운 곳·플레이어 위치), 처음 대기 상태부터 다시 행동한다.
+- 놓침: 맞음(약한 탄 포함)·사망·컷신·구역 이동·잠복·3초 경과·든 적의 사망. 일시정지는 유지한다.
+- 붙잡히는 순간 예고 중이던 공격은 취소되고(위험구역도 사라짐), 원거리 영역형의 펼쳐진 영역은 닫힌다.
+- 대상 제외: `UnitDefinition.AllowForcedMovement`를 끈 유닛(보스, 감시 포탑). 방패를 든 방패병은 몸 중심보다 뒤쪽에서만 잡힌다(앞에서 겹치거나 바로 위에서는 안 됨). 돌진 중에는 확실히 지나간 뒤에만 잡힌다.
+- 설정: `Assets/_Game/Data/GrabTuning.asset`. Player 프리팹의 `Grab Tuning`을 비우면 기능이 꺼진다.
+- 구조: 잡힌 상태는 `Units/Features/HoldContracts.cs`(`IHoldable`, 두 이동 컴포넌트), 규칙은 `Player/PlayerGrab.cs`, 충돌 즉사는 `PlayerLaunchStrike.CrushOnImpact`(방어막·강타와 공용). 설정의 조작 키·조작 안내에 '잡기'가 추가됐다(글꼴에 '잡·던' 추가). 게임패드 제외, 전용 그림 없음.

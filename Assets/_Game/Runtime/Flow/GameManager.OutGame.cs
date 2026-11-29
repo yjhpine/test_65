@@ -820,6 +820,7 @@ namespace ActionPlatformer.Flow
                 rows.Add(("공격 · 차지 강타", keyBindings.DisplayAll("Attack")));
                 rows.Add(("글리치", keyBindings.DisplayAll("Glitch")));
                 rows.Add(("방어막", keyBindings.DisplayAll("Shield")));
+                rows.Add(("잡기 · 던지기 (공격)", keyBindings.DisplayAll("Grab")));
             }
             rows.Add(("조준", "마우스"));
             rows.Add(("일시정지", "Esc"));

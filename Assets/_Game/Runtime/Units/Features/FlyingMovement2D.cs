@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ActionPlatformer.Units.Features
 {
     [DisallowMultipleComponent, RequireComponent(typeof(Rigidbody2D), typeof(UnitHealth))]
-    public sealed class FlyingMovement2D : MonoBehaviour, IForcedMovementReceiver, ILaunchable
+    public sealed class FlyingMovement2D : MonoBehaviour, IForcedMovementReceiver, ILaunchable, IHoldable
     {
         [SerializeField] private LayerMask environmentMask = 1;
         [SerializeField, Min(.01f)] private float reactionGravity = 35f;
@@ -23,8 +23,27 @@ namespace ActionPlatformer.Units.Features
         private readonly List<Collider2D> sweepOverlaps = new List<Collider2D>(8);
         private Action<LaunchImpact> onImpact;
         private float launchRemaining, launchX;
+        private bool held;
+        private RigidbodyType2D freeBodyType;
         public bool IsLaunched => launchRemaining > 0f;
-        public bool IsForcedMoving => remaining > 0f || knocking || IsLaunched;
+        public bool IsHeld => held;
+        // Being held counts as forced movement, so nothing that waits for it to end acts meanwhile.
+        public bool IsForcedMoving => held || remaining > 0f || knocking || IsLaunched;
+        public bool BeginHeld()
+        {
+            if (!CanReact) return false;
+            CancelForcedMovement();
+            held = true; freeBodyType = body.bodyType;
+            body.bodyType = RigidbodyType2D.Kinematic;
+            return true;
+        }
+        public void SetHeldPosition(Vector2 position) { if (held) { body.position = position; StopBody(); } }
+        public void EndHeld()
+        {
+            if (!held) return;
+            held = false;
+            if (body != null) { body.bodyType = freeBodyType; StopBody(); }
+        }
         public bool Launch(Vector2 velocity, float maxDuration, Action<LaunchImpact> impactHandler)
         {
             if (!Finite(velocity.x) || !Finite(velocity.y) || !Finite(maxDuration) || maxDuration <= 0f) throw new ArgumentOutOfRangeException(nameof(maxDuration));
@@ -55,7 +74,7 @@ namespace ActionPlatformer.Units.Features
         }
         public void Hover() => Follow(Position.x, 0f);
         public void StopBody() { if (body != null) body.linearVelocity = Vector2.zero; }
-        private bool CanReact => isActiveAndEnabled && body != null && unit != null && unit.isActiveAndEnabled &&
+        private bool CanReact => !held && isActiveAndEnabled && body != null && unit != null && unit.isActiveAndEnabled &&
             unit.Definition.AllowForcedMovement && health.CanReceiveDamage;
         public void ApplyForcedMovement(Vector2 velocity, float duration)
         {
@@ -75,6 +94,7 @@ namespace ActionPlatformer.Units.Features
         private void EndLaunch() { launchRemaining = 0f; onImpact = null; }
         private void FixedUpdate()
         {
+            if (held) { StopBody(); return; }
             if (unit == null || !unit.isActiveAndEnabled || !health.IsAlive) { CancelForcedMovement(); return; }
             float dt = Time.fixedDeltaTime; clock += dt;
             if (IsLaunched) { StepLaunch(dt); return; }
@@ -132,7 +152,7 @@ namespace ActionPlatformer.Units.Features
             }
             return velocity;
         }
-        private void OnDisable() { cruising = following = false; CancelForcedMovement(); }
+        private void OnDisable() { EndHeld(); cruising = following = false; CancelForcedMovement(); }
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }
 }

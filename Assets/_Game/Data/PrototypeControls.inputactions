@@ -65,6 +65,16 @@
           "interactions": "",
           "initialStateCheck": false,
           "priority": 0
+        },
+        {
+          "name": "Grab",
+          "type": "Button",
+          "id": "a5d6c277-1fef-4d3f-990f-edcbef9557e5",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": false,
+          "priority": 0
         }
       ],
       "bindings": [
@@ -296,6 +306,17 @@
           "processors": "",
           "groups": "Keyboard&Mouse",
           "action": "Shield",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "708c3cc1-5a82-455d-bdfb-ab070dd5ef6c",
+          "path": "<Keyboard>/f",
+          "interactions": "",
+          "processors": "",
+          "groups": "Keyboard&Mouse",
+          "action": "Grab",
           "isComposite": false,
           "isPartOfComposite": false
         }

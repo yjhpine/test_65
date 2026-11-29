@@ -1212,3 +1212,12 @@ MovementLab Play Mode에서 IPlayerInputSource를 통한 입력으로 추가 확
 - 시간 의존 간헐 실패: `PlayerCourseTests.RunningReversesAndStopsResponsively`(MovementLab 적), `PlayerGlitchCombatTests.BurrowDuringRecovery…`(후딜레이 0.18초) — 재실행에서 통과.
 - 하지 않은 확인: TuningLab에서 손으로 하는 플레이, 화살표 모양, 조작 안내 화면, 빌드.
 - 남긴 항목: 같은 방향으로 함께 날아가는 적끼리(약 1.4유닛 안) 첫 단계에서 서로 부딪혀 하나가 바로 죽는다. 방어막 폭발에도 있는 규칙이며, 바꿀지는 사용자 결정.
+
+## 2026-11-29 — 잡기와 던지기
+
+- 계획 `Docs/superpowers/plans/2026-11-29-grab-and-throw.md`. 테스트 먼저(실패 확인) 방식으로 `GrabTests`(붙잡힌 상태·F 잡기·던지기·놓기·화살표), `RestCycleTests`(던진 벽 처치의 구역 클리어), 표시·키 설정·글꼴 테스트를 추가했다.
+- 별도 검토에서 결함 2개를 찾아 실패를 재현한 뒤 고쳤다: 들고 있는 동안 적이 벽·닫힌 문 속으로 옮겨져, 그때 놓치면 반대편에 남아 방이 끝나지 않을 수 있었음 / 방패병에 앞에서 겹쳐 서면 잡혔음.
+- 최종 전체 실행(배치 모드, 보통 우선순위): EditMode 152/152, PlayMode 609/615. 실패 6개는 이 기능 전부터의 배치 실패(BossPattern 돌진·근접, Cutscene 2, OutGameFlow 2)다. 결과 `Library/PrototypeValidation/ShieldPlan/gt-fix-*.xml`.
+- 글꼴: Galmuri 3종(비트맵·굵게·TMP)에 '잡·던'을 추가했다(411 → 413자). 일회용 편집기 스크립트로 넣고 지웠다.
+- 하지 않은 확인: TuningLab에서 손으로 하는 플레이, 설정 '조작 키' 7줄 화면과 조작 안내 화면, 화살표 모양, 빌드.
+- 남긴 항목(고치지 않음): F를 이미 다른 동작에 저장해 둔 키 설정은 잡기와 겹친다(우클릭 방어막과 같은 문제). 날아가는 드론이 공중에서 예고할 수 있는 기존 동작은 던지기에도 같다.

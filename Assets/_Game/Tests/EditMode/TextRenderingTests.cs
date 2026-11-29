@@ -36,7 +36,7 @@ namespace ActionPlatformer.Tests
             Assert.That(ui.fallbackFontAssetTable, Does.Contain(AssetDatabase.LoadAssetAtPath<UnityEngine.TextCore.Text.FontAsset>(NotoFolder + "NotoSansKR-Regular-SDF.asset")));
             Assert.That(world.fallbackFontAssetTable, Does.Contain(AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(NotoFolder + "NotoSansKR-Regular-TMP-SDF.asset")));
             foreach (string text in new[] { "치지직", "새 게임 이어하기 설정 조작 안내 게임 종료", "휴식 구역 준비되면 오른쪽으로 이동 →",
-                "STAGE CLEAR COMBO 0123456789" })
+                "STAGE CLEAR COMBO 0123456789", "잡기 · 던지기 (공격) F" })
             {
                 foreach (char c in text.Where(c => c != ' '))
                 {

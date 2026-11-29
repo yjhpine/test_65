@@ -123,6 +123,7 @@ MonoBehaviour:
   glitchTuning: {fileID: 11400000, guid: 02b1c065fba76494e9afafc4082aec86, type: 2}
   shieldTuning: {fileID: 11400000, guid: bf415eac80274101aea9c52a90c05aa0, type: 2}
   strongTuning: {fileID: 11400000, guid: 5b117f1af7924e44b9fa1f21aa28b6a7, type: 2}
+  grabTuning: {fileID: 11400000, guid: 5a46d433307049fc9892f00266b6fdd9, type: 2}
   combatTuning: {fileID: 11400000, guid: 61f6a7c237e4f4f4ca4b50e440146d1a, type: 2}
   aimCamera: {fileID: 0}
   damageScreenMaterial: {fileID: 2100000, guid: 2e8f5f35ce01f7946ad2ac545e81a363, type: 2}

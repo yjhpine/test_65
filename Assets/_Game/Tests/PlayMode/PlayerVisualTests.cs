@@ -31,6 +31,7 @@ namespace ActionPlatformer.Tests
             public PlayerShockwave Shockwave => default;
             public ShieldPresentation ShieldPresentation { get; set; }
             public ChargePresentation ChargePresentation { get; set; }
+            public HoldPresentation HoldPresentation { get; set; }
             public Vector2 StrongDirection { get; set; }
         }
 
@@ -120,6 +121,22 @@ namespace ActionPlatformer.Tests
             Assert.That(arrow.color.b, Is.LessThan(.4f));
             Assert.That(Mathf.Abs(Mathf.DeltaAngle(arrow.transform.eulerAngles.z, 90f)), Is.LessThan(1f), "points where it aims");
             state.ChargePresentation = default;
+            yield return RenderFrame();
+            Assert.That(arrow.enabled, Is.False);
+        }
+
+        [UnityTest] public IEnumerator ThrowArrowShowsWhileHolding()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            var arrow = Ring(visual, "Charge arrow");
+            state.HoldPresentation = new HoldPresentation { Holding = true, Direction = Vector2.up };
+            yield return RenderFrame();
+            Assert.That(arrow.enabled, Is.True);
+            Assert.That(arrow.color.r, Is.GreaterThan(.9f), "gold, like a ready strike");
+            Assert.That(arrow.color.b, Is.LessThan(.4f));
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(arrow.transform.eulerAngles.z, 90f)), Is.LessThan(1f), "where a click throws");
+            state.HoldPresentation = default;
             yield return RenderFrame();
             Assert.That(arrow.enabled, Is.False);
         }

@@ -6,7 +6,7 @@ namespace ActionPlatformer.Units.Features
 {
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Rigidbody2D))]
-    public sealed class GroundMovement2D : MonoBehaviour, IForcedMovementReceiver, ILaunchable
+    public sealed class GroundMovement2D : MonoBehaviour, IForcedMovementReceiver, ILaunchable, IHoldable
     {
         [SerializeField] private Collider2D bodyCollider;
         [SerializeField] private LayerMask environmentMask = 1;
@@ -34,8 +34,12 @@ namespace ActionPlatformer.Units.Features
         private Action<LaunchImpact> onImpact;
         private float launchRemaining;
         private float launchHorizontal;
+        private bool held;
+        private RigidbodyType2D freeBodyType;
         public bool IsLaunched => launchRemaining > 0f;
-        public bool IsForcedMoving => forcedRemaining > 0f || knockbackActive || IsLaunched;
+        public bool IsHeld => held;
+        // Being held counts as forced movement, so nothing that waits for it to end acts meanwhile.
+        public bool IsForcedMoving => held || forcedRemaining > 0f || knockbackActive || IsLaunched;
 
         public bool Launch(Vector2 velocity, float maxDuration, Action<LaunchImpact> impactHandler)
         {
@@ -50,6 +54,34 @@ namespace ActionPlatformer.Units.Features
             onImpact = impactHandler;
             body.linearVelocity = velocity;
             return true;
+        }
+
+        public bool BeginHeld()
+        {
+            if (!CanApplyForcedMovement() || (TryGetComponent<UnitHealth>(out var health) && !health.IsAlive)) return false;
+            CancelForcedMovement();
+            Stop();
+            held = true;
+            freeBodyType = body.bodyType;
+            body.linearVelocity = Vector2.zero;
+            body.bodyType = RigidbodyType2D.Kinematic;
+            return true;
+        }
+
+        public void SetHeldPosition(Vector2 position)
+        {
+            if (!held) return;
+            body.position = position;
+            body.linearVelocity = Vector2.zero;
+        }
+
+        public void EndHeld()
+        {
+            if (!held) return;
+            held = false;
+            if (body == null) return;
+            body.bodyType = freeBodyType;
+            body.linearVelocity = Vector2.zero;
         }
 
         public void ApplyForcedMovement(Vector2 velocity, float duration)
@@ -82,7 +114,7 @@ namespace ActionPlatformer.Units.Features
 
         private bool CanApplyForcedMovement()
         {
-            if (!isActiveAndEnabled || body == null) return false;
+            if (held || !isActiveAndEnabled || body == null) return false;
             return !TryGetComponent<Unit>(out var unit) ||
                 (unit.isActiveAndEnabled && unit.Definition != null && unit.Definition.AllowForcedMovement);
         }
@@ -151,6 +183,11 @@ namespace ActionPlatformer.Units.Features
 
         private void FixedUpdate()
         {
+            if (held)
+            {
+                body.linearVelocity = Vector2.zero;
+                return;
+            }
             if (IsLaunched)
             {
                 StepLaunch();
@@ -241,7 +278,7 @@ namespace ActionPlatformer.Units.Features
             if (body != null) body.linearVelocity = new Vector2(horizontal, body.linearVelocity.y);
         }
 
-        private void OnDisable() { CancelForcedMovement(); Stop(); }
+        private void OnDisable() { EndHeld(); CancelForcedMovement(); Stop(); }
 
         private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }

@@ -83,6 +83,13 @@ namespace ActionPlatformer.Player
         public Vector2 Direction;
     }
 
+    // An enemy being carried: where a click would throw it.
+    public struct HoldPresentation
+    {
+        public bool Holding;
+        public Vector2 Direction;
+    }
+
     public interface IPlayerActionState
     {
         GlitchPreview GlitchPreview { get; }
@@ -105,6 +112,7 @@ namespace ActionPlatformer.Player
         // The right-click shield; inactive without shield tuning.
         ShieldPresentation ShieldPresentation => default;
         ChargePresentation ChargePresentation => default;
+        HoldPresentation HoldPresentation => default;
         // Where the current strong strike throws.
         Vector2 StrongDirection => default;
     }

@@ -42,21 +42,22 @@ namespace ActionPlatformer.Player
                 if (!target.IsAlive) continue;
                 struckAlive?.Add(target);
                 if (!target.TryGetComponent<ILaunchable>(out var mover)) continue;
-                UnitHealth victim = target;
-                Vector2 pushed = direction;
-                mover.Launch(velocityFor(direction), maxDuration,
-                    impact => Crush(victim, impact, pushed, presentationVersion, present));
+                mover.Launch(velocityFor(direction), maxDuration, CrushOnImpact(target, direction, presentationVersion, present));
             }
             return count;
         }
 
         // A soldier mid-rush still holds its shield toward the player, even once their bodies overlap at the contact.
-        private static Vector2 GuardSource(UnitHealth target, Collider2D body, Vector2 center)
+        public static Vector2 GuardSource(UnitHealth target, Collider2D body, Vector2 center)
         {
             if (!target.TryGetComponent<EnemyCombat2D>(out var rusher) || rusher.State == null || rusher.State.Phase != EnemyPhase.Dash ||
                 (center.x - rusher.Center.x) * rusher.Facing <= -body.bounds.extents.x) return center;
             return new Vector2(rusher.Center.x + rusher.Facing * (body.bounds.extents.x + 1f), center.y);
         }
+
+        // The wall, ceiling and monster kill every launch shares.
+        public static Action<LaunchImpact> CrushOnImpact(UnitHealth victim, Vector2 direction, uint version,
+            Action<PlayerHitPresentation> present) => impact => Crush(victim, impact, direction, version, present);
 
         private static void Crush(UnitHealth victim, LaunchImpact impact, Vector2 direction, uint version,
             Action<PlayerHitPresentation> present)

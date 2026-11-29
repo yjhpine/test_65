@@ -169,6 +169,9 @@ namespace ActionPlatformer.Units.Fsm
             public void Exit()
             {
                 c.Stop();
+                // Picked up (the FSM is stopped): whatever it was doing ends; it starts again from waiting.
+                if ((c.Ground != null && c.Ground.IsHeld) || (c.Flying != null && c.Flying.IsHeld))
+                { c.Combat.ClearAttack(); c.Phase = EnemyPhase.Idle; c.Elapsed = 0f; }
                 if (!c.Owner.isActiveAndEnabled)
                 {
                     c.Cancel(); c.First = true; c.Facing = c.Combat.InitialFacing; c.Elapsed = 0; c.Phase = EnemyPhase.Idle;

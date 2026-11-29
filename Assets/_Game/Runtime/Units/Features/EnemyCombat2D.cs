@@ -48,11 +48,18 @@ namespace ActionPlatformer.Units.Features
         // or directly above/below (the attacker's center over the body column) they pass, whatever the attack kind.
         public bool BlocksDamage(Vector2 sourcePosition)
         {
-            var settings = Settings != null ? Settings : health.Owner.Definition.Fsm as EnemyFsmDefinition;
-            if (settings == null || !settings.HasShield || !Alive || !Guarding) return false;
-            if ((sourcePosition.x - Center.x) * Facing <= settings.GuardDirectBand) return false;
+            var settings = RaisedShield();
+            if (settings == null || (sourcePosition.x - Center.x) * Facing <= settings.GuardDirectBand) return false;
             unchecked { BlockVersion++; }
             return true;
+        }
+        // Picking up needs the back side: the band that lets attacks from above through does not apply.
+        public bool BlocksGrab(Vector2 sourcePosition) =>
+            RaisedShield() != null && (sourcePosition.x - Center.x) * Facing >= 0f;
+        private EnemyFsmDefinition RaisedShield()
+        {
+            var settings = Settings != null ? Settings : health.Owner.Definition.Fsm as EnemyFsmDefinition;
+            return settings != null && settings.HasShield && Alive && Guarding ? settings : null;
         }
         // Recognition also needs the unit on the player's screen, when the player reports a view.
         public bool TargetSeesUs()

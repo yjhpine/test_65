@@ -394,16 +394,19 @@ namespace ActionPlatformer.Player
         }
 
         // An arrow toward the cursor while charging: cyan and growing, gold once releasing would strike.
+        // While carrying an enemy it is gold and shows where a click throws.
         private void UpdateCharge(bool underground)
         {
             if (chargeArrow == null || actions == null) return;
             var charge = actions.ChargePresentation;
-            bool show = charge.Active && !underground && charge.Direction.sqrMagnitude > .01f;
+            var hold = actions.HoldPresentation;
+            bool holding = hold.Holding && hold.Direction.sqrMagnitude > .01f;
+            bool show = !underground && (holding || (charge.Active && charge.Direction.sqrMagnitude > .01f));
             chargeArrow.enabled = chargeArrowHead.enabled = show;
             if (!show) return;
-            Vector2 direction = charge.Direction.normalized;
-            float length = Mathf.Lerp(.6f, 1.6f, charge.Progress);
-            Color color = charge.Ready ? new Color(.95f, .76f, .31f, .95f) : new Color(.35f, .95f, 1f, .8f);
+            Vector2 direction = (holding ? hold.Direction : charge.Direction).normalized;
+            float length = holding ? 1.2f : Mathf.Lerp(.6f, 1.6f, charge.Progress);
+            Color color = holding || charge.Ready ? new Color(.95f, .76f, .31f, .95f) : new Color(.35f, .95f, 1f, .8f);
             Vector2 start = (Vector2)transform.position + direction * .6f;
             PlaceArrow(chargeArrow, start + direction * (length * .5f), direction, new Vector2(length, .08f), color, 0f);
             PlaceArrow(chargeArrowHead, start + direction * length, direction, Vector2.one * .22f, color, 45f);

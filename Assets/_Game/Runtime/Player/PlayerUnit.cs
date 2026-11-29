@@ -14,6 +14,7 @@ namespace ActionPlatformer.Player
         [SerializeField] private GlitchTuning glitchTuning;
         [SerializeField] private ShieldTuning shieldTuning;
         [SerializeField] private StrongStrikeTuning strongTuning;
+        [SerializeField] private GrabTuning grabTuning;
         [SerializeField] private PlayerCombatTuning combatTuning;
         [SerializeField] private Camera aimCamera;
         [Tooltip("Optional camera overlay material for player damage flashes and vignette.")]
@@ -44,7 +45,8 @@ namespace ActionPlatformer.Player
         // Real-time protection after a hit; see PlayerCombatTuning.DamageInvulnerability.
         private float invulnerableRemaining;
         private bool pendingJumpRelease;
-        private bool pendingGlitch, pendingAttack, pendingCancel, pendingShield;
+        private bool pendingGlitch, pendingAttack, pendingCancel, pendingShield, pendingGrab, pendingThrow;
+        private Vector2 throwAim, holdAim;
         // Set while the world is stopped (pause, not a hit stop): a button let go meanwhile ends the charge.
         private bool chargeSuspended;
         // A charged release waits for the first step that allows a new attack.
@@ -121,7 +123,8 @@ namespace ActionPlatformer.Player
                 if (owner == null) return;
                 owner.controlLocks--;
                 owner.ClearJumpState();
-                owner.pendingGlitch = owner.pendingAttack = owner.pendingCancel = owner.bufferedGlitch = false;
+                owner.pendingGlitch = owner.pendingAttack = owner.pendingCancel = owner.bufferedGlitch = owner.pendingGrab = false;
+                owner.pendingThrow = false;
                 owner = null;
             }
         }
@@ -133,6 +136,8 @@ namespace ActionPlatformer.Player
         public PlayerGlitch Glitch { get; private set; }
         public PlayerShield Shield { get; private set; }
         public PlayerCharge Charge { get; private set; }
+        public PlayerGrab Grab { get; private set; }
+        private bool IsHoldingEnemy => Grab != null && Grab.IsHolding;
         public PlayerCombat Combat { get; private set; }
         public PlayerImpactFeedback Feedback { get; private set; }
         public GlitchPreview GlitchPreview { get; private set; }
@@ -230,6 +235,9 @@ namespace ActionPlatformer.Player
 
         public Vector2 StrongDirection => Combat != null ? Combat.StrongDirection : default;
 
+        public HoldPresentation HoldPresentation =>
+            IsHoldingEnemy ? new HoldPresentation { Holding = true, Direction = holdAim } : default;
+
         // From the body center toward the cursor; without a cursor, straight ahead.
         private Vector2 AimDirection(PlayerCommand command)
         {
@@ -241,6 +249,43 @@ namespace ActionPlatformer.Player
             if (!plane.Raycast(ray, out float distance)) return ahead;
             Vector2 offset = (Vector2)ray.GetPoint(distance) - BodyCenter;
             return offset.sqrMagnitude > .01f ? offset.normalized : ahead;
+        }
+
+        // F picks up an enemy, or puts down the held one; attack throws it.
+        private void StepGrab(double now)
+        {
+            bool press = pendingGrab, throwPress = pendingThrow;
+            pendingGrab = pendingThrow = false;
+            if (Grab == null) return;
+            if (Grab.IsHolding)
+            {
+                if (throwPress)
+                {
+                    if (Mathf.Abs(throwAim.x) > .05f) facing = Mathf.Sign(throwAim.x);
+                    Grab.Throw(BodyCenter, throwAim, PresentBurstHit);
+                }
+                else if (press) Grab.PutDown(BodyCenter, facing);
+                return;
+            }
+            if (!press) return;
+            // Not while attacking, underground, or with the shield up.
+            if (IsUnderground || IsControlLocked || (Combat != null && Combat.IsAttacking) ||
+                (Shield != null && Shield.Phase == ShieldPhase.Active)) return;
+            if (!Grab.TryGrab(BodyCenter, facing, now)) return;
+            // Only walking and jumping while holding: drop anything queued.
+            lockOnTarget = null;
+            Charge?.Cancel();
+            strongBuffered = false;
+            Combat?.ClearBufferedAttack();
+            pendingAttack = pendingGlitch = bufferedGlitch = false;
+        }
+
+        // The held enemy goes where the player will be after this physics step.
+        private void CarryHeld()
+        {
+            if (IsUnderground) Grab?.Release();
+            if (Grab == null || Motor == null || ReferenceEquals(Grab.Held, null)) return;
+            Grab.Carry(BodyCenter, facing, Time.timeAsDouble, Motor.Velocity * Time.fixedDeltaTime);
         }
 
         private void PerformStrongStrike(Vector2 direction)
@@ -319,6 +364,11 @@ namespace ActionPlatformer.Player
             {
                 if (health == null || !shieldTuning.TryValidate()) { Debug.LogError("The shield needs valid tuning and UnitHealth.", this); return false; }
                 Shield = new PlayerShield(shieldTuning);
+            }
+            if (grabTuning != null)
+            {
+                if (health == null || !grabTuning.TryValidate()) { Debug.LogError("Grabbing needs valid tuning and UnitHealth.", this); return false; }
+                Grab = new PlayerGrab(this, GetComponent<CapsuleCollider2D>(), grabTuning);
             }
             if (strongTuning != null && Combat != null)
             {
@@ -431,7 +481,7 @@ namespace ActionPlatformer.Player
                 // Releasing an existing jump still cuts its height during an air swing.
                 if (command.JumpReleased && (Combat == null || !Combat.BlocksMovement(Motor.IsGrounded)))
                     RequestJumpRelease();
-                if ((command.HasAim || command.GlitchPressed) && Glitch != null && aimCamera != null)
+                if ((command.HasAim || command.GlitchPressed) && Glitch != null && aimCamera != null && !IsHoldingEnemy)
                 {
                     Ray ray = Feedback != null ? Feedback.ScreenPointToRay(command.AimScreenPosition) :
                         aimCamera.ScreenPointToRay(command.AimScreenPosition);
@@ -461,6 +511,15 @@ namespace ActionPlatformer.Player
                         }
                     }
                 }
+            }
+            if (command.GrabPressed) pendingGrab = true;
+            // While holding an enemy only walking, jumping and throwing work.
+            if (IsHoldingEnemy)
+            {
+                Charge?.Cancel();
+                holdAim = AimDirection(command);
+                if (command.AttackPressed) { pendingThrow = true; throwAim = holdAim; }
+                return;
             }
             if (command.ShieldPressed) pendingShield = true;
             UpdateCharge(command);
@@ -530,6 +589,12 @@ namespace ActionPlatformer.Player
 
         private void FixedUpdate()
         {
+            StepPhysics();
+            CarryHeld();
+        }
+
+        private void StepPhysics()
+        {
             if (Motor == null || tuning == null) return;
             double now = Time.timeAsDouble;
             if (!UpdateReactions(now))
@@ -548,6 +613,7 @@ namespace ActionPlatformer.Player
             }
             if (IsScriptedTransferring) return;
             StepShield(now);
+            StepGrab(now);
             if (recoilQueued)
             {
                 recoilQueued = false;
@@ -761,6 +827,9 @@ namespace ActionPlatformer.Player
             if (observedDamage != health.DamageVersion)
             {
                 observedDamage = health.DamageVersion;
+                // Any hit, light ones included, drops a held enemy.
+                Grab?.Release();
+                pendingThrow = false;
                 // A light hit (straight/shotgun shot) keeps the attack, combo, walking and jumping; only the next glitch waits.
                 if (health.LastDamage.Light)
                 {
@@ -804,7 +873,8 @@ namespace ActionPlatformer.Player
             else Glitch?.Reset();
             if (Combat != null && (Combat.IsDescending || Combat.IsPreparingSlam)) Motor?.StopSlam();
             Combat?.Reset();
-            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = pendingShield = false;
+            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = pendingShield = pendingGrab = pendingThrow = false;
+            Grab?.Release();
             glitchRequest = bufferedGlitchRequest = default;
             Shield?.Cancel(Time.timeAsDouble);
             Charge?.Cancel();
