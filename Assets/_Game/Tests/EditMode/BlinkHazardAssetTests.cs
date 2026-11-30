@@ -88,7 +88,6 @@ namespace ActionPlatformer.Tests
             string enemyTest = System.IO.File.ReadAllText("Assets/_Game/Scenes/EnemyTest.unity");
             foreach (var path in new[] { ZonePrefab, "Assets/_Game/Prefabs/Enemies/Ranged/RangedInterference.prefab", "Assets/_Game/Prefabs/Enemies/Ranged/RangedSpam.prefab" })
                 StringAssert.Contains(AssetDatabase.AssetPathToGUID(path), enemyTest, path);
-            StringAssert.Contains(AssetDatabase.AssetPathToGUID(ZonePrefab), System.IO.File.ReadAllText("Assets/_Game/Scenes/TuningLab.unity"));
             foreach (var name in new[] { "CoreLoopStage", "Stage2" })
                 StringAssert.DoesNotContain(AssetDatabase.AssetPathToGUID(ZonePrefab), System.IO.File.ReadAllText("Assets/_Game/Scenes/" + name + ".unity"));
         }

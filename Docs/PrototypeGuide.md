@@ -1167,3 +1167,13 @@ Regenerate with node Tools/PixelFx/pipeline.mjs render custom/glitch-slash-1 (re
 - **스팸 발신자** (`RangedSpam`, 분홍 임시 도형, 체력 30, 인식 12): 4초마다 0.2초 자세 뒤 그 순간의 플레이어 몸 중심에 봉투를 찍는다. 봉투는 움직이지 않고 점선 원(반지름 1.8) 0.2초 → 테두리가 0.4초 동안 차오름 → 찍힌 지 0.6초에 폭발. 그 순간 플레이어 몸 중심이 원 안이나 경계에 있으면 피해 10(한 번, 무적이면 무시, 몸이 걸치기만 하면 무사). 잔광 0.3초(폭발 그림 + 반경 1.8 전체 원)는 피해 없음. 발신자가 죽어도 터지고, 구역 클리어 때 지워진다. 설정 `RangedSpamFsm.asset`(`Mail Fuse`, `Mail Fill`, `Blast Radius`, `Blast Duration` = 잔광).
 - **배치**: EnemyTest X 228(차단 구역)·246(방해탄병)·264(스팸 발신자). 이를 위해 바닥·오른벽·카메라 오른쪽 경계를 275까지 늘렸다(기존 적 위치는 그대로). TuningLab은 아래 바닥 (-8, 2)에 차단 구역 1개(왼벽 쪽으로 가는 순간이동을 가로막음). CoreLoopStage·Stage2는 그대로.
 - 그림은 임시 픽셀 PNG(`Art/Effects/BlinkHazards`: 빗금·점선·방해탄·봉투·점선 원·차오르는 원 8장), 잔광은 기존 투하 폭발 그림, 효과음은 기존 원거리 것.
+
+## 2026-11-30 — 타일맵 지형 순간이동 (임시 타일맵 레벨)
+
+- 사용자 요청: 앞으로 타일맵을 쓰고, 같은 종류의 바닥끼리만 순간이동. 종류는 타일 에셋에 둔다(`Environment/TerrainTile`, `Tile` 상속, `Group` 번호). 한 타일맵에 여러 종류를 섞어 칠해도 된다. `TerrainTile`이 아닌 타일은 그 타일맵의 `TerrainLink` 그룹(없으면 0).
+- 면 찾기(`SurfaceUtility`)가 박스와 타일맵 충돌체를 모두 본다. 타일은 옆 칸이 비어 있는 변이 면이고, 같은 종류·같은 쪽이 열린 칸들이 이어진 한 구간(`SurfaceAim.Span`)이 된다. 벽·천장 이동은 그 구간 끝에서 멈춘다(종류가 바뀌는 곳 포함). 발밑 종류는 발 아래 칸의 타일로 읽는다(`TerrainLink.GroupAt`).
+- 타일맵 구성: Grid > Tilemap + TilemapRenderer + Rigidbody2D(Static) + TilemapCollider2D(Composite Operation: Merge) + CompositeCollider2D(Polygons), 레이어 Default. 타일의 Collider Type은 Grid.
+- 임시 레벨: TuningLab의 박스 구역 오른쪽(X 17~82)에 `Tile Level/Terrain Tiles`. 타일 `Data/Tiles/TerrainTile1_Cyan`(1)·`2_Pink`(2)·`3_Yellow`(3), 그림 `Art/Tiles/TerrainBlock.png`(임시). 시작 위치 (20, 1), 돼지 스포너 X 36, 카메라 오른쪽 경계 84. 청록 바닥 위 낮은 선반·기둥, 분홍 바닥에서만 닿는 분홍 선반·분홍 벽, 분홍 바닥 위 청록 천장(분홍에서는 대상 아님), 노랑 바닥 위 노랑 선반·아래는 노랑 위는 청록인 벽·청록 높은 선반·노랑 천장.
+- 배치 모드로 타일을 칠해 저장할 때는 `TilemapCollider2D.ProcessTilemapChanges()`와 `CompositeCollider2D.GenerateGeometry()`를 저장 전에 불러야 충돌 모양이 저장된다. 또 씬을 열면 아직 참조되지 않은 에셋이 메모리에서 내려가므로 타일 에셋은 씬을 연 뒤에 불러온다.
+- 테스트: `TileSurfaceTests`(4), `TuningLabTests.TileLevelHasThreeTypesAndThePlayerStartsOnIt`. 박스 지형 동작은 그대로(`SurfaceTeleportTests` 통과).
+- 같은 날 사용자가 Editor에서 TuningLab의 기존 박스 구역(바닥·좌우 벽·단·위층 바닥, 청록/분홍 TerrainLink)과 차단 구역을 지웠다. 지금 TuningLab은 타일 레벨과 돼지 스포너뿐이다. 그 구역을 전제로 한 검사(`TuningLabTests.TerrainHasTwoColours`, `BlinkHazardAssetTests`의 TuningLab 차단 구역 검사)는 지웠다. 차단 구역 예시는 EnemyTest(X 228)에 남아 있다.

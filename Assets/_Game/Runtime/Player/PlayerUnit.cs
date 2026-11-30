@@ -324,7 +324,7 @@ namespace ActionPlatformer.Player
             if (aim.Normal != Vector2.up)
             {
                 if (aim.Normal.x != 0f) facing = Mathf.Sign(aim.Normal.x);
-                Cling.Begin(aim.Surface, aim.Normal);
+                Cling.Begin(aim);
                 // A follow-up or strong strike kept from before the hang would fire on letting go: drop them.
                 Combat?.ClearBufferedAttack();
                 strongBuffered = false;
@@ -666,8 +666,20 @@ namespace ActionPlatformer.Player
 
         private bool CanReposition(double now) => Combat == null || Combat.CanReposition(now);
         // The colour under the feet, or of the wall or ceiling hung on; -1 (no face matches) in the air.
-        private int StandingGroup => IsClinging ? TerrainLink.GroupOf(Cling.Surface) :
-            Motor != null && Motor.Ground != null ? TerrainLink.GroupOf(Motor.Ground) : -1;
+        private int StandingGroup => IsClinging ? Cling.Group : Motor != null && Motor.Ground != null ? GroundGroup() : -1;
+
+        // The type under the feet: the ground collider's, or on a tilemap the tile under the middle of the feet
+        // (else under either edge, when the middle is over a gap).
+        private int GroundGroup()
+        {
+            var ground = Motor.Ground;
+            Bounds feet = GetComponent<CapsuleCollider2D>().bounds;
+            float y = feet.min.y - .05f;
+            int group = TerrainLink.GroupAt(ground, new Vector2(feet.center.x, y));
+            if (group < 0) group = TerrainLink.GroupAt(ground, new Vector2(feet.min.x + .05f, y));
+            if (group < 0) group = TerrainLink.GroupAt(ground, new Vector2(feet.max.x - .05f, y));
+            return group;
+        }
         private Vector2 BodyCenter => GetComponent<CapsuleCollider2D>().bounds.center;
 
         // A glitch started or ended inside an active domain kills outright; invulnerability and remaining health do not matter.

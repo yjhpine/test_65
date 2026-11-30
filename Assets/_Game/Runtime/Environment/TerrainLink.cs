@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Tilemaps;
 
 namespace ActionPlatformer.Environment
 {
@@ -19,6 +20,18 @@ namespace ActionPlatformer.Environment
             if (collider == null) return 0;
             var link = collider.GetComponentInParent<TerrainLink>();
             return link != null ? link.group : 0;
+        }
+
+        // The type at a point of this collider: on a tilemap, the tile there (TerrainTile type, other tiles the tilemap's
+        // link); -1 when no tile is there. Other colliders: their link, as GroupOf.
+        public static int GroupAt(Collider2D collider, Vector2 point)
+        {
+            if (collider == null) return -1;
+            var map = collider.GetComponent<Tilemap>();
+            if (map == null) return GroupOf(collider);
+            var tile = map.GetTile(map.WorldToCell(point));
+            if (tile == null) return -1;
+            return tile is TerrainTile typed ? typed.Group : GroupOf(collider);
         }
 
         private void Awake() => Paint();

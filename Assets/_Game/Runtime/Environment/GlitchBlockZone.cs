@@ -29,11 +29,18 @@ namespace ActionPlatformer.Environment
 
         private void OnEnable() { Fit(); GlitchBlockZones.Add(this); }
         private void OnDisable() => GlitchBlockZones.Remove(this);
-        private void OnValidate() { size = Vector2.Max(size, Vector2.zero); Fit(); }
+        private void OnValidate()
+        {
+            size = Vector2.Max(size, Vector2.zero);
+#if UNITY_EDITOR
+            // A renderer's size cannot be set inside OnValidate (it sends a message); do it right after.
+            UnityEditor.EditorApplication.delayCall += () => { if (this != null) Fit(); };
+#endif
+        }
 
         private void Fit()
         {
-            if (hatch != null && hatch.drawMode != SpriteDrawMode.Simple) hatch.size = size;
+            if (hatch != null && hatch.drawMode != SpriteDrawMode.Simple && hatch.size != size) hatch.size = size;
         }
 
         private void OnDrawGizmos()

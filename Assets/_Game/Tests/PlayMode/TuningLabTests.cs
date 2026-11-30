@@ -53,16 +53,17 @@ namespace ActionPlatformer.Tests
             Assert.That(PigCount(), Is.EqualTo(1), "the dead pig is removed");
         }
 
-        // Two terrain colours for the terrain teleport: the low floor, left wall and upper floor; the step and right wall.
-        [UnityTest] public IEnumerator TerrainHasTwoColours()
+        // 2026-11-30 (user request): a temporary tilemap level of three tile types; the player starts on it. The earlier box
+        // area (two TerrainLink colours) and its block zone were removed from the scene in the Editor by the user.
+        [UnityTest] public IEnumerator TileLevelHasThreeTypesAndThePlayerStartsOnIt()
         {
-            yield return null;
-            int Group(string name) => TerrainLink.GroupOf(GameObject.Find(name).GetComponent<Collider2D>());
-            Assert.That(Group("Floor"), Is.EqualTo(1));
-            Assert.That(Group("Left Wall"), Is.EqualTo(1));
-            Assert.That(Group("Floor (1)"), Is.EqualTo(1));
-            Assert.That(Group("Step"), Is.EqualTo(2));
-            Assert.That(Group("Right Wall"), Is.EqualTo(2));
+            yield return new WaitForSeconds(.5f);
+            var map = GameObject.Find("Tile Level/Terrain Tiles").GetComponent<UnityEngine.Tilemaps.Tilemap>();
+            var groups = new System.Collections.Generic.HashSet<int>();
+            foreach (var cell in map.cellBounds.allPositionsWithin) if (map.GetTile(cell) is TerrainTile tile) groups.Add(tile.Group);
+            Assert.That(groups, Is.EquivalentTo(new[] { 1, 2, 3 }));
+            var player = Object.FindFirstObjectByType<PlayerUnit>();
+            Assert.That(player.Motor.Ground, Is.SameAs(map.GetComponent<CompositeCollider2D>()));
         }
 
         [UnityTest] public IEnumerator PlayerAndPigStandOnTheFloor()

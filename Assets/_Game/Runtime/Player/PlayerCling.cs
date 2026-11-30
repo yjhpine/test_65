@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using ActionPlatformer.Environment;
 using UnityEngine;
+using UnityEngine.Tilemaps;
 
 namespace ActionPlatformer.Player
 {
@@ -7,20 +9,27 @@ namespace ActionPlatformer.Player
     public sealed class PlayerCling
     {
         private readonly CharacterMotor2D motor;
-        private BoxCollider2D surface;
+        private Collider2D surface;
+        private Bounds span;
         private readonly List<Collider2D> overlaps = new List<Collider2D>(8);
 
         public PlayerCling(CharacterMotor2D motor) { this.motor = motor; }
 
         public bool IsClinging { get; private set; }
-        public BoxCollider2D Surface => surface;
+        public Collider2D Surface => surface;
+        // The terrain type hung on, which the next terrain teleport is limited to: a box's current colour, or the type of
+        // the tile run it was hung on.
+        public int Group => surface != null && surface.GetComponent<Tilemap>() == null ? TerrainLink.GroupOf(surface) : group;
+        private int group;
         // The face's outward direction: down = ceiling, ±x = wall.
         public Vector2 Normal { get; private set; }
 
-        public void Begin(BoxCollider2D face, Vector2 normal)
+        public void Begin(SurfaceAim face)
         {
-            surface = face;
-            Normal = normal;
+            surface = face.Surface;
+            span = face.Span;
+            group = face.Group;
+            Normal = face.Normal;
             motor.Hold();
             IsClinging = true;
         }
@@ -31,17 +40,19 @@ namespace ActionPlatformer.Player
             IsClinging = false;
             Normal = default;
             surface = null;
+            group = 0;
             motor.Release();
         }
 
         // Moves along the face (a wall up and down, a ceiling left and right) by input in [-1, 1]. It stops gap short of
-        // the face's ends and where the body would overlap terrain; it never turns a corner onto another face.
+        // the face's ends (a box's ends, or where the run of same-type tiles ends) and where the body would overlap
+        // terrain; it never turns a corner onto another face.
         public void Crawl(float input, float speed, float gap, float deltaTime, CapsuleCollider2D body, int obstacleMask)
         {
             if (!IsClinging || surface == null || body == null) return;
             float step = Mathf.Clamp(input, -1f, 1f) * speed * deltaTime;
             if (Mathf.Abs(step) < 1e-5f) return;
-            Bounds face = surface.bounds;
+            Bounds face = span;
             Vector2 half = body.bounds.extents, root = motor.Position;
             Vector2 offset = (Vector2)body.bounds.center - root, center = root + offset;
             bool wall = Normal.x != 0f;
