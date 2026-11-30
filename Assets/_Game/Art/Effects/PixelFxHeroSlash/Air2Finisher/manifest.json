@@ -1,0 +1,24 @@
+{
+  "id": "custom/hero-slash-air2-finisher",
+  "repository": "https://github.com/patch-gg/pixelfx.git",
+  "commit": "a84159688af3ca37a4be05a0d422b94451b2e24e",
+  "sourceSha256": "e9edcefc55fcc32e30f20dc2e4abf417754882c2e5b8af7cc6c63ac528826d3a",
+  "seed": 7,
+  "fps": 60,
+  "options": {},
+  "frames": 20,
+  "frameSize": [
+    256,
+    256
+  ],
+  "duration": 0.32,
+  "loop": false,
+  "unityPivot": [
+    0.5,
+    0.46875
+  ],
+  "rgbaSha256": "500ad0ec41bc4b184d9c707809661c6e2b66b5b28520e568724ee3ddf74f3a5c",
+  "deterministic": true,
+  "edgePixels": 0,
+  "lastFrameEmpty": true
+}

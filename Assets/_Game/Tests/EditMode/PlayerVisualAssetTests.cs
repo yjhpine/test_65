@@ -31,6 +31,36 @@ namespace ActionPlatformer.Tests
             Assert.That(visual.GetComponentsInChildren<Collider2D>(true), Is.Empty);
             Assert.That(visual.GetComponent<Animator>().applyRootMotion, Is.False);
         }
+        // The slashes traced on the 36 px hero's sword trails (2026-11-30): 20 frames per swing, two art pixels per hero
+        // pixel (48 PPU beside the hero's 24), pivot on the hero's pivot (128, 120 of a 256 px frame).
+        [Test] public void HeroSlashTrailsHaveTwentyFramesOnTheHeroPivot()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var profile = (ActionPlatformer.Presentation.PlayerVfxProfile)new SerializedObject(prefab.GetComponentInChildren<PlayerVisual>())
+                .FindProperty("vfxProfile").objectReferenceValue;
+            var kinds = new[] { (PlayerAttack.Side, "ground", true), (PlayerAttack.Air, "air", true),
+                (PlayerAttack.Lift, "lift", false), (PlayerAttack.Emergence, "emergence", false), (PlayerAttack.Slam, "slam", false) };
+            foreach (var (kind, label, alternates) in kinds)
+            foreach (bool finisher in new[] { false, true })
+            for (int variant = 0; variant <= 1; variant++)
+            {
+                // Combos have an art per alternating swing; the others one art for both.
+                string name = "hero-slash-" + label + (alternates ? (variant + 1).ToString() : "") + (finisher ? "-finisher" : "");
+                var frames = profile.TrailSlashFrames(kind, variant, finisher);
+                Assert.That(frames, Has.Length.EqualTo(20), name);
+                for (int i = 0; i < frames.Length; i++)
+                {
+                    Assert.That(frames[i], Is.Not.Null, name);
+                    Assert.That(frames[i].name, Is.EqualTo(name + "-" + i.ToString("D3")));
+                    Assert.That(frames[i].rect.size, Is.EqualTo(new Vector2(256, 256)), name);
+                    Assert.That(frames[i].pivot, Is.EqualTo(new Vector2(128, 120)), name);
+                    Assert.That(frames[i].pixelsPerUnit, Is.EqualTo(48f), name);
+                    string path = AssetDatabase.GetAssetPath(frames[i]);
+                    Assert.That(path, Does.StartWith("Assets/_Game/Art/Effects/PixelFxHeroSlash/"));
+                    Assert.That(((TextureImporter)AssetImporter.GetAtPath(path)).filterMode, Is.EqualTo(FilterMode.Point));
+                }
+            }
+        }
         [Test] public void PlayerDamageFeedbackUsesTheRequestedSlowShakeAndHurtSound()
         {
             var tuning = AssetDatabase.LoadAssetAtPath<PlayerCombatTuning>("Assets/_Game/Data/PlayerCombatTuning.asset");
@@ -106,8 +136,9 @@ namespace ActionPlatformer.Tests
             var animator = visual.GetComponent<Animator>();
             Assert.That(animator.applyRootMotion, Is.False);
             var sprite = visual.GetComponent<SpriteRenderer>().sprite;
-            Assert.That(sprite.name, Is.EqualTo("idle_v4_01"));
-            float feetY = visual.localPosition.y + (17f - sprite.pivot.y) / sprite.pixelsPerUnit;
+            // Pixel hero art (2026-11-30): 128 px frames whose soles end 8 px above the bottom edge.
+            Assert.That(sprite.name, Is.EqualTo("hero_idle_01"));
+            float feetY = visual.localPosition.y + (8f - sprite.pivot.y) / sprite.pixelsPerUnit;
             var collider = prefab.GetComponent<CapsuleCollider2D>();
             Assert.That(feetY, Is.EqualTo(collider.offset.y - collider.size.y * .5f).Within(.001f));
             Assert.That(new SerializedObject(visual.GetComponent<PlayerVisual>()).FindProperty("showAttackArea").boolValue, Is.False);
@@ -131,7 +162,7 @@ namespace ActionPlatformer.Tests
                     string path = AssetDatabase.GetAssetPath(key.value);
                     Assert.That(path, Does.StartWith("Assets/Art/"));
                     var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                    Assert.That(importer.spritePixelsPerUnit, Is.EqualTo(18f));
+                    Assert.That(importer.spritePixelsPerUnit, Is.EqualTo(24f));
                     Assert.That(importer.filterMode, Is.EqualTo(FilterMode.Point));
                 }
                 if (!new[]{"Idle","Run","Jump","Fall","SlamFall"}.Contains(name))
