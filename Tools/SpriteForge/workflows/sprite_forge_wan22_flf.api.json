@@ -1,0 +1,878 @@
+{
+  "1": {
+    "class_type": "SpriteForgeKeyframe",
+    "inputs": {
+      "image": "keyframe_start.png"
+    },
+    "_meta": {
+      "title": "키프레임 1"
+    }
+  },
+  "2": {
+    "class_type": "SpriteForgeKeyframe",
+    "inputs": {
+      "image": "keyframe_end.png"
+    },
+    "_meta": {
+      "title": "키프레임 2"
+    }
+  },
+  "10": {
+    "class_type": "SpriteForgePrepare",
+    "inputs": {
+      "input_cell": 1,
+      "grid": 0,
+      "loop": false,
+      "max_colors": 64,
+      "keyframe_1": [
+        "1",
+        0
+      ],
+      "keyframe_2": [
+        "2",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "준비"
+    }
+  },
+  "11": {
+    "class_type": "SpriteForgeMotion",
+    "inputs": {
+      "motion": "the character throws a quick straight punch forward",
+      "style": "2D pixel art game sprite, side view, the character stays in place, static camera, fixed framing, flat solid background, no camera movement, no zoom",
+      "seed": 7,
+      "segment_frames": 33
+    },
+    "_meta": {
+      "title": "동작 설정"
+    }
+  },
+  "50": {
+    "class_type": "WanFirstLastFrameToVideo",
+    "inputs": {
+      "positive": [
+        "48",
+        0
+      ],
+      "negative": [
+        "49",
+        0
+      ],
+      "vae": [
+        "47",
+        0
+      ],
+      "width": [
+        "10",
+        1
+      ],
+      "height": [
+        "10",
+        2
+      ],
+      "length": [
+        "11",
+        2
+      ],
+      "batch_size": 1,
+      "start_image": [
+        "10",
+        3
+      ],
+      "end_image": [
+        "10",
+        4
+      ]
+    },
+    "_meta": {
+      "title": "구간 1 첫·끝 프레임"
+    }
+  },
+  "51": {
+    "class_type": "KSamplerAdvanced",
+    "inputs": {
+      "model": [
+        "44",
+        0
+      ],
+      "add_noise": "enable",
+      "latent_image": [
+        "50",
+        2
+      ],
+      "start_at_step": 0,
+      "end_at_step": 2,
+      "return_with_leftover_noise": "enable",
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "noise_seed": [
+        "11",
+        3
+      ],
+      "positive": [
+        "50",
+        0
+      ],
+      "negative": [
+        "50",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "구간 1 고노이즈"
+    }
+  },
+  "52": {
+    "class_type": "KSamplerAdvanced",
+    "inputs": {
+      "model": [
+        "45",
+        0
+      ],
+      "add_noise": "disable",
+      "latent_image": [
+        "51",
+        0
+      ],
+      "start_at_step": 2,
+      "end_at_step": 10000,
+      "return_with_leftover_noise": "disable",
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "noise_seed": [
+        "11",
+        3
+      ],
+      "positive": [
+        "50",
+        0
+      ],
+      "negative": [
+        "50",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "구간 1 저노이즈"
+    }
+  },
+  "53": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "52",
+        0
+      ],
+      "vae": [
+        "47",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "구간 1 디코드"
+    }
+  },
+  "60": {
+    "class_type": "WanFirstLastFrameToVideo",
+    "inputs": {
+      "positive": [
+        "48",
+        0
+      ],
+      "negative": [
+        "49",
+        0
+      ],
+      "vae": [
+        "47",
+        0
+      ],
+      "width": [
+        "10",
+        1
+      ],
+      "height": [
+        "10",
+        2
+      ],
+      "length": [
+        "11",
+        2
+      ],
+      "batch_size": 1,
+      "start_image": [
+        "10",
+        5
+      ],
+      "end_image": [
+        "10",
+        6
+      ]
+    },
+    "_meta": {
+      "title": "구간 2 첫·끝 프레임"
+    }
+  },
+  "61": {
+    "class_type": "KSamplerAdvanced",
+    "inputs": {
+      "model": [
+        "44",
+        0
+      ],
+      "add_noise": "enable",
+      "latent_image": [
+        "60",
+        2
+      ],
+      "start_at_step": 0,
+      "end_at_step": 2,
+      "return_with_leftover_noise": "enable",
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "noise_seed": [
+        "11",
+        4
+      ],
+      "positive": [
+        "60",
+        0
+      ],
+      "negative": [
+        "60",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "구간 2 고노이즈"
+    }
+  },
+  "62": {
+    "class_type": "KSamplerAdvanced",
+    "inputs": {
+      "model": [
+        "45",
+        0
+      ],
+      "add_noise": "disable",
+      "latent_image": [
+        "61",
+        0
+      ],
+      "start_at_step": 2,
+      "end_at_step": 10000,
+      "return_with_leftover_noise": "disable",
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "noise_seed": [
+        "11",
+        4
+      ],
+      "positive": [
+        "60",
+        0
+      ],
+      "negative": [
+        "60",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "구간 2 저노이즈"
+    }
+  },
+  "63": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "62",
+        0
+      ],
+      "vae": [
+        "47",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "구간 2 디코드"
+    }
+  },
+  "70": {
+    "class_type": "WanFirstLastFrameToVideo",
+    "inputs": {
+      "positive": [
+        "48",
+        0
+      ],
+      "negative": [
+        "49",
+        0
+      ],
+      "vae": [
+        "47",
+        0
+      ],
+      "width": [
+        "10",
+        1
+      ],
+      "height": [
+        "10",
+        2
+      ],
+      "length": [
+        "11",
+        2
+      ],
+      "batch_size": 1,
+      "start_image": [
+        "10",
+        7
+      ],
+      "end_image": [
+        "10",
+        8
+      ]
+    },
+    "_meta": {
+      "title": "구간 3 첫·끝 프레임"
+    }
+  },
+  "71": {
+    "class_type": "KSamplerAdvanced",
+    "inputs": {
+      "model": [
+        "44",
+        0
+      ],
+      "add_noise": "enable",
+      "latent_image": [
+        "70",
+        2
+      ],
+      "start_at_step": 0,
+      "end_at_step": 2,
+      "return_with_leftover_noise": "enable",
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "noise_seed": [
+        "11",
+        5
+      ],
+      "positive": [
+        "70",
+        0
+      ],
+      "negative": [
+        "70",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "구간 3 고노이즈"
+    }
+  },
+  "72": {
+    "class_type": "KSamplerAdvanced",
+    "inputs": {
+      "model": [
+        "45",
+        0
+      ],
+      "add_noise": "disable",
+      "latent_image": [
+        "71",
+        0
+      ],
+      "start_at_step": 2,
+      "end_at_step": 10000,
+      "return_with_leftover_noise": "disable",
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "noise_seed": [
+        "11",
+        5
+      ],
+      "positive": [
+        "70",
+        0
+      ],
+      "negative": [
+        "70",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "구간 3 저노이즈"
+    }
+  },
+  "73": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "72",
+        0
+      ],
+      "vae": [
+        "47",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "구간 3 디코드"
+    }
+  },
+  "80": {
+    "class_type": "WanFirstLastFrameToVideo",
+    "inputs": {
+      "positive": [
+        "48",
+        0
+      ],
+      "negative": [
+        "49",
+        0
+      ],
+      "vae": [
+        "47",
+        0
+      ],
+      "width": [
+        "10",
+        1
+      ],
+      "height": [
+        "10",
+        2
+      ],
+      "length": [
+        "11",
+        2
+      ],
+      "batch_size": 1,
+      "start_image": [
+        "10",
+        9
+      ],
+      "end_image": [
+        "10",
+        10
+      ]
+    },
+    "_meta": {
+      "title": "구간 4 첫·끝 프레임"
+    }
+  },
+  "81": {
+    "class_type": "KSamplerAdvanced",
+    "inputs": {
+      "model": [
+        "44",
+        0
+      ],
+      "add_noise": "enable",
+      "latent_image": [
+        "80",
+        2
+      ],
+      "start_at_step": 0,
+      "end_at_step": 2,
+      "return_with_leftover_noise": "enable",
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "noise_seed": [
+        "11",
+        6
+      ],
+      "positive": [
+        "80",
+        0
+      ],
+      "negative": [
+        "80",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "구간 4 고노이즈"
+    }
+  },
+  "82": {
+    "class_type": "KSamplerAdvanced",
+    "inputs": {
+      "model": [
+        "45",
+        0
+      ],
+      "add_noise": "disable",
+      "latent_image": [
+        "81",
+        0
+      ],
+      "start_at_step": 2,
+      "end_at_step": 10000,
+      "return_with_leftover_noise": "disable",
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "noise_seed": [
+        "11",
+        6
+      ],
+      "positive": [
+        "80",
+        0
+      ],
+      "negative": [
+        "80",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "구간 4 저노이즈"
+    }
+  },
+  "83": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "82",
+        0
+      ],
+      "vae": [
+        "47",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "구간 4 디코드"
+    }
+  },
+  "40": {
+    "class_type": "UnetLoaderGGUF",
+    "inputs": {
+      "unet_name": "Wan2.2-I2V-A14B-HighNoise-Q4_K_M.gguf"
+    },
+    "_meta": {
+      "title": "Wan 고노이즈 (GGUF)"
+    }
+  },
+  "41": {
+    "class_type": "UnetLoaderGGUF",
+    "inputs": {
+      "unet_name": "Wan2.2-I2V-A14B-LowNoise-Q4_K_M.gguf"
+    },
+    "_meta": {
+      "title": "Wan 저노이즈 (GGUF)"
+    }
+  },
+  "42": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "model": [
+        "40",
+        0
+      ],
+      "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+      "strength_model": 1.0
+    },
+    "_meta": {
+      "title": "4단계 LoRA 고노이즈"
+    }
+  },
+  "43": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "model": [
+        "41",
+        0
+      ],
+      "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+      "strength_model": 1.0
+    },
+    "_meta": {
+      "title": "4단계 LoRA 저노이즈"
+    }
+  },
+  "44": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": [
+        "42",
+        0
+      ],
+      "shift": 5.0
+    },
+    "_meta": {
+      "title": "shift 고노이즈"
+    }
+  },
+  "45": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": [
+        "43",
+        0
+      ],
+      "shift": 5.0
+    },
+    "_meta": {
+      "title": "shift 저노이즈"
+    }
+  },
+  "46": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "type": "wan",
+      "device": "default"
+    },
+    "_meta": {
+      "title": "텍스트 인코더"
+    }
+  },
+  "47": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "wan_2.1_vae.safetensors"
+    },
+    "_meta": {
+      "title": "VAE"
+    }
+  },
+  "48": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": [
+        "11",
+        0
+      ],
+      "clip": [
+        "46",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "프롬프트 (긍정)"
+    }
+  },
+  "49": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": [
+        "11",
+        1
+      ],
+      "clip": [
+        "46",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "프롬프트 (부정)"
+    }
+  },
+  "30": {
+    "class_type": "SpriteForgeSample",
+    "inputs": {
+      "spec": [
+        "10",
+        0
+      ],
+      "frames": 8,
+      "use_source_keyframes": true,
+      "segment_1": [
+        "53",
+        0
+      ],
+      "segment_2": [
+        "63",
+        0
+      ],
+      "segment_3": [
+        "73",
+        0
+      ],
+      "segment_4": [
+        "83",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "프레임 고르기"
+    }
+  },
+  "31": {
+    "class_type": "SpriteForgeClean",
+    "inputs": {
+      "spec": [
+        "10",
+        0
+      ],
+      "picked": [
+        "30",
+        0
+      ],
+      "picks": [
+        "30",
+        2
+      ],
+      "despeckle": 0.035
+    },
+    "_meta": {
+      "title": "도트 정리"
+    }
+  },
+  "37": {
+    "class_type": "PixelOEPixelize+",
+    "inputs": {
+      "image": [
+        "31",
+        3
+      ],
+      "downscale_mode": "contrast",
+      "target_size": 64,
+      "patch_size": 16,
+      "thickness": 1,
+      "color_matching": true,
+      "upscale": false
+    },
+    "_meta": {
+      "title": "다운스케일 (Pixelize)"
+    }
+  },
+  "38": {
+    "class_type": "SpriteForgeDownscaled",
+    "inputs": {
+      "spec": [
+        "10",
+        0
+      ],
+      "image": [
+        "37",
+        0
+      ],
+      "tidy": true
+    },
+    "_meta": {
+      "title": "축소 정리"
+    }
+  },
+  "39": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "38",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "축소 결과 ×4"
+    }
+  },
+  "32": {
+    "class_type": "SpriteForgeExport",
+    "inputs": {
+      "spec": [
+        "10",
+        0
+      ],
+      "frames": [
+        "38",
+        0
+      ],
+      "picked": [
+        "30",
+        0
+      ],
+      "stitched": [
+        "30",
+        1
+      ],
+      "picks": [
+        "30",
+        2
+      ],
+      "diagnostics": [
+        "31",
+        2
+      ],
+      "motion_settings": [
+        "11",
+        7
+      ],
+      "name": "sprite",
+      "fps": 12,
+      "open_in_aseprite": true,
+      "aseprite_path": ""
+    },
+    "_meta": {
+      "title": "내보내기"
+    }
+  },
+  "33": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "10",
+        11
+      ]
+    },
+    "_meta": {
+      "title": "팔레트"
+    }
+  },
+  "34": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "31",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "정리 결과 ×4"
+    }
+  },
+  "35": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "10",
+        12
+      ]
+    },
+    "_meta": {
+      "title": "준비 report (경고 확인)"
+    }
+  },
+  "36": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "30",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "고른 프레임 (정리 전, 원본 해상도)"
+    }
+  }
+}

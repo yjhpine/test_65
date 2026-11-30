@@ -1,0 +1,4876 @@
+{
+  "id": "00000000-0000-0000-0000-000000000000",
+  "revision": 0,
+  "last_node_id": 83,
+  "last_link_id": 229,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "SpriteForgeKeyframe",
+      "pos": [
+        100,
+        130
+      ],
+      "size": [
+        270,
+        102
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "upload",
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "widget": {
+            "name": "upload"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "keyframe",
+          "name": "keyframe",
+          "type": "SF_KEYFRAME",
+          "links": [
+            113
+          ]
+        },
+        {
+          "localized_name": "preview",
+          "name": "preview",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "title": "키프레임 1",
+      "properties": {
+        "Node name for S&R": "SpriteForgeKeyframe"
+      },
+      "widgets_values": [
+        "keyframe_1.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "keyframe_1.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 2,
+      "type": "SpriteForgeKeyframe",
+      "pos": [
+        100,
+        362
+      ],
+      "size": [
+        270,
+        102
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "upload",
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "widget": {
+            "name": "upload"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "keyframe",
+          "name": "keyframe",
+          "type": "SF_KEYFRAME",
+          "links": [
+            114
+          ]
+        },
+        {
+          "localized_name": "preview",
+          "name": "preview",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "title": "키프레임 2",
+      "properties": {
+        "Node name for S&R": "SpriteForgeKeyframe"
+      },
+      "widgets_values": [
+        "keyframe_2.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "keyframe_2.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 3,
+      "type": "SpriteForgeKeyframe",
+      "pos": [
+        100,
+        594
+      ],
+      "size": [
+        270,
+        102
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 4,
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "upload",
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "widget": {
+            "name": "upload"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "keyframe",
+          "name": "keyframe",
+          "type": "SF_KEYFRAME",
+          "links": [
+            115
+          ]
+        },
+        {
+          "localized_name": "preview",
+          "name": "preview",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "title": "키프레임 3",
+      "properties": {
+        "Node name for S&R": "SpriteForgeKeyframe"
+      },
+      "widgets_values": [
+        "keyframe_3.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "keyframe_3.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 4,
+      "type": "SpriteForgeKeyframe",
+      "pos": [
+        100,
+        826
+      ],
+      "size": [
+        270,
+        102
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 4,
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "upload",
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "widget": {
+            "name": "upload"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "keyframe",
+          "name": "keyframe",
+          "type": "SF_KEYFRAME",
+          "links": [
+            116
+          ]
+        },
+        {
+          "localized_name": "preview",
+          "name": "preview",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "title": "키프레임 4",
+      "properties": {
+        "Node name for S&R": "SpriteForgeKeyframe"
+      },
+      "widgets_values": [
+        "keyframe_4.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "keyframe_4.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 5,
+      "type": "SpriteForgeKeyframe",
+      "pos": [
+        100,
+        1058
+      ],
+      "size": [
+        270,
+        102
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 4,
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "upload",
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "widget": {
+            "name": "upload"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "keyframe",
+          "name": "keyframe",
+          "type": "SF_KEYFRAME",
+          "links": [
+            117
+          ]
+        },
+        {
+          "localized_name": "preview",
+          "name": "preview",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "title": "키프레임 5",
+      "properties": {
+        "Node name for S&R": "SpriteForgeKeyframe"
+      },
+      "widgets_values": [
+        "keyframe_5.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "keyframe_5.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 10,
+      "type": "SpriteForgePrepare",
+      "pos": [
+        600,
+        130
+      ],
+      "size": [
+        270,
+        370
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "keyframe_1",
+          "name": "keyframe_1",
+          "type": "SF_KEYFRAME",
+          "link": 113
+        },
+        {
+          "localized_name": "keyframe_2",
+          "name": "keyframe_2",
+          "type": "SF_KEYFRAME",
+          "link": 114
+        },
+        {
+          "localized_name": "keyframe_3",
+          "name": "keyframe_3",
+          "shape": 7,
+          "type": "SF_KEYFRAME",
+          "link": 115
+        },
+        {
+          "localized_name": "keyframe_4",
+          "name": "keyframe_4",
+          "shape": 7,
+          "type": "SF_KEYFRAME",
+          "link": 116
+        },
+        {
+          "localized_name": "keyframe_5",
+          "name": "keyframe_5",
+          "shape": 7,
+          "type": "SF_KEYFRAME",
+          "link": 117
+        },
+        {
+          "localized_name": "input_cell",
+          "name": "input_cell",
+          "type": "INT",
+          "widget": {
+            "name": "input_cell"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "grid",
+          "name": "grid",
+          "type": "INT",
+          "widget": {
+            "name": "grid"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "loop",
+          "name": "loop",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "loop"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "max_colors",
+          "name": "max_colors",
+          "type": "INT",
+          "widget": {
+            "name": "max_colors"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "spec",
+          "name": "spec",
+          "type": "SF_SPEC",
+          "links": [
+            118,
+            123,
+            126,
+            227
+          ]
+        },
+        {
+          "localized_name": "width",
+          "name": "width",
+          "type": "INT",
+          "links": [
+            148,
+            168,
+            188,
+            208
+          ]
+        },
+        {
+          "localized_name": "height",
+          "name": "height",
+          "type": "INT",
+          "links": [
+            149,
+            169,
+            189,
+            209
+          ]
+        },
+        {
+          "localized_name": "seg1_start",
+          "name": "seg1_start",
+          "type": "IMAGE",
+          "links": [
+            151
+          ]
+        },
+        {
+          "localized_name": "seg1_end",
+          "name": "seg1_end",
+          "type": "IMAGE",
+          "links": [
+            152
+          ]
+        },
+        {
+          "localized_name": "seg2_start",
+          "name": "seg2_start",
+          "type": "IMAGE",
+          "links": [
+            171
+          ]
+        },
+        {
+          "localized_name": "seg2_end",
+          "name": "seg2_end",
+          "type": "IMAGE",
+          "links": [
+            172
+          ]
+        },
+        {
+          "localized_name": "seg3_start",
+          "name": "seg3_start",
+          "type": "IMAGE",
+          "links": [
+            191
+          ]
+        },
+        {
+          "localized_name": "seg3_end",
+          "name": "seg3_end",
+          "type": "IMAGE",
+          "links": [
+            192
+          ]
+        },
+        {
+          "localized_name": "seg4_start",
+          "name": "seg4_start",
+          "type": "IMAGE",
+          "links": [
+            211
+          ]
+        },
+        {
+          "localized_name": "seg4_end",
+          "name": "seg4_end",
+          "type": "IMAGE",
+          "links": [
+            212
+          ]
+        },
+        {
+          "localized_name": "palette",
+          "name": "palette",
+          "type": "IMAGE",
+          "links": [
+            133
+          ]
+        },
+        {
+          "localized_name": "report",
+          "name": "report",
+          "type": "STRING",
+          "links": [
+            135
+          ]
+        }
+      ],
+      "title": "준비",
+      "properties": {
+        "Node name for S&R": "SpriteForgePrepare"
+      },
+      "widgets_values": [
+        1,
+        0,
+        false,
+        64
+      ],
+      "widgets_values_named": {
+        "input_cell": 1,
+        "grid": 0,
+        "loop": false,
+        "max_colors": 64
+      }
+    },
+    {
+      "id": 11,
+      "type": "SpriteForgeMotion",
+      "pos": [
+        100,
+        1290
+      ],
+      "size": [
+        400,
+        354
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "motion",
+          "name": "motion",
+          "type": "STRING",
+          "widget": {
+            "name": "motion"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "style",
+          "name": "style",
+          "type": "STRING",
+          "widget": {
+            "name": "style"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "segment_frames",
+          "name": "segment_frames",
+          "type": "INT",
+          "widget": {
+            "name": "segment_frames"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "positive",
+          "name": "positive",
+          "type": "STRING",
+          "links": [
+            141
+          ]
+        },
+        {
+          "localized_name": "negative",
+          "name": "negative",
+          "type": "STRING",
+          "links": [
+            143
+          ]
+        },
+        {
+          "localized_name": "length",
+          "name": "length",
+          "type": "INT",
+          "links": [
+            150,
+            170,
+            190,
+            210
+          ]
+        },
+        {
+          "localized_name": "seed_1",
+          "name": "seed_1",
+          "type": "INT",
+          "links": [
+            155,
+            160
+          ]
+        },
+        {
+          "localized_name": "seed_2",
+          "name": "seed_2",
+          "type": "INT",
+          "links": [
+            175,
+            180
+          ]
+        },
+        {
+          "localized_name": "seed_3",
+          "name": "seed_3",
+          "type": "INT",
+          "links": [
+            195,
+            200
+          ]
+        },
+        {
+          "localized_name": "seed_4",
+          "name": "seed_4",
+          "type": "INT",
+          "links": [
+            215,
+            220
+          ]
+        },
+        {
+          "localized_name": "settings",
+          "name": "settings",
+          "type": "STRING",
+          "links": [
+            132
+          ]
+        }
+      ],
+      "title": "동작 설정",
+      "properties": {
+        "Node name for S&R": "SpriteForgeMotion"
+      },
+      "widgets_values": [
+        "the character throws a quick straight punch forward",
+        "2D pixel art game sprite, side view, the character stays in place, static camera, fixed framing, flat solid background, no camera movement, no zoom",
+        7,
+        "fixed",
+        33
+      ],
+      "widgets_values_named": {
+        "motion": "the character throws a quick straight punch forward",
+        "style": "2D pixel art game sprite, side view, the character stays in place, static camera, fixed framing, flat solid background, no camera movement, no zoom",
+        "seed": 7,
+        "control_after_generate": "fixed",
+        "segment_frames": 33
+      }
+    },
+    {
+      "id": 30,
+      "type": "SpriteForgeSample",
+      "pos": [
+        2487.191213989258,
+        130
+      ],
+      "size": [
+        294.107421875,
+        162
+      ],
+      "flags": {},
+      "order": 35,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "spec",
+          "name": "spec",
+          "type": "SF_SPEC",
+          "link": 118
+        },
+        {
+          "localized_name": "segment_1",
+          "name": "segment_1",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 119
+        },
+        {
+          "localized_name": "segment_2",
+          "name": "segment_2",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 120
+        },
+        {
+          "localized_name": "segment_3",
+          "name": "segment_3",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 121
+        },
+        {
+          "localized_name": "segment_4",
+          "name": "segment_4",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 122
+        },
+        {
+          "localized_name": "frames",
+          "name": "frames",
+          "type": "INT",
+          "widget": {
+            "name": "frames"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "use_source_keyframes",
+          "name": "use_source_keyframes",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "use_source_keyframes"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "picked",
+          "name": "picked",
+          "type": "IMAGE",
+          "links": [
+            124,
+            128,
+            136
+          ]
+        },
+        {
+          "localized_name": "stitched",
+          "name": "stitched",
+          "type": "IMAGE",
+          "links": [
+            129
+          ]
+        },
+        {
+          "localized_name": "picks",
+          "name": "picks",
+          "type": "STRING",
+          "links": [
+            125,
+            130
+          ]
+        }
+      ],
+      "title": "프레임 고르기",
+      "properties": {
+        "Node name for S&R": "SpriteForgeSample"
+      },
+      "widgets_values": [
+        8,
+        true
+      ],
+      "widgets_values_named": {
+        "frames": 8,
+        "use_source_keyframes": true
+      }
+    },
+    {
+      "id": 31,
+      "type": "SpriteForgeClean",
+      "pos": [
+        2881.298635864258,
+        286
+      ],
+      "size": [
+        270,
+        98
+      ],
+      "flags": {},
+      "order": 37,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "spec",
+          "name": "spec",
+          "type": "SF_SPEC",
+          "link": 123
+        },
+        {
+          "localized_name": "picked",
+          "name": "picked",
+          "type": "IMAGE",
+          "link": 124
+        },
+        {
+          "localized_name": "picks",
+          "name": "picks",
+          "type": "STRING",
+          "link": 125
+        },
+        {
+          "localized_name": "despeckle",
+          "name": "despeckle",
+          "type": "FLOAT",
+          "widget": {
+            "name": "despeckle"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "frames",
+          "name": "frames",
+          "type": "SF_FRAMES",
+          "links": null
+        },
+        {
+          "localized_name": "preview",
+          "name": "preview",
+          "type": "IMAGE",
+          "links": [
+            134
+          ]
+        },
+        {
+          "localized_name": "diagnostics",
+          "name": "diagnostics",
+          "type": "STRING",
+          "links": [
+            131
+          ]
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            225
+          ]
+        }
+      ],
+      "title": "도트 정리",
+      "properties": {
+        "Node name for S&R": "SpriteForgeClean"
+      },
+      "widgets_values": [
+        0.035
+      ],
+      "widgets_values_named": {
+        "despeckle": 0.035
+      }
+    },
+    {
+      "id": 32,
+      "type": "SpriteForgeExport",
+      "pos": [
+        3251.298635864258,
+        286
+      ],
+      "size": [
+        270,
+        250
+      ],
+      "flags": {},
+      "order": 43,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "spec",
+          "name": "spec",
+          "type": "SF_SPEC",
+          "link": 126
+        },
+        {
+          "localized_name": "frames",
+          "name": "frames",
+          "type": "SF_FRAMES",
+          "link": 228
+        },
+        {
+          "localized_name": "picked",
+          "name": "picked",
+          "type": "IMAGE",
+          "link": 128
+        },
+        {
+          "localized_name": "stitched",
+          "name": "stitched",
+          "type": "IMAGE",
+          "link": 129
+        },
+        {
+          "localized_name": "picks",
+          "name": "picks",
+          "type": "STRING",
+          "link": 130
+        },
+        {
+          "localized_name": "diagnostics",
+          "name": "diagnostics",
+          "type": "STRING",
+          "link": 131
+        },
+        {
+          "localized_name": "motion_settings",
+          "name": "motion_settings",
+          "type": "STRING",
+          "link": 132
+        },
+        {
+          "localized_name": "name",
+          "name": "name",
+          "type": "STRING",
+          "widget": {
+            "name": "name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "fps",
+          "name": "fps",
+          "type": "INT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "open_in_aseprite",
+          "name": "open_in_aseprite",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "open_in_aseprite"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "aseprite_path",
+          "name": "aseprite_path",
+          "type": "STRING",
+          "widget": {
+            "name": "aseprite_path"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "out_dir",
+          "name": "out_dir",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "내보내기",
+      "properties": {
+        "Node name for S&R": "SpriteForgeExport"
+      },
+      "widgets_values": [
+        "sprite",
+        12,
+        true,
+        ""
+      ],
+      "widgets_values_named": {
+        "name": "sprite",
+        "fps": 12,
+        "open_in_aseprite": true,
+        "aseprite_path": ""
+      }
+    },
+    {
+      "id": 33,
+      "type": "PreviewImage",
+      "pos": [
+        1100,
+        130
+      ],
+      "size": [
+        140,
+        26
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "이미지",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 133
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "title": "팔레트",
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      }
+    },
+    {
+      "id": 34,
+      "type": "PreviewImage",
+      "pos": [
+        3251.298635864258,
+        130
+      ],
+      "size": [
+        140,
+        26
+      ],
+      "flags": {},
+      "order": 38,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "이미지",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 134
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "title": "정리 결과 ×4",
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      }
+    },
+    {
+      "id": 35,
+      "type": "PreviewAny",
+      "pos": [
+        1100,
+        286
+      ],
+      "size": [
+        210,
+        122
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "소스",
+          "name": "source",
+          "type": "*",
+          "link": 135
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "문자열",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "준비 report (경고 확인)",
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 36,
+      "type": "PreviewImage",
+      "pos": [
+        2881.298635864258,
+        130
+      ],
+      "size": [
+        140,
+        26
+      ],
+      "flags": {},
+      "order": 36,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "이미지",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 136
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "title": "고른 프레임 (정리 전, 원본 해상도)",
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      }
+    },
+    {
+      "id": 40,
+      "type": "UnetLoaderGGUF",
+      "pos": [
+        100,
+        1774
+      ],
+      "size": [
+        270,
+        58
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "unet_name",
+          "name": "unet_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "unet_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "모델",
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            137
+          ]
+        }
+      ],
+      "title": "Wan 고노이즈 (GGUF)",
+      "properties": {
+        "Node name for S&R": "UnetLoaderGGUF"
+      },
+      "widgets_values": [
+        "Wan2.2-I2V-A14B-HighNoise-Q4_K_M.gguf"
+      ],
+      "widgets_values_named": {
+        "unet_name": "Wan2.2-I2V-A14B-HighNoise-Q4_K_M.gguf"
+      }
+    },
+    {
+      "id": 41,
+      "type": "UnetLoaderGGUF",
+      "pos": [
+        100,
+        1962
+      ],
+      "size": [
+        270,
+        58
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "unet_name",
+          "name": "unet_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "unet_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "모델",
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            138
+          ]
+        }
+      ],
+      "title": "Wan 저노이즈 (GGUF)",
+      "properties": {
+        "Node name for S&R": "UnetLoaderGGUF"
+      },
+      "widgets_values": [
+        "Wan2.2-I2V-A14B-LowNoise-Q4_K_M.gguf"
+      ],
+      "widgets_values_named": {
+        "unet_name": "Wan2.2-I2V-A14B-LowNoise-Q4_K_M.gguf"
+      }
+    },
+    {
+      "id": 42,
+      "type": "LoraLoaderModelOnly",
+      "pos": [
+        600,
+        630
+      ],
+      "size": [
+        270,
+        82
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "모델",
+          "name": "model",
+          "type": "MODEL",
+          "link": 137
+        },
+        {
+          "localized_name": "LoRA 이름",
+          "name": "lora_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "모델 강도",
+          "name": "strength_model",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_model"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "모델",
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            139
+          ]
+        }
+      ],
+      "title": "4단계 LoRA 고노이즈",
+      "properties": {
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "widgets_values": [
+        "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+        1
+      ],
+      "widgets_values_named": {
+        "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+        "strength_model": 1
+      }
+    },
+    {
+      "id": 43,
+      "type": "LoraLoaderModelOnly",
+      "pos": [
+        600,
+        842
+      ],
+      "size": [
+        270,
+        82
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "모델",
+          "name": "model",
+          "type": "MODEL",
+          "link": 138
+        },
+        {
+          "localized_name": "LoRA 이름",
+          "name": "lora_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "모델 강도",
+          "name": "strength_model",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_model"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "모델",
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            140
+          ]
+        }
+      ],
+      "title": "4단계 LoRA 저노이즈",
+      "properties": {
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "widgets_values": [
+        "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+        1
+      ],
+      "widgets_values_named": {
+        "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+        "strength_model": 1
+      }
+    },
+    {
+      "id": 44,
+      "type": "ModelSamplingSD3",
+      "pos": [
+        1100,
+        538
+      ],
+      "size": [
+        270,
+        58
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "모델",
+          "name": "model",
+          "type": "MODEL",
+          "link": 139
+        },
+        {
+          "localized_name": "시프트",
+          "name": "shift",
+          "type": "FLOAT",
+          "widget": {
+            "name": "shift"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "모델",
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            153,
+            173,
+            193,
+            213
+          ]
+        }
+      ],
+      "title": "shift 고노이즈",
+      "properties": {
+        "Node name for S&R": "ModelSamplingSD3"
+      },
+      "widgets_values": [
+        5
+      ],
+      "widgets_values_named": {
+        "shift": 5
+      }
+    },
+    {
+      "id": 45,
+      "type": "ModelSamplingSD3",
+      "pos": [
+        1100,
+        726
+      ],
+      "size": [
+        270,
+        58
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "모델",
+          "name": "model",
+          "type": "MODEL",
+          "link": 140
+        },
+        {
+          "localized_name": "시프트",
+          "name": "shift",
+          "type": "FLOAT",
+          "widget": {
+            "name": "shift"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "모델",
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            158,
+            178,
+            198,
+            218
+          ]
+        }
+      ],
+      "title": "shift 저노이즈",
+      "properties": {
+        "Node name for S&R": "ModelSamplingSD3"
+      },
+      "widgets_values": [
+        5
+      ],
+      "widgets_values_named": {
+        "shift": 5
+      }
+    },
+    {
+      "id": 46,
+      "type": "CLIPLoader",
+      "pos": [
+        100,
+        2150
+      ],
+      "size": [
+        270,
+        106
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "CLIP 파일명",
+          "name": "clip_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "clip_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "유형",
+          "name": "type",
+          "type": "COMBO",
+          "widget": {
+            "name": "type"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "장치",
+          "name": "device",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "device"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "CLIP",
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            142,
+            144
+          ]
+        }
+      ],
+      "title": "텍스트 인코더",
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "widgets_values": [
+        "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+        "wan",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+        "type": "wan",
+        "device": "default"
+      }
+    },
+    {
+      "id": 47,
+      "type": "VAELoader",
+      "pos": [
+        100,
+        2386
+      ],
+      "size": [
+        270,
+        58
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "vae 파일명",
+          "name": "vae_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "vae_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "VAE",
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            147,
+            164,
+            167,
+            184,
+            187,
+            204,
+            207,
+            224
+          ]
+        }
+      ],
+      "title": "VAE",
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "widgets_values": [
+        "wan_2.1_vae.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "wan_2.1_vae.safetensors"
+      }
+    },
+    {
+      "id": 48,
+      "type": "CLIPTextEncode",
+      "pos": [
+        600,
+        1054
+      ],
+      "size": [
+        400,
+        200
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "link": 142
+        },
+        {
+          "localized_name": "프롬프트 텍스트",
+          "name": "text",
+          "type": "STRING",
+          "widget": {
+            "name": "text"
+          },
+          "link": 141
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "조건",
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            145,
+            165,
+            185,
+            205
+          ]
+        }
+      ],
+      "title": "프롬프트 (긍정)",
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        ""
+      ],
+      "widgets_values_named": {
+        "text": ""
+      }
+    },
+    {
+      "id": 49,
+      "type": "CLIPTextEncode",
+      "pos": [
+        600,
+        1384
+      ],
+      "size": [
+        400,
+        200
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "link": 144
+        },
+        {
+          "localized_name": "프롬프트 텍스트",
+          "name": "text",
+          "type": "STRING",
+          "widget": {
+            "name": "text"
+          },
+          "link": 143
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "조건",
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            146,
+            166,
+            186,
+            206
+          ]
+        }
+      ],
+      "title": "프롬프트 (부정)",
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        ""
+      ],
+      "widgets_values_named": {
+        "text": ""
+      }
+    },
+    {
+      "id": 50,
+      "type": "WanFirstLastFrameToVideo",
+      "pos": [
+        1100,
+        914
+      ],
+      "size": [
+        307.1912139892578,
+        250
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 145
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 146
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 147
+        },
+        {
+          "localized_name": "clip 비전 시작 이미지",
+          "name": "clip_vision_start_image",
+          "shape": 7,
+          "type": "CLIP_VISION_OUTPUT",
+          "link": null
+        },
+        {
+          "localized_name": "clip 비전 종료 이미지",
+          "name": "clip_vision_end_image",
+          "shape": 7,
+          "type": "CLIP_VISION_OUTPUT",
+          "link": null
+        },
+        {
+          "localized_name": "시작 이미지",
+          "name": "start_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 151
+        },
+        {
+          "localized_name": "종료 이미지",
+          "name": "end_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 152
+        },
+        {
+          "localized_name": "너비",
+          "name": "width",
+          "type": "INT",
+          "widget": {
+            "name": "width"
+          },
+          "link": 148
+        },
+        {
+          "localized_name": "높이",
+          "name": "height",
+          "type": "INT",
+          "widget": {
+            "name": "height"
+          },
+          "link": 149
+        },
+        {
+          "localized_name": "길이",
+          "name": "length",
+          "type": "INT",
+          "widget": {
+            "name": "length"
+          },
+          "link": 150
+        },
+        {
+          "localized_name": "배치 크기",
+          "name": "batch_size",
+          "type": "INT",
+          "widget": {
+            "name": "batch_size"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [
+            156,
+            161
+          ]
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "links": [
+            157,
+            162
+          ]
+        },
+        {
+          "localized_name": "latent",
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            154
+          ]
+        }
+      ],
+      "title": "구간 1 첫·끝 프레임",
+      "properties": {
+        "Node name for S&R": "WanFirstLastFrameToVideo"
+      },
+      "widgets_values": [
+        832,
+        480,
+        81,
+        1
+      ],
+      "widgets_values_named": {
+        "width": 832,
+        "height": 480,
+        "length": 81,
+        "batch_size": 1
+      }
+    },
+    {
+      "id": 51,
+      "type": "KSamplerAdvanced",
+      "pos": [
+        1507.191213989258,
+        130
+      ],
+      "size": [
+        270,
+        334
+      ],
+      "flags": {},
+      "order": 23,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "모델",
+          "name": "model",
+          "type": "MODEL",
+          "link": 153
+        },
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 156
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 157
+        },
+        {
+          "localized_name": "잠재 데이터",
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 154
+        },
+        {
+          "localized_name": "노이즈 추가",
+          "name": "add_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "add_noise"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "노이즈 시드",
+          "name": "noise_seed",
+          "type": "INT",
+          "widget": {
+            "name": "noise_seed"
+          },
+          "link": 155
+        },
+        {
+          "localized_name": "스텝 수",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cfg",
+          "name": "cfg",
+          "type": "FLOAT",
+          "widget": {
+            "name": "cfg"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "샘플러 이름",
+          "name": "sampler_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "스케줄러",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "시작 스텝",
+          "name": "start_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "start_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "종료 스텝",
+          "name": "end_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "end_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "잔여 노이즈 반환",
+          "name": "return_with_leftover_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "return_with_leftover_noise"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            159
+          ]
+        }
+      ],
+      "title": "구간 1 고노이즈",
+      "properties": {
+        "Node name for S&R": "KSamplerAdvanced"
+      },
+      "widgets_values": [
+        "enable",
+        0,
+        "fixed",
+        4,
+        1,
+        "euler",
+        "simple",
+        0,
+        2,
+        "enable"
+      ],
+      "widgets_values_named": {
+        "add_noise": "enable",
+        "noise_seed": 0,
+        "control_after_generate": "fixed",
+        "steps": 4,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 0,
+        "end_at_step": 2,
+        "return_with_leftover_noise": "enable"
+      }
+    },
+    {
+      "id": 52,
+      "type": "KSamplerAdvanced",
+      "pos": [
+        1877.191213989258,
+        130
+      ],
+      "size": [
+        270,
+        334
+      ],
+      "flags": {},
+      "order": 27,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "모델",
+          "name": "model",
+          "type": "MODEL",
+          "link": 158
+        },
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 161
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 162
+        },
+        {
+          "localized_name": "잠재 데이터",
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 159
+        },
+        {
+          "localized_name": "노이즈 추가",
+          "name": "add_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "add_noise"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "노이즈 시드",
+          "name": "noise_seed",
+          "type": "INT",
+          "widget": {
+            "name": "noise_seed"
+          },
+          "link": 160
+        },
+        {
+          "localized_name": "스텝 수",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cfg",
+          "name": "cfg",
+          "type": "FLOAT",
+          "widget": {
+            "name": "cfg"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "샘플러 이름",
+          "name": "sampler_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "스케줄러",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "시작 스텝",
+          "name": "start_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "start_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "종료 스텝",
+          "name": "end_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "end_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "잔여 노이즈 반환",
+          "name": "return_with_leftover_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "return_with_leftover_noise"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            163
+          ]
+        }
+      ],
+      "title": "구간 1 저노이즈",
+      "properties": {
+        "Node name for S&R": "KSamplerAdvanced"
+      },
+      "widgets_values": [
+        "disable",
+        0,
+        "fixed",
+        4,
+        1,
+        "euler",
+        "simple",
+        2,
+        10000,
+        "disable"
+      ],
+      "widgets_values_named": {
+        "add_noise": "disable",
+        "noise_seed": 0,
+        "control_after_generate": "fixed",
+        "steps": 4,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 2,
+        "end_at_step": 10000,
+        "return_with_leftover_noise": "disable"
+      }
+    },
+    {
+      "id": 53,
+      "type": "VAEDecode",
+      "pos": [
+        2247.191213989258,
+        130
+      ],
+      "size": [
+        140,
+        46
+      ],
+      "flags": {},
+      "order": 31,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "samples",
+          "type": "LATENT",
+          "link": 163
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 164
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "이미지",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            119
+          ]
+        }
+      ],
+      "title": "구간 1 디코드",
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      }
+    },
+    {
+      "id": 60,
+      "type": "WanFirstLastFrameToVideo",
+      "pos": [
+        1100,
+        1294
+      ],
+      "size": [
+        307.1912139892578,
+        250
+      ],
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 165
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 166
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 167
+        },
+        {
+          "localized_name": "clip 비전 시작 이미지",
+          "name": "clip_vision_start_image",
+          "shape": 7,
+          "type": "CLIP_VISION_OUTPUT",
+          "link": null
+        },
+        {
+          "localized_name": "clip 비전 종료 이미지",
+          "name": "clip_vision_end_image",
+          "shape": 7,
+          "type": "CLIP_VISION_OUTPUT",
+          "link": null
+        },
+        {
+          "localized_name": "시작 이미지",
+          "name": "start_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 171
+        },
+        {
+          "localized_name": "종료 이미지",
+          "name": "end_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 172
+        },
+        {
+          "localized_name": "너비",
+          "name": "width",
+          "type": "INT",
+          "widget": {
+            "name": "width"
+          },
+          "link": 168
+        },
+        {
+          "localized_name": "높이",
+          "name": "height",
+          "type": "INT",
+          "widget": {
+            "name": "height"
+          },
+          "link": 169
+        },
+        {
+          "localized_name": "길이",
+          "name": "length",
+          "type": "INT",
+          "widget": {
+            "name": "length"
+          },
+          "link": 170
+        },
+        {
+          "localized_name": "배치 크기",
+          "name": "batch_size",
+          "type": "INT",
+          "widget": {
+            "name": "batch_size"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [
+            176,
+            181
+          ]
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "links": [
+            177,
+            182
+          ]
+        },
+        {
+          "localized_name": "latent",
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            174
+          ]
+        }
+      ],
+      "title": "구간 2 첫·끝 프레임",
+      "properties": {
+        "Node name for S&R": "WanFirstLastFrameToVideo"
+      },
+      "widgets_values": [
+        832,
+        480,
+        81,
+        1
+      ],
+      "widgets_values_named": {
+        "width": 832,
+        "height": 480,
+        "length": 81,
+        "batch_size": 1
+      }
+    },
+    {
+      "id": 61,
+      "type": "KSamplerAdvanced",
+      "pos": [
+        1507.191213989258,
+        594
+      ],
+      "size": [
+        270,
+        334
+      ],
+      "flags": {},
+      "order": 24,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "모델",
+          "name": "model",
+          "type": "MODEL",
+          "link": 173
+        },
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 176
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 177
+        },
+        {
+          "localized_name": "잠재 데이터",
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 174
+        },
+        {
+          "localized_name": "노이즈 추가",
+          "name": "add_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "add_noise"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "노이즈 시드",
+          "name": "noise_seed",
+          "type": "INT",
+          "widget": {
+            "name": "noise_seed"
+          },
+          "link": 175
+        },
+        {
+          "localized_name": "스텝 수",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cfg",
+          "name": "cfg",
+          "type": "FLOAT",
+          "widget": {
+            "name": "cfg"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "샘플러 이름",
+          "name": "sampler_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "스케줄러",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "시작 스텝",
+          "name": "start_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "start_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "종료 스텝",
+          "name": "end_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "end_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "잔여 노이즈 반환",
+          "name": "return_with_leftover_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "return_with_leftover_noise"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            179
+          ]
+        }
+      ],
+      "title": "구간 2 고노이즈",
+      "properties": {
+        "Node name for S&R": "KSamplerAdvanced"
+      },
+      "widgets_values": [
+        "enable",
+        0,
+        "fixed",
+        4,
+        1,
+        "euler",
+        "simple",
+        0,
+        2,
+        "enable"
+      ],
+      "widgets_values_named": {
+        "add_noise": "enable",
+        "noise_seed": 0,
+        "control_after_generate": "fixed",
+        "steps": 4,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 0,
+        "end_at_step": 2,
+        "return_with_leftover_noise": "enable"
+      }
+    },
+    {
+      "id": 62,
+      "type": "KSamplerAdvanced",
+      "pos": [
+        1877.191213989258,
+        594
+      ],
+      "size": [
+        270,
+        334
+      ],
+      "flags": {},
+      "order": 28,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "모델",
+          "name": "model",
+          "type": "MODEL",
+          "link": 178
+        },
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 181
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 182
+        },
+        {
+          "localized_name": "잠재 데이터",
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 179
+        },
+        {
+          "localized_name": "노이즈 추가",
+          "name": "add_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "add_noise"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "노이즈 시드",
+          "name": "noise_seed",
+          "type": "INT",
+          "widget": {
+            "name": "noise_seed"
+          },
+          "link": 180
+        },
+        {
+          "localized_name": "스텝 수",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cfg",
+          "name": "cfg",
+          "type": "FLOAT",
+          "widget": {
+            "name": "cfg"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "샘플러 이름",
+          "name": "sampler_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "스케줄러",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "시작 스텝",
+          "name": "start_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "start_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "종료 스텝",
+          "name": "end_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "end_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "잔여 노이즈 반환",
+          "name": "return_with_leftover_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "return_with_leftover_noise"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            183
+          ]
+        }
+      ],
+      "title": "구간 2 저노이즈",
+      "properties": {
+        "Node name for S&R": "KSamplerAdvanced"
+      },
+      "widgets_values": [
+        "disable",
+        0,
+        "fixed",
+        4,
+        1,
+        "euler",
+        "simple",
+        2,
+        10000,
+        "disable"
+      ],
+      "widgets_values_named": {
+        "add_noise": "disable",
+        "noise_seed": 0,
+        "control_after_generate": "fixed",
+        "steps": 4,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 2,
+        "end_at_step": 10000,
+        "return_with_leftover_noise": "disable"
+      }
+    },
+    {
+      "id": 63,
+      "type": "VAEDecode",
+      "pos": [
+        2247.191213989258,
+        306
+      ],
+      "size": [
+        140,
+        46
+      ],
+      "flags": {},
+      "order": 32,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "samples",
+          "type": "LATENT",
+          "link": 183
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 184
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "이미지",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            120
+          ]
+        }
+      ],
+      "title": "구간 2 디코드",
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      }
+    },
+    {
+      "id": 70,
+      "type": "WanFirstLastFrameToVideo",
+      "pos": [
+        1100,
+        1674
+      ],
+      "size": [
+        307.1912139892578,
+        250
+      ],
+      "flags": {},
+      "order": 21,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 185
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 186
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 187
+        },
+        {
+          "localized_name": "clip 비전 시작 이미지",
+          "name": "clip_vision_start_image",
+          "shape": 7,
+          "type": "CLIP_VISION_OUTPUT",
+          "link": null
+        },
+        {
+          "localized_name": "clip 비전 종료 이미지",
+          "name": "clip_vision_end_image",
+          "shape": 7,
+          "type": "CLIP_VISION_OUTPUT",
+          "link": null
+        },
+        {
+          "localized_name": "시작 이미지",
+          "name": "start_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 191
+        },
+        {
+          "localized_name": "종료 이미지",
+          "name": "end_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 192
+        },
+        {
+          "localized_name": "너비",
+          "name": "width",
+          "type": "INT",
+          "widget": {
+            "name": "width"
+          },
+          "link": 188
+        },
+        {
+          "localized_name": "높이",
+          "name": "height",
+          "type": "INT",
+          "widget": {
+            "name": "height"
+          },
+          "link": 189
+        },
+        {
+          "localized_name": "길이",
+          "name": "length",
+          "type": "INT",
+          "widget": {
+            "name": "length"
+          },
+          "link": 190
+        },
+        {
+          "localized_name": "배치 크기",
+          "name": "batch_size",
+          "type": "INT",
+          "widget": {
+            "name": "batch_size"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [
+            196,
+            201
+          ]
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "links": [
+            197,
+            202
+          ]
+        },
+        {
+          "localized_name": "latent",
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            194
+          ]
+        }
+      ],
+      "title": "구간 3 첫·끝 프레임",
+      "properties": {
+        "Node name for S&R": "WanFirstLastFrameToVideo"
+      },
+      "widgets_values": [
+        832,
+        480,
+        81,
+        1
+      ],
+      "widgets_values_named": {
+        "width": 832,
+        "height": 480,
+        "length": 81,
+        "batch_size": 1
+      }
+    },
+    {
+      "id": 71,
+      "type": "KSamplerAdvanced",
+      "pos": [
+        1507.191213989258,
+        1058
+      ],
+      "size": [
+        270,
+        334
+      ],
+      "flags": {},
+      "order": 25,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "모델",
+          "name": "model",
+          "type": "MODEL",
+          "link": 193
+        },
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 196
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 197
+        },
+        {
+          "localized_name": "잠재 데이터",
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 194
+        },
+        {
+          "localized_name": "노이즈 추가",
+          "name": "add_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "add_noise"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "노이즈 시드",
+          "name": "noise_seed",
+          "type": "INT",
+          "widget": {
+            "name": "noise_seed"
+          },
+          "link": 195
+        },
+        {
+          "localized_name": "스텝 수",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cfg",
+          "name": "cfg",
+          "type": "FLOAT",
+          "widget": {
+            "name": "cfg"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "샘플러 이름",
+          "name": "sampler_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "스케줄러",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "시작 스텝",
+          "name": "start_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "start_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "종료 스텝",
+          "name": "end_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "end_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "잔여 노이즈 반환",
+          "name": "return_with_leftover_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "return_with_leftover_noise"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            199
+          ]
+        }
+      ],
+      "title": "구간 3 고노이즈",
+      "properties": {
+        "Node name for S&R": "KSamplerAdvanced"
+      },
+      "widgets_values": [
+        "enable",
+        0,
+        "fixed",
+        4,
+        1,
+        "euler",
+        "simple",
+        0,
+        2,
+        "enable"
+      ],
+      "widgets_values_named": {
+        "add_noise": "enable",
+        "noise_seed": 0,
+        "control_after_generate": "fixed",
+        "steps": 4,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 0,
+        "end_at_step": 2,
+        "return_with_leftover_noise": "enable"
+      }
+    },
+    {
+      "id": 72,
+      "type": "KSamplerAdvanced",
+      "pos": [
+        1877.191213989258,
+        1058
+      ],
+      "size": [
+        270,
+        334
+      ],
+      "flags": {},
+      "order": 29,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "모델",
+          "name": "model",
+          "type": "MODEL",
+          "link": 198
+        },
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 201
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 202
+        },
+        {
+          "localized_name": "잠재 데이터",
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 199
+        },
+        {
+          "localized_name": "노이즈 추가",
+          "name": "add_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "add_noise"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "노이즈 시드",
+          "name": "noise_seed",
+          "type": "INT",
+          "widget": {
+            "name": "noise_seed"
+          },
+          "link": 200
+        },
+        {
+          "localized_name": "스텝 수",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cfg",
+          "name": "cfg",
+          "type": "FLOAT",
+          "widget": {
+            "name": "cfg"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "샘플러 이름",
+          "name": "sampler_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "스케줄러",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "시작 스텝",
+          "name": "start_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "start_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "종료 스텝",
+          "name": "end_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "end_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "잔여 노이즈 반환",
+          "name": "return_with_leftover_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "return_with_leftover_noise"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            203
+          ]
+        }
+      ],
+      "title": "구간 3 저노이즈",
+      "properties": {
+        "Node name for S&R": "KSamplerAdvanced"
+      },
+      "widgets_values": [
+        "disable",
+        0,
+        "fixed",
+        4,
+        1,
+        "euler",
+        "simple",
+        2,
+        10000,
+        "disable"
+      ],
+      "widgets_values_named": {
+        "add_noise": "disable",
+        "noise_seed": 0,
+        "control_after_generate": "fixed",
+        "steps": 4,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 2,
+        "end_at_step": 10000,
+        "return_with_leftover_noise": "disable"
+      }
+    },
+    {
+      "id": 73,
+      "type": "VAEDecode",
+      "pos": [
+        2247.191213989258,
+        482
+      ],
+      "size": [
+        140,
+        46
+      ],
+      "flags": {},
+      "order": 33,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "samples",
+          "type": "LATENT",
+          "link": 203
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 204
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "이미지",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            121
+          ]
+        }
+      ],
+      "title": "구간 3 디코드",
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      }
+    },
+    {
+      "id": 80,
+      "type": "WanFirstLastFrameToVideo",
+      "pos": [
+        1100,
+        2054
+      ],
+      "size": [
+        307.1912139892578,
+        250
+      ],
+      "flags": {},
+      "order": 22,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 205
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 206
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 207
+        },
+        {
+          "localized_name": "clip 비전 시작 이미지",
+          "name": "clip_vision_start_image",
+          "shape": 7,
+          "type": "CLIP_VISION_OUTPUT",
+          "link": null
+        },
+        {
+          "localized_name": "clip 비전 종료 이미지",
+          "name": "clip_vision_end_image",
+          "shape": 7,
+          "type": "CLIP_VISION_OUTPUT",
+          "link": null
+        },
+        {
+          "localized_name": "시작 이미지",
+          "name": "start_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 211
+        },
+        {
+          "localized_name": "종료 이미지",
+          "name": "end_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 212
+        },
+        {
+          "localized_name": "너비",
+          "name": "width",
+          "type": "INT",
+          "widget": {
+            "name": "width"
+          },
+          "link": 208
+        },
+        {
+          "localized_name": "높이",
+          "name": "height",
+          "type": "INT",
+          "widget": {
+            "name": "height"
+          },
+          "link": 209
+        },
+        {
+          "localized_name": "길이",
+          "name": "length",
+          "type": "INT",
+          "widget": {
+            "name": "length"
+          },
+          "link": 210
+        },
+        {
+          "localized_name": "배치 크기",
+          "name": "batch_size",
+          "type": "INT",
+          "widget": {
+            "name": "batch_size"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [
+            216,
+            221
+          ]
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "links": [
+            217,
+            222
+          ]
+        },
+        {
+          "localized_name": "latent",
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            214
+          ]
+        }
+      ],
+      "title": "구간 4 첫·끝 프레임",
+      "properties": {
+        "Node name for S&R": "WanFirstLastFrameToVideo"
+      },
+      "widgets_values": [
+        832,
+        480,
+        81,
+        1
+      ],
+      "widgets_values_named": {
+        "width": 832,
+        "height": 480,
+        "length": 81,
+        "batch_size": 1
+      }
+    },
+    {
+      "id": 81,
+      "type": "KSamplerAdvanced",
+      "pos": [
+        1507.191213989258,
+        1522
+      ],
+      "size": [
+        270,
+        334
+      ],
+      "flags": {},
+      "order": 26,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "모델",
+          "name": "model",
+          "type": "MODEL",
+          "link": 213
+        },
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 216
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 217
+        },
+        {
+          "localized_name": "잠재 데이터",
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 214
+        },
+        {
+          "localized_name": "노이즈 추가",
+          "name": "add_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "add_noise"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "노이즈 시드",
+          "name": "noise_seed",
+          "type": "INT",
+          "widget": {
+            "name": "noise_seed"
+          },
+          "link": 215
+        },
+        {
+          "localized_name": "스텝 수",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cfg",
+          "name": "cfg",
+          "type": "FLOAT",
+          "widget": {
+            "name": "cfg"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "샘플러 이름",
+          "name": "sampler_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "스케줄러",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "시작 스텝",
+          "name": "start_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "start_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "종료 스텝",
+          "name": "end_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "end_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "잔여 노이즈 반환",
+          "name": "return_with_leftover_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "return_with_leftover_noise"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            219
+          ]
+        }
+      ],
+      "title": "구간 4 고노이즈",
+      "properties": {
+        "Node name for S&R": "KSamplerAdvanced"
+      },
+      "widgets_values": [
+        "enable",
+        0,
+        "fixed",
+        4,
+        1,
+        "euler",
+        "simple",
+        0,
+        2,
+        "enable"
+      ],
+      "widgets_values_named": {
+        "add_noise": "enable",
+        "noise_seed": 0,
+        "control_after_generate": "fixed",
+        "steps": 4,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 0,
+        "end_at_step": 2,
+        "return_with_leftover_noise": "enable"
+      }
+    },
+    {
+      "id": 82,
+      "type": "KSamplerAdvanced",
+      "pos": [
+        1877.191213989258,
+        1522
+      ],
+      "size": [
+        270,
+        334
+      ],
+      "flags": {},
+      "order": 30,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "모델",
+          "name": "model",
+          "type": "MODEL",
+          "link": 218
+        },
+        {
+          "localized_name": "긍정 조건",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 221
+        },
+        {
+          "localized_name": "부정 조건",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 222
+        },
+        {
+          "localized_name": "잠재 데이터",
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 219
+        },
+        {
+          "localized_name": "노이즈 추가",
+          "name": "add_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "add_noise"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "노이즈 시드",
+          "name": "noise_seed",
+          "type": "INT",
+          "widget": {
+            "name": "noise_seed"
+          },
+          "link": 220
+        },
+        {
+          "localized_name": "스텝 수",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cfg",
+          "name": "cfg",
+          "type": "FLOAT",
+          "widget": {
+            "name": "cfg"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "샘플러 이름",
+          "name": "sampler_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "스케줄러",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "시작 스텝",
+          "name": "start_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "start_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "종료 스텝",
+          "name": "end_at_step",
+          "type": "INT",
+          "widget": {
+            "name": "end_at_step"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "잔여 노이즈 반환",
+          "name": "return_with_leftover_noise",
+          "type": "COMBO",
+          "widget": {
+            "name": "return_with_leftover_noise"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            223
+          ]
+        }
+      ],
+      "title": "구간 4 저노이즈",
+      "properties": {
+        "Node name for S&R": "KSamplerAdvanced"
+      },
+      "widgets_values": [
+        "disable",
+        0,
+        "fixed",
+        4,
+        1,
+        "euler",
+        "simple",
+        2,
+        10000,
+        "disable"
+      ],
+      "widgets_values_named": {
+        "add_noise": "disable",
+        "noise_seed": 0,
+        "control_after_generate": "fixed",
+        "steps": 4,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 2,
+        "end_at_step": 10000,
+        "return_with_leftover_noise": "disable"
+      }
+    },
+    {
+      "id": 83,
+      "type": "VAEDecode",
+      "pos": [
+        2247.191213989258,
+        658
+      ],
+      "size": [
+        140,
+        46
+      ],
+      "flags": {},
+      "order": 34,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "samples",
+          "type": "LATENT",
+          "link": 223
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 224
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "이미지",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            122
+          ]
+        }
+      ],
+      "title": "구간 4 디코드",
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      }
+    },
+    {
+      "id": 37,
+      "type": "PixelOEPixelize+",
+      "pos": [
+        2881.298635864258,
+        700
+      ],
+      "size": [
+        270,
+        178
+      ],
+      "flags": {},
+      "order": 40,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 225
+        },
+        {
+          "localized_name": "downscale_mode",
+          "name": "downscale_mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "downscale_mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "target_size",
+          "name": "target_size",
+          "type": "INT",
+          "widget": {
+            "name": "target_size"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "patch_size",
+          "name": "patch_size",
+          "type": "INT",
+          "widget": {
+            "name": "patch_size"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "thickness",
+          "name": "thickness",
+          "type": "INT",
+          "widget": {
+            "name": "thickness"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "color_matching",
+          "name": "color_matching",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "color_matching"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "upscale",
+          "name": "upscale",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "upscale"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            226
+          ]
+        }
+      ],
+      "title": "다운스케일 (Pixelize)",
+      "properties": {
+        "Node name for S&R": "PixelOEPixelize+"
+      },
+      "widgets_values": [
+        "contrast",
+        64,
+        16,
+        1,
+        true,
+        false
+      ],
+      "widgets_values_named": {
+        "downscale_mode": "contrast",
+        "target_size": 64,
+        "patch_size": 16,
+        "thickness": 1,
+        "color_matching": true,
+        "upscale": false
+      }
+    },
+    {
+      "id": 38,
+      "type": "SpriteForgeDownscaled",
+      "pos": [
+        3251.298635864258,
+        700
+      ],
+      "size": [
+        270,
+        78
+      ],
+      "flags": {},
+      "order": 41,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "spec",
+          "name": "spec",
+          "type": "SF_SPEC",
+          "link": 227
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 226
+        },
+        {
+          "localized_name": "tidy",
+          "name": "tidy",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "tidy"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "frames",
+          "name": "frames",
+          "type": "SF_FRAMES",
+          "links": [
+            228
+          ]
+        },
+        {
+          "localized_name": "preview",
+          "name": "preview",
+          "type": "IMAGE",
+          "links": [
+            229
+          ]
+        }
+      ],
+      "title": "축소 정리",
+      "properties": {
+        "Node name for S&R": "SpriteForgeDownscaled"
+      },
+      "widgets_values": [
+        true
+      ],
+      "widgets_values_named": {
+        "tidy": true
+      }
+    },
+    {
+      "id": 39,
+      "type": "PreviewImage",
+      "pos": [
+        3621.298635864258,
+        700
+      ],
+      "size": [
+        140,
+        26
+      ],
+      "flags": {},
+      "order": 42,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "이미지",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 229
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "title": "축소 결과 ×4",
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      }
+    }
+  ],
+  "links": [
+    [
+      113,
+      1,
+      0,
+      10,
+      0,
+      "SF_KEYFRAME"
+    ],
+    [
+      114,
+      2,
+      0,
+      10,
+      1,
+      "SF_KEYFRAME"
+    ],
+    [
+      115,
+      3,
+      0,
+      10,
+      2,
+      "SF_KEYFRAME"
+    ],
+    [
+      116,
+      4,
+      0,
+      10,
+      3,
+      "SF_KEYFRAME"
+    ],
+    [
+      117,
+      5,
+      0,
+      10,
+      4,
+      "SF_KEYFRAME"
+    ],
+    [
+      118,
+      10,
+      0,
+      30,
+      0,
+      "SF_SPEC"
+    ],
+    [
+      119,
+      53,
+      0,
+      30,
+      1,
+      "IMAGE"
+    ],
+    [
+      120,
+      63,
+      0,
+      30,
+      2,
+      "IMAGE"
+    ],
+    [
+      121,
+      73,
+      0,
+      30,
+      3,
+      "IMAGE"
+    ],
+    [
+      122,
+      83,
+      0,
+      30,
+      4,
+      "IMAGE"
+    ],
+    [
+      123,
+      10,
+      0,
+      31,
+      0,
+      "SF_SPEC"
+    ],
+    [
+      124,
+      30,
+      0,
+      31,
+      1,
+      "IMAGE"
+    ],
+    [
+      125,
+      30,
+      2,
+      31,
+      2,
+      "STRING"
+    ],
+    [
+      126,
+      10,
+      0,
+      32,
+      0,
+      "SF_SPEC"
+    ],
+    [
+      128,
+      30,
+      0,
+      32,
+      2,
+      "IMAGE"
+    ],
+    [
+      129,
+      30,
+      1,
+      32,
+      3,
+      "IMAGE"
+    ],
+    [
+      130,
+      30,
+      2,
+      32,
+      4,
+      "STRING"
+    ],
+    [
+      131,
+      31,
+      2,
+      32,
+      5,
+      "STRING"
+    ],
+    [
+      132,
+      11,
+      7,
+      32,
+      6,
+      "STRING"
+    ],
+    [
+      133,
+      10,
+      11,
+      33,
+      0,
+      "IMAGE"
+    ],
+    [
+      134,
+      31,
+      1,
+      34,
+      0,
+      "IMAGE"
+    ],
+    [
+      135,
+      10,
+      12,
+      35,
+      0,
+      "STRING"
+    ],
+    [
+      136,
+      30,
+      0,
+      36,
+      0,
+      "IMAGE"
+    ],
+    [
+      137,
+      40,
+      0,
+      42,
+      0,
+      "MODEL"
+    ],
+    [
+      138,
+      41,
+      0,
+      43,
+      0,
+      "MODEL"
+    ],
+    [
+      139,
+      42,
+      0,
+      44,
+      0,
+      "MODEL"
+    ],
+    [
+      140,
+      43,
+      0,
+      45,
+      0,
+      "MODEL"
+    ],
+    [
+      141,
+      11,
+      0,
+      48,
+      1,
+      "STRING"
+    ],
+    [
+      142,
+      46,
+      0,
+      48,
+      0,
+      "CLIP"
+    ],
+    [
+      143,
+      11,
+      1,
+      49,
+      1,
+      "STRING"
+    ],
+    [
+      144,
+      46,
+      0,
+      49,
+      0,
+      "CLIP"
+    ],
+    [
+      145,
+      48,
+      0,
+      50,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      146,
+      49,
+      0,
+      50,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      147,
+      47,
+      0,
+      50,
+      2,
+      "VAE"
+    ],
+    [
+      148,
+      10,
+      1,
+      50,
+      7,
+      "INT"
+    ],
+    [
+      149,
+      10,
+      2,
+      50,
+      8,
+      "INT"
+    ],
+    [
+      150,
+      11,
+      2,
+      50,
+      9,
+      "INT"
+    ],
+    [
+      151,
+      10,
+      3,
+      50,
+      5,
+      "IMAGE"
+    ],
+    [
+      152,
+      10,
+      4,
+      50,
+      6,
+      "IMAGE"
+    ],
+    [
+      153,
+      44,
+      0,
+      51,
+      0,
+      "MODEL"
+    ],
+    [
+      154,
+      50,
+      2,
+      51,
+      3,
+      "LATENT"
+    ],
+    [
+      155,
+      11,
+      3,
+      51,
+      5,
+      "INT"
+    ],
+    [
+      156,
+      50,
+      0,
+      51,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      157,
+      50,
+      1,
+      51,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      158,
+      45,
+      0,
+      52,
+      0,
+      "MODEL"
+    ],
+    [
+      159,
+      51,
+      0,
+      52,
+      3,
+      "LATENT"
+    ],
+    [
+      160,
+      11,
+      3,
+      52,
+      5,
+      "INT"
+    ],
+    [
+      161,
+      50,
+      0,
+      52,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      162,
+      50,
+      1,
+      52,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      163,
+      52,
+      0,
+      53,
+      0,
+      "LATENT"
+    ],
+    [
+      164,
+      47,
+      0,
+      53,
+      1,
+      "VAE"
+    ],
+    [
+      165,
+      48,
+      0,
+      60,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      166,
+      49,
+      0,
+      60,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      167,
+      47,
+      0,
+      60,
+      2,
+      "VAE"
+    ],
+    [
+      168,
+      10,
+      1,
+      60,
+      7,
+      "INT"
+    ],
+    [
+      169,
+      10,
+      2,
+      60,
+      8,
+      "INT"
+    ],
+    [
+      170,
+      11,
+      2,
+      60,
+      9,
+      "INT"
+    ],
+    [
+      171,
+      10,
+      5,
+      60,
+      5,
+      "IMAGE"
+    ],
+    [
+      172,
+      10,
+      6,
+      60,
+      6,
+      "IMAGE"
+    ],
+    [
+      173,
+      44,
+      0,
+      61,
+      0,
+      "MODEL"
+    ],
+    [
+      174,
+      60,
+      2,
+      61,
+      3,
+      "LATENT"
+    ],
+    [
+      175,
+      11,
+      4,
+      61,
+      5,
+      "INT"
+    ],
+    [
+      176,
+      60,
+      0,
+      61,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      177,
+      60,
+      1,
+      61,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      178,
+      45,
+      0,
+      62,
+      0,
+      "MODEL"
+    ],
+    [
+      179,
+      61,
+      0,
+      62,
+      3,
+      "LATENT"
+    ],
+    [
+      180,
+      11,
+      4,
+      62,
+      5,
+      "INT"
+    ],
+    [
+      181,
+      60,
+      0,
+      62,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      182,
+      60,
+      1,
+      62,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      183,
+      62,
+      0,
+      63,
+      0,
+      "LATENT"
+    ],
+    [
+      184,
+      47,
+      0,
+      63,
+      1,
+      "VAE"
+    ],
+    [
+      185,
+      48,
+      0,
+      70,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      186,
+      49,
+      0,
+      70,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      187,
+      47,
+      0,
+      70,
+      2,
+      "VAE"
+    ],
+    [
+      188,
+      10,
+      1,
+      70,
+      7,
+      "INT"
+    ],
+    [
+      189,
+      10,
+      2,
+      70,
+      8,
+      "INT"
+    ],
+    [
+      190,
+      11,
+      2,
+      70,
+      9,
+      "INT"
+    ],
+    [
+      191,
+      10,
+      7,
+      70,
+      5,
+      "IMAGE"
+    ],
+    [
+      192,
+      10,
+      8,
+      70,
+      6,
+      "IMAGE"
+    ],
+    [
+      193,
+      44,
+      0,
+      71,
+      0,
+      "MODEL"
+    ],
+    [
+      194,
+      70,
+      2,
+      71,
+      3,
+      "LATENT"
+    ],
+    [
+      195,
+      11,
+      5,
+      71,
+      5,
+      "INT"
+    ],
+    [
+      196,
+      70,
+      0,
+      71,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      197,
+      70,
+      1,
+      71,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      198,
+      45,
+      0,
+      72,
+      0,
+      "MODEL"
+    ],
+    [
+      199,
+      71,
+      0,
+      72,
+      3,
+      "LATENT"
+    ],
+    [
+      200,
+      11,
+      5,
+      72,
+      5,
+      "INT"
+    ],
+    [
+      201,
+      70,
+      0,
+      72,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      202,
+      70,
+      1,
+      72,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      203,
+      72,
+      0,
+      73,
+      0,
+      "LATENT"
+    ],
+    [
+      204,
+      47,
+      0,
+      73,
+      1,
+      "VAE"
+    ],
+    [
+      205,
+      48,
+      0,
+      80,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      206,
+      49,
+      0,
+      80,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      207,
+      47,
+      0,
+      80,
+      2,
+      "VAE"
+    ],
+    [
+      208,
+      10,
+      1,
+      80,
+      7,
+      "INT"
+    ],
+    [
+      209,
+      10,
+      2,
+      80,
+      8,
+      "INT"
+    ],
+    [
+      210,
+      11,
+      2,
+      80,
+      9,
+      "INT"
+    ],
+    [
+      211,
+      10,
+      9,
+      80,
+      5,
+      "IMAGE"
+    ],
+    [
+      212,
+      10,
+      10,
+      80,
+      6,
+      "IMAGE"
+    ],
+    [
+      213,
+      44,
+      0,
+      81,
+      0,
+      "MODEL"
+    ],
+    [
+      214,
+      80,
+      2,
+      81,
+      3,
+      "LATENT"
+    ],
+    [
+      215,
+      11,
+      6,
+      81,
+      5,
+      "INT"
+    ],
+    [
+      216,
+      80,
+      0,
+      81,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      217,
+      80,
+      1,
+      81,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      218,
+      45,
+      0,
+      82,
+      0,
+      "MODEL"
+    ],
+    [
+      219,
+      81,
+      0,
+      82,
+      3,
+      "LATENT"
+    ],
+    [
+      220,
+      11,
+      6,
+      82,
+      5,
+      "INT"
+    ],
+    [
+      221,
+      80,
+      0,
+      82,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      222,
+      80,
+      1,
+      82,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      223,
+      82,
+      0,
+      83,
+      0,
+      "LATENT"
+    ],
+    [
+      224,
+      47,
+      0,
+      83,
+      1,
+      "VAE"
+    ],
+    [
+      225,
+      31,
+      3,
+      37,
+      0,
+      "IMAGE"
+    ],
+    [
+      226,
+      37,
+      0,
+      38,
+      1,
+      "IMAGE"
+    ],
+    [
+      227,
+      10,
+      0,
+      38,
+      0,
+      "SF_SPEC"
+    ],
+    [
+      228,
+      38,
+      0,
+      32,
+      1,
+      "SF_FRAMES"
+    ],
+    [
+      229,
+      38,
+      1,
+      39,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.9,
+      "offset": [
+        416,
+        110
+      ]
+    }
+  },
+  "version": 0.4
+}

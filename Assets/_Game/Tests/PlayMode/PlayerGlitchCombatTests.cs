@@ -1977,7 +1977,7 @@ namespace ActionPlatformer.Tests
             Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Hit"), Is.True,
                 "Reaction=" + player.ReactionPresentation.Kind + " progress=" + player.ReactionPresentation.Progress +
                 " direction=" + player.ReactionPresentation.HasDirection + " sprite=" + sprite.sprite.name);
-            Assert.That(sprite.sprite.name, Does.StartWith("hurt_v1_"));
+            Assert.That(sprite.sprite.name, Does.StartWith("hero_hit_"));
             uint version = player.ReactionPresentation.Version;
             yield return new WaitForSecondsRealtime(.04f);
             Assert.That(player.ReactionPresentation.Progress, Is.GreaterThan(.2f));
@@ -2001,7 +2001,7 @@ namespace ActionPlatformer.Tests
             Assert.That(player.ReactionPresentation.Version, Is.GreaterThan(version), "Once protection ends the reaction restarts.");
             Assert.That(player.ReactionPresentation.HasDirection, Is.True);
             Assert.That(player.ReactionPresentation.Direction, Is.EqualTo(Vector2.right));
-            Assert.That(sprite.sprite.name, Does.StartWith("hurt_v1_"));
+            Assert.That(sprite.sprite.name, Does.StartWith("hero_hit_"));
             player.enabled = false; player.enabled = true;
             yield return null; yield return null;
             Assert.That(player.ReactionPresentation.Kind, Is.EqualTo(PlayerReaction.None));
@@ -2034,7 +2034,8 @@ namespace ActionPlatformer.Tests
                 yield return null;
             }
             Assert.That(player.gameObject.activeSelf, Is.False);
-            for (int i = 1; i <= 4; i++) Assert.That(frames, Does.Contain("hurt_v1_" + i.ToString("00")));
+            // Pixel hero death (36 px, 3 keys): the blow, the fall back and the lying pose all show.
+            foreach (int i in new[] { 1, 2, 3 }) Assert.That(frames, Does.Contain("hero_die_" + i.ToString("00")));
             Assert.That(enemy.DamageVersion, Is.Zero);
             player.gameObject.SetActive(true);
             yield return null; yield return Step; yield return null;

@@ -62,6 +62,14 @@ namespace ActionPlatformer.Tests
             Assert.That(visual.GetComponent<Animator>().GetCurrentAnimatorStateInfo(0).IsName(animation), Is.True, animation);
             Assert.That(visual.GetComponent<SpriteRenderer>().sprite.name, Is.EqualTo(sprite));
         }
+        // The sprite keys of a player clip (reaction clips are 1 s long, so a key's time is its progress).
+        private static ObjectReferenceKeyframe[] SpriteKeys(PlayerVisual visual, string clipName)
+        {
+            foreach (var clip in visual.GetComponent<Animator>().runtimeAnimatorController.animationClips)
+                if (clip.name == clipName)
+                    return AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+            Assert.Fail("No clip " + clipName); return null;
+        }
         [TearDown] public void Cleanup()
         {
             for (int i = created.Count - 1; i >= 0; i--) if (created[i] != null) Object.DestroyImmediate(created[i]);
@@ -163,6 +171,28 @@ namespace ActionPlatformer.Tests
             Assert.That(animator.GetCurrentAnimatorStateInfo(0).fullPathHash, Is.EqualTo(lift));
         }
 
+        // Merge of the hero sprites (2026-11-30): the strong strike traces the finisher arc of the swing it plays.
+        [UnityTest] public IEnumerator StrongStrikeTracesTheSwingItPlays()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            var slash = visual.EffectsRoot.Find("Basic attack slash").GetComponent<SpriteRenderer>();
+            var profile = AssetDatabase.LoadAssetAtPath<ActionPlatformer.Presentation.PlayerVfxProfile>("Assets/_Game/Data/Presentation/PlayerVfx.asset");
+            state.StrongDirection = Vector2.right;
+            Attack(state, PlayerAttack.Strong, 1, false, PlayerAttackPhase.Active, .3f);
+            yield return RenderFrame();
+            Assert.That(slash.enabled, Is.True);
+            CollectionAssert.Contains(profile.TrailSlashFrames(PlayerAttack.Side, 0, true), slash.sprite, "the ground finisher arc");
+            Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Ready);
+            yield return RenderFrame();
+            state.StrongDirection = Vector2.up;
+            Attack(state, PlayerAttack.Strong, 1, false, PlayerAttackPhase.Active, .3f);
+            yield return RenderFrame();
+            CollectionAssert.Contains(profile.TrailSlashFrames(PlayerAttack.Lift, 0, true), slash.sprite, "aimed up: the lift's arc");
+        }
+
+        // Every slash traces the hero's own sword trail (2026-11-30): nothing while the blade is drawn back, the whole arc
+        // with the hit, its tail in recovery.
         [UnityTest] public IEnumerator BasicSlashFollowsAttackTimingDirectionAndInterruptions()
         {
             var state = new State(); var visual = Visual(state);
@@ -175,13 +205,17 @@ namespace ActionPlatformer.Tests
                 state.Facing = facing;
                 state.AttackBounds = new Bounds(new Vector3(facing, 2f, 0), Vector3.one);
                 Attack(state, kind, strike, kind == PlayerAttack.Air, PlayerAttackPhase.Windup);
-                yield return RenderFrame(); Assert.That(slash.enabled, Is.True);
+                yield return RenderFrame(); Assert.That(slash.enabled, Is.False, "No slash before the swing.");
                 Attack(state, kind, strike, kind == PlayerAttack.Air, PlayerAttackPhase.Active, .3f);
                 yield return RenderFrame();
                 Assert.That(slash.enabled, Is.True);
                 Assert.That(slash.flipX, Is.EqualTo(facing < 0f));
-                Assert.That(slash.transform.position, Is.EqualTo(visual.transform.position), "Slashes anchor at the player's center.");
-                Assert.That(slash.sprite.name, Does.StartWith("glitch-slash-" + strike + "-"));
+                Assert.That(slash.transform.position, Is.EqualTo(visual.transform.position), "Slashes pivot on the hero's pivot.");
+                // Swings 0.6 s apart restart the alternation: each plays the Attack1 art, so the arc traces its trail.
+                Assert.That(slash.sprite.name, Does.Match("^hero-slash-" + (kind == PlayerAttack.Air ? "air" : "ground") + "1-[0-9]{3}$"));
+                Assert.That(slash.transform.lossyScale.x, Is.EqualTo(1f).Within(1e-4f), "Drawn at its own pixel size.");
+                Assert.That(slash.transform.lossyScale.y, Is.EqualTo(1f).Within(1e-4f));
+                Assert.That(Quaternion.Angle(slash.transform.rotation, Quaternion.identity), Is.LessThan(.01f));
                 Assert.That(slash.flipY, Is.False, "Authored combo direction must not be flipped again by animation alternation.");
                 var colors = new MaterialPropertyBlock(); slash.GetPropertyBlock(colors);
                 Assert.That(colors.GetColor("_PrimaryColor"), Is.EqualTo(Color.white));
@@ -192,11 +226,52 @@ namespace ActionPlatformer.Tests
                 state.AttackPhase = PlayerAttackPhase.Ready;
                 yield return RenderFrame(); Assert.That(slash.enabled, Is.False);
             }
-            Attack(state, PlayerAttack.Lift, 1, false, PlayerAttackPhase.Active);
-            yield return RenderFrame(); Assert.That(slash.enabled, Is.True);
-            Assert.That(slash.sprite.name, Does.StartWith("white_slash_"));
-            Assert.That(slash.transform.position, Is.EqualTo(visual.transform.position));
+            // A quick second swing plays the Attack2 art and traces its trail; the finisher takes the heavier cut of the
+            // trail its art draws.
+            foreach (var kind in new[] { PlayerAttack.Side, PlayerAttack.Air })
+            {
+                string prefix = "hero-slash-" + (kind == PlayerAttack.Air ? "air" : "ground");
+                bool airborne = kind == PlayerAttack.Air;
+                state.AttackPresentation = new PlayerAttackPresentation { Kind = kind, Strike = 1, Airborne = airborne, Version = 900, StartedAt = 50 };
+                state.IsGrounded = !airborne; state.AttackPhase = PlayerAttackPhase.Active;
+                yield return RenderFrame(); Assert.That(slash.sprite.name, Does.Match("^" + prefix + "1-[0-9]{3}$"));
+                state.AttackPresentation = new PlayerAttackPresentation { Kind = kind, Strike = 2, Airborne = airborne, Version = 901, StartedAt = 50.2 };
+                yield return RenderFrame(); Assert.That(slash.sprite.name, Does.Match("^" + prefix + "2-[0-9]{3}$"));
+                state.AttackPresentation = new PlayerAttackPresentation { Kind = kind, Strike = 3, Finisher = true, Airborne = airborne, Version = 902, StartedAt = 50.4 };
+                yield return RenderFrame(); Assert.That(slash.sprite.name, Does.Match("^" + prefix + "1-finisher-[0-9]{3}$"));
+                state.AttackPhase = PlayerAttackPhase.Ready; yield return RenderFrame();
+            }
+            // Lift, emergence and the slam's landing trace their own sprites' trails the same way; the slam draws nothing
+            // while it hovers and dives. A finisher takes the heavier cut.
+            foreach (float facing in new[] { -1f, 1f })
+            foreach (var (special, label) in new[] { (PlayerAttack.Lift, "lift"), (PlayerAttack.Emergence, "emergence"), (PlayerAttack.Slam, "slam") })
+            {
+                state.Facing = facing;
+                Attack(state, special, 1, special == PlayerAttack.Slam, PlayerAttackPhase.Windup);
+                yield return RenderFrame(); Assert.That(slash.enabled, Is.False, special + " before the swing.");
+                if (special == PlayerAttack.Slam)
+                {
+                    Attack(state, special, 1, true, PlayerAttackPhase.Descending, .5f);
+                    yield return RenderFrame(); Assert.That(slash.enabled, Is.False, "The dive draws no slash.");
+                }
+                Attack(state, special, 1, false, PlayerAttackPhase.Active, .3f);
+                yield return RenderFrame();
+                Assert.That(slash.enabled, Is.True, special.ToString());
+                Assert.That(slash.sprite.name, Does.Match("^hero-slash-" + label + "-[0-9]{3}$"));
+                Assert.That(slash.flipX, Is.EqualTo(facing < 0f));
+                Assert.That(slash.transform.position, Is.EqualTo(visual.transform.position));
+                Assert.That(slash.transform.lossyScale.x, Is.EqualTo(1f).Within(1e-4f));
+                Assert.That(Quaternion.Angle(slash.transform.rotation, Quaternion.identity), Is.LessThan(.01f), "No rotated arc any more.");
+                var hit = slash.sprite;
+                Attack(state, special, 1, false, PlayerAttackPhase.Recovery, .5f);
+                yield return RenderFrame(); Assert.That(slash.enabled, Is.True); Assert.That(slash.sprite, Is.Not.EqualTo(hit));
+                var heavy = state.AttackPresentation; heavy.Finisher = true; heavy.Strike = 3; state.AttackPresentation = heavy;
+                yield return RenderFrame(); Assert.That(slash.sprite.name, Does.Match("^hero-slash-" + label + "-finisher-[0-9]{3}$"));
+                state.AttackPhase = PlayerAttackPhase.Ready;
+                yield return RenderFrame(); Assert.That(slash.enabled, Is.False);
+            }
             Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Active);
+            yield return RenderFrame(); Assert.That(slash.enabled, Is.True);
             state.ReactionPresentation = new PlayerReactionPresentation { Kind = PlayerReaction.Hit, Version = 1 };
             yield return RenderFrame(); Assert.That(slash.enabled, Is.False);
             state.ReactionPresentation = default; state.IsUnderground = true;
@@ -338,19 +413,19 @@ namespace ActionPlatformer.Tests
             for (int strike = 1; strike <= 3; strike++)
             {
                 Attack(state, PlayerAttack.Side, strike, false, PlayerAttackPhase.Windup);
-                yield return RenderFrame(); AssertFrame(visual, "Attack1", "attack_v7_punch_02");
+                yield return RenderFrame(); AssertFrame(visual, "Attack1", "hero_smear_ground1_01");
                 Attack(state, PlayerAttack.Side, strike, false, PlayerAttackPhase.Active);
-                yield return RenderFrame(); AssertFrame(visual, "Attack1", "attack_v7_punch_02");
+                yield return RenderFrame(); AssertFrame(visual, "Attack1", "hero_smear_ground1_01");
                 Attack(state, PlayerAttack.Side, strike, false, PlayerAttackPhase.Recovery, .99f);
-                yield return RenderFrame(); AssertFrame(visual, "Attack1", "attack_v7_punch_08");
+                yield return RenderFrame(); AssertFrame(visual, "Attack1", "hero_smear_ground1_04");
                 state.Velocity = new Vector2(8f, -4f);
                 Attack(state, PlayerAttack.Air, strike, true, PlayerAttackPhase.Windup);
-                yield return RenderFrame(); AssertFrame(visual, "AirAttack1", "attack_v7_punch_02");
+                yield return RenderFrame(); AssertFrame(visual, "AirAttack1", "hero_smear_air1_01");
                 Attack(state, PlayerAttack.Air, strike, true, PlayerAttackPhase.Active);
-                yield return RenderFrame(); AssertFrame(visual, "AirAttack1", "attack_v7_punch_02");
+                yield return RenderFrame(); AssertFrame(visual, "AirAttack1", "hero_smear_air1_01");
                 Attack(state, PlayerAttack.Air, strike, true, PlayerAttackPhase.Recovery, .99f);
                 state.IsGrounded = true; // Landing cannot restart the swing as a ground animation.
-                yield return RenderFrame(); AssertFrame(visual, "AirAttack1", "attack_v7_punch_08");
+                yield return RenderFrame(); AssertFrame(visual, "AirAttack1", "hero_smear_air1_04");
                 state.AttackPhase = PlayerAttackPhase.Ready;
                 yield return RenderFrame();
                 Assert.That(visual.GetComponent<Animator>().GetCurrentAnimatorStateInfo(0).IsName("Run"), Is.True);
@@ -364,26 +439,24 @@ namespace ActionPlatformer.Tests
         {
             var state = new State(); var visual = Visual(state); var animator = visual.GetComponent<Animator>();
             Attack(state, PlayerAttack.Slam, 1, true, PlayerAttackPhase.Windup, .8f);
-            yield return RenderFrame(); AssertFrame(visual, "SlamHover", "stomp_v2_03");
+            yield return RenderFrame(); AssertFrame(visual, "SlamHover", "hero_slam_hover_01");
             Attack(state, PlayerAttack.Slam, 1, true, PlayerAttackPhase.Descending);
             yield return RenderFrame();
             Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("SlamFall"), Is.True);
-            var first = visual.GetComponent<SpriteRenderer>().sprite;
-            bool changed = false;
-            for (int i=0; i<15; i++) { yield return new WaitForFixedUpdate(); changed |= visual.GetComponent<SpriteRenderer>().sprite != first; }
-            Assert.That(changed, Is.True, "The descending pose should loop.");
+            // Pixel hero (user decision 2026-11-24): she dives holding one wind-up pose, so the looping clip has one frame.
+            for (int i=0; i<15; i++) { yield return new WaitForFixedUpdate(); AssertFrame(visual, "SlamFall", "hero_slam_fall_01"); }
             Attack(state, PlayerAttack.Slam, 1, false, PlayerAttackPhase.Active);
-            yield return RenderFrame(); AssertFrame(visual, "SlamLand", "stomp_v2_05");
+            yield return RenderFrame(); AssertFrame(visual, "SlamLand", "hero_slam_land_01");
             Attack(state, PlayerAttack.Slam, 1, false, PlayerAttackPhase.Recovery, .8f);
-            yield return RenderFrame(); AssertFrame(visual, "SlamLand", "stomp_v2_08");
+            yield return RenderFrame(); AssertFrame(visual, "SlamLand", "hero_slam_land_05");
             Attack(state, PlayerAttack.Slam, 1, true, PlayerAttackPhase.Recovery);
             yield return RenderFrame();
             Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Fall"), Is.True, "No landing pose when descent timed out in midair.");
             Assert.That(animator.GetBool("ActionOverride"), Is.False);
             Attack(state, PlayerAttack.Emergence, 2, false, PlayerAttackPhase.Active);
-            yield return RenderFrame(); AssertFrame(visual, "Emergence", "uppercut_v5_04");
+            yield return RenderFrame(); AssertFrame(visual, "Emergence", "hero_smear_emergence_01");
             Attack(state, PlayerAttack.Lift, 3, false, PlayerAttackPhase.Active);
-            yield return RenderFrame(); AssertFrame(visual, "Lift", "uppercut_v5_04");
+            yield return RenderFrame(); AssertFrame(visual, "Lift", "hero_smear_lift_01");
             state.IsUnderground = true;
             yield return RenderFrame(); Assert.That(visual.GetComponent<SpriteRenderer>().enabled, Is.False);
             Assert.That(animator.GetBool("ActionOverride"), Is.False);
@@ -392,7 +465,7 @@ namespace ActionPlatformer.Tests
             Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Recovery, .9f);
             yield return RenderFrame();
             Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Windup);
-            yield return RenderFrame(); AssertFrame(visual, "Attack1", "attack_v7_punch_02");
+            yield return RenderFrame(); AssertFrame(visual, "Attack1", "hero_smear_ground1_01");
             visual.gameObject.SetActive(false); state.AttackPhase = PlayerAttackPhase.Ready;
             visual.gameObject.SetActive(true); yield return RenderFrame();
             Assert.That(animator.GetBool("ActionOverride"), Is.False);
@@ -406,14 +479,16 @@ namespace ActionPlatformer.Tests
             Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Active);
             foreach (var kind in new[] { PlayerReaction.Hit, PlayerReaction.Die })
             {
-                int count = kind == PlayerReaction.Hit ? 8 : 4;
-                string prefix = "hurt_v1_";
-                for (int i = 0; i < count; i++)
+                // Every key of the clip shows at the middle of its own progress span (36 px pixel hero: hit 2, die 3 frames).
+                var keys = SpriteKeys(visual, kind.ToString());
+                Assert.That(keys.Length, Is.EqualTo(kind == PlayerReaction.Hit ? 2 : 3));
+                for (int i = 0; i < keys.Length; i++)
                 {
+                    float end = i + 1 < keys.Length ? keys[i + 1].time : 1f;
                     state.ReactionPresentation = new PlayerReactionPresentation { Kind = kind, Version = 1, HasDirection = true, Direction = Vector2.right,
-                        Progress = (i + .1f) / count };
+                        Progress = (keys[i].time + end) / 2f };
                     yield return RenderFrame();
-                    AssertFrame(visual, kind.ToString(), prefix + (i + 1).ToString("00"));
+                    AssertFrame(visual, kind.ToString(), (kind == PlayerReaction.Hit ? "hero_hit_" : "hero_die_") + (i + 1).ToString("00"));
                 }
             }
             visual.gameObject.SetActive(false);
@@ -450,10 +525,10 @@ namespace ActionPlatformer.Tests
             var state = new State(); var visual = Visual(state);
             state.AttackPhase = PlayerAttackPhase.Active;
             state.AttackPresentation = new PlayerAttackPresentation { Kind = PlayerAttack.Side, Version = 1, StartedAt = 10 };
-            yield return RenderFrame(); AssertFrame(visual, "Attack1", "attack_v7_punch_02");
+            yield return RenderFrame(); AssertFrame(visual, "Attack1", "hero_smear_ground1_01");
             state.GlitchPresentation = new PlayerGlitchPresentation { Version = 1, From = Vector2.left, To = Vector2.right };
             state.AttackPresentation = new PlayerAttackPresentation { Kind = PlayerAttack.Side, Version = 2, StartedAt = 10.2 };
-            yield return RenderFrame(); AssertFrame(visual, "Attack2", "attack_v7_punch_04");
+            yield return RenderFrame(); AssertFrame(visual, "Attack2", "hero_smear_ground2_01");
             Assert.That(visual.EffectsRoot.Find("Basic attack slash").GetComponent<SpriteRenderer>().flipY, Is.False,
                 "Combo VFX uses authored strike directions independently of animation A/B.");
             state.ReactionPresentation = new PlayerReactionPresentation { Kind = PlayerReaction.Hit, Version = 1,
@@ -462,7 +537,7 @@ namespace ActionPlatformer.Tests
             Assert.That(Quaternion.Angle(visual.transform.localRotation, Quaternion.identity), Is.LessThan(.01f), "Hits never tilt the player.");
             visual.SetReducedMotion(true); yield return RenderFrame();
             state.AttackPresentation = new PlayerAttackPresentation { Kind = PlayerAttack.Side, Version = 3, StartedAt = 10.3 };
-            yield return RenderFrame(); AssertFrame(visual, "Attack1", "attack_v7_punch_02");
+            yield return RenderFrame(); AssertFrame(visual, "Attack1", "hero_smear_ground1_01");
             var properties = new MaterialPropertyBlock(); visual.GetComponent<SpriteRenderer>().GetPropertyBlock(properties);
             Assert.That(properties.GetFloat("_OutlineWidth"), Is.GreaterThan(0), "Reduced motion preserves the damage outline.");
             state.ReactionPresentation = new PlayerReactionPresentation { Kind = PlayerReaction.Die, Version = 2 };

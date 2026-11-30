@@ -1,0 +1,82 @@
+[
+  {
+    "role": "unet_high",
+    "name": "Wan2.2-I2V-A14B-HighNoise-Q4_K_M.gguf",
+    "folder": "diffusion_models",
+    "url": "https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/HighNoise/Wan2.2-I2V-A14B-HighNoise-Q4_K_M.gguf",
+    "bytes": 9651728896,
+    "license": "apache-2.0"
+  },
+  {
+    "role": "unet_low",
+    "name": "Wan2.2-I2V-A14B-LowNoise-Q4_K_M.gguf",
+    "folder": "diffusion_models",
+    "url": "https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/LowNoise/Wan2.2-I2V-A14B-LowNoise-Q4_K_M.gguf",
+    "bytes": 9651728896,
+    "license": "apache-2.0"
+  },
+  {
+    "role": "clip",
+    "name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+    "folder": "text_encoders",
+    "url": "https://huggingface.co/Comfy-Org/Wan-2.1/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+    "bytes": 6735906897,
+    "license": "apache-2.0"
+  },
+  {
+    "role": "vae",
+    "name": "wan_2.1_vae.safetensors",
+    "folder": "vae",
+    "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/vae/wan_2.1_vae.safetensors",
+    "bytes": 253815318,
+    "license": "apache-2.0"
+  },
+  {
+    "role": "lora_high",
+    "name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+    "folder": "loras",
+    "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+    "bytes": 1226977424,
+    "license": "apache-2.0"
+  },
+  {
+    "role": "lora_low",
+    "name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+    "folder": "loras",
+    "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+    "bytes": 1226977424,
+    "license": "apache-2.0"
+  },
+  {
+    "role": "qwen_unet",
+    "name": "qwen-image-edit-2511-Q4_K_M.gguf",
+    "folder": "diffusion_models",
+    "url": "https://huggingface.co/unsloth/Qwen-Image-Edit-2511-GGUF/resolve/main/qwen-image-edit-2511-Q4_K_M.gguf",
+    "bytes": 12842830432,
+    "license": "apache-2.0"
+  },
+  {
+    "role": "qwen_clip",
+    "name": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+    "folder": "text_encoders",
+    "url": "https://huggingface.co/Comfy-Org/Qwen-Image/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors",
+    "bytes": 9384670680,
+    "license": "apache-2.0"
+  },
+  {
+    "role": "qwen_vae",
+    "name": "qwen_image_vae.safetensors",
+    "folder": "vae",
+    "url": "https://huggingface.co/Comfy-Org/Qwen-Image/resolve/main/split_files/vae/qwen_image_vae.safetensors",
+    "bytes": 253806246,
+    "license": "apache-2.0"
+  },
+  {
+    "role": "qwen_lora",
+    "name": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+    "folder": "loras",
+    "url": "https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning/resolve/main/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+    "bytes": 849608296,
+    "license": "apache-2.0"
+  }
+]

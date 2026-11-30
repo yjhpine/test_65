@@ -89,40 +89,48 @@ namespace ActionPlatformer.Player
                 Place(burst, transferPositions[i], sparkSize);
             }
             var phase = actions.AttackPhase;
-            bool down = attack.Kind == PlayerAttack.Slam;
-            bool up = attack.Kind == PlayerAttack.Lift || attack.Kind == PlayerAttack.Emergence ||
-                (attack.Kind == PlayerAttack.Strong && actions.StrongDirection.y > .7f);
-            // The strong strike borrows the third combo slash.
-            var comboFrames = attack.Kind == PlayerAttack.Side || attack.Kind == PlayerAttack.Air
-                ? profile?.ComboSlashFrames(attack.Strike)
-                : attack.Kind == PlayerAttack.Strong && !up ? profile?.ComboSlashFrames(3) : null;
-            bool authoredCombo = HasFrames(comboFrames);
-            var frames = authoredCombo ? comboFrames : slashFrames;
-            slash.enabled = !actions.IsUnderground && HasFrames(frames) &&
-                (down ? phase == PlayerAttackPhase.Descending : phase != PlayerAttackPhase.Ready);
+            // Every slash traces the sword trail drawn into its sprite (user decision 2026-11-30): the old rotated arcs of
+            // lift, emergence and slam are gone. Without traced frames the side and air combos fall back to the older art.
+            // The strong strike plays the first ground/air swing (the lift when aimed up), so it traces that swing's
+            // finisher arc.
+            bool strong = attack.Kind == PlayerAttack.Strong;
+            var trailKind = !strong ? attack.Kind : actions.StrongDirection.y > .7f ? PlayerAttack.Lift
+                : attack.Airborne ? PlayerAttack.Air : PlayerAttack.Side;
+            int trailVariant = strong ? 0 : variant;
+            bool combo = trailKind == PlayerAttack.Side || trailKind == PlayerAttack.Air;
+            // Picked like the sprite (combos by the alternating swing), so the arc lies on the crescent the sprite draws.
+            var trailFrames = profile?.TrailSlashFrames(trailKind, trailVariant, attack.Finisher || strong);
+            bool traced = HasFrames(trailFrames);
+            var comboFrames = combo && !traced ? profile?.ComboSlashFrames(strong ? 3 : attack.Strike) : null;
+            bool authoredCombo = traced || HasFrames(comboFrames);
+            var frames = traced ? trailFrames : authoredCombo ? comboFrames : combo ? slashFrames : null;
+            // The traced slash follows the swing: nothing while the blade is drawn back (or, for the slam, while it hovers
+            // and dives), the whole arc with the hit (the sprite's crescent frame), then its tail in recovery.
+            bool swinging = phase == PlayerAttackPhase.Active || phase == PlayerAttackPhase.Recovery ||
+                (!traced && phase == PlayerAttackPhase.Windup);
+            slash.enabled = !actions.IsUnderground && HasFrames(frames) && swinging;
             if (slash.enabled)
             {
-                // The leading frames wind up the arc. Show its crest with the hit, then its tail in recovery.
-                float progress = down ? .4f : phase == PlayerAttackPhase.Windup ? .2f : phase == PlayerAttackPhase.Active
-                    ? Mathf.Lerp(.2f, .55f, attack.PhaseProgress) : Mathf.Lerp(.55f, 1f, attack.PhaseProgress);
+                float progress = traced
+                    ? phase == PlayerAttackPhase.Active ? Mathf.Lerp(0f, .5f, attack.PhaseProgress) : Mathf.Lerp(.5f, 1f, attack.PhaseProgress)
+                    : phase == PlayerAttackPhase.Windup ? .2f : phase == PlayerAttackPhase.Active
+                        ? Mathf.Lerp(.2f, .55f, attack.PhaseProgress) : Mathf.Lerp(.55f, 1f, attack.PhaseProgress);
                 slash.sprite = frames[Mathf.Min(frames.Length - 1, (int)(progress * frames.Length))];
                 slash.flipX = actions.Facing < 0f;
-                slash.flipY = !authoredCombo && !up && !down && variant == 1;
-                // Both slash sources draw their arc beside the pivot (combo art pivots on the character), so the
-                // player's center keeps the arc in front of, above or below the body without rising as it grows.
-                Place(slash, owner.position, slashSize);
-                if (authoredCombo)
-                    slash.transform.localScale = Vector3.Scale(slash.transform.localScale,
-                        new Vector3(1, slash.sprite.bounds.size.y / slash.sprite.bounds.size.x, 1));
-                slash.transform.rotation = Quaternion.Euler(0, 0, up ? 90 * actions.Facing : down ? -90 * actions.Facing : 0);
-                if (up || down) slash.transform.localScale = Vector3.Scale(slash.transform.localScale, new Vector3(.8f, .45f, 1));
-                // A strong lift or slam keeps its kind's look, larger and brighter; side strikes use their own third arc.
-                bool strongSpecial = attack.Finisher && (up || down);
-                if (strongSpecial) slash.transform.localScale *= 1.3f;
+                slash.flipY = !authoredCombo && variant == 1;
+                slash.transform.rotation = Quaternion.identity;
+                if (traced) PlaceNative(slash, owner.position);
+                else
+                {
+                    // Older art draws its arc beside a pivot on the character and is fitted to the slash size.
+                    Place(slash, owner.position, slashSize);
+                    if (authoredCombo)
+                        slash.transform.localScale = Vector3.Scale(slash.transform.localScale,
+                            new Vector3(1, slash.sprite.bounds.size.y / slash.sprite.bounds.size.x, 1));
+                }
                 // Authored cyan/red pixels already carry their palette. Keep the same material,
                 // but neutralize its tint only on this renderer (never on shared glitch sparks).
                 Color color = authoredCombo ? Color.white : PlayerContactEffects.ColorFor(attack.Kind);
-                if (strongSpecial) color = Color.Lerp(color, Color.white, .35f);
                 slash.GetPropertyBlock(palette); palette.SetColor("_PrimaryColor", color); palette.SetColor("_AccentColor", color);
                 slash.SetPropertyBlock(palette);
             }
@@ -213,6 +221,14 @@ namespace ActionPlatformer.Player
             var spriteSize = renderer.sprite.bounds.size;
             renderer.transform.localScale = new Vector3(size / (Mathf.Abs(scale.x) * spriteSize.x),
                 size / (Mathf.Abs(scale.y) * spriteSize.y), 1f);
+        }
+
+        // At the sprite's own pixel size: its pivot sits on the hero's pivot, so the art lines up with the hero's pixels.
+        private void PlaceNative(SpriteRenderer renderer, Vector2 position)
+        {
+            renderer.transform.position = new Vector3(position.x, position.y, owner.position.z);
+            var scale = owner.lossyScale;
+            renderer.transform.localScale = new Vector3(Inverse(scale.x), Inverse(scale.y), 1f);
         }
 
         private static bool HasFrames(Sprite[] frames) => frames != null && frames.Length > 0;

@@ -1,0 +1,174 @@
+{
+  "comment": "OpenPose body points in sprite pixels (x right, y down) on a 64x64 frame. Side view facing right: l_* is the near side. Proportions follow the character turnaround (about 6.5 heads, 45 px tall standing, soles on row 58). head = [cx, cy, rx, ry].",
+  "settings": {"canvas": 64, "scale": 16, "height_px": 45, "ground_y": 58, "center_x": 31},
+  "poses": {
+    "stand": {
+      "grounded": true,
+      "text": "standing upright and relaxed, arms hanging at the sides, feet together",
+      "head": [31.6, 17.6, 3.9, 3.6],
+      "points": {
+        "nose": [35.0, 18.5], "l_eye": [33.8, 17.4], "l_ear": [30.2, 18.2], "neck": [31.0, 22.0],
+        "r_shoulder": [31.6, 23.2], "r_elbow": [32.0, 30.5], "r_wrist": [32.3, 37.0],
+        "l_shoulder": [30.8, 23.4], "l_elbow": [30.6, 30.6], "l_wrist": [31.0, 37.2],
+        "r_hip": [31.6, 36.0], "r_knee": [32.0, 46.2], "r_ankle": [31.8, 56.5],
+        "l_hip": [30.8, 36.2], "l_knee": [31.2, 46.4], "l_ankle": [30.8, 56.5]
+      }
+    },
+    "stand_inhale": {
+      "grounded": true,
+      "text": "standing upright and relaxed, breathing in, chest and shoulders slightly raised, arms hanging at the sides",
+      "head": [31.6, 16.8, 3.9, 3.6],
+      "points": {
+        "nose": [35.0, 17.7], "l_eye": [33.8, 16.6], "l_ear": [30.2, 17.4], "neck": [31.0, 21.1],
+        "r_shoulder": [31.6, 22.3], "r_elbow": [32.0, 29.7], "r_wrist": [32.3, 36.3],
+        "l_shoulder": [30.8, 22.5], "l_elbow": [30.6, 29.8], "l_wrist": [31.0, 36.5],
+        "r_hip": [31.6, 36.0], "r_knee": [32.0, 46.2], "r_ankle": [31.8, 56.5],
+        "l_hip": [30.8, 36.2], "l_knee": [31.2, 46.4], "l_ankle": [30.8, 56.5]
+      }
+    },
+    "walk_a": {
+      "grounded": true,
+      "text": "walking, mid stride: near leg forward with the heel touching the ground, far leg behind, arms swinging opposite to the legs",
+      "head": [31.8, 17.9, 3.9, 3.6],
+      "points": {
+        "nose": [35.2, 18.8], "l_eye": [34.0, 17.7], "l_ear": [30.4, 18.5], "neck": [31.2, 22.3],
+        "r_shoulder": [31.8, 23.5], "r_elbow": [33.4, 30.4], "r_wrist": [35.2, 36.2],
+        "l_shoulder": [31.0, 23.7], "l_elbow": [29.0, 30.4], "l_wrist": [27.8, 36.5],
+        "r_hip": [31.6, 36.3], "r_knee": [29.8, 46.4], "r_ankle": [26.8, 56.0],
+        "l_hip": [31.0, 36.5], "l_knee": [33.6, 46.3], "l_ankle": [36.0, 56.5]
+      }
+    },
+    "walk_b": {
+      "grounded": true,
+      "text": "walking, mid stride: far leg forward with the heel touching the ground, near leg behind, arms swinging opposite to the legs",
+      "head": [31.8, 17.9, 3.9, 3.6],
+      "points": {
+        "nose": [35.2, 18.8], "l_eye": [34.0, 17.7], "l_ear": [30.4, 18.5], "neck": [31.2, 22.3],
+        "r_shoulder": [31.8, 23.5], "r_elbow": [29.2, 30.4], "r_wrist": [28.0, 36.5],
+        "l_shoulder": [31.0, 23.7], "l_elbow": [33.2, 30.4], "l_wrist": [35.0, 36.2],
+        "r_hip": [31.6, 36.3], "r_knee": [33.8, 46.3], "r_ankle": [36.2, 56.5],
+        "l_hip": [31.0, 36.5], "l_knee": [29.6, 46.4], "l_ankle": [26.6, 56.0]
+      }
+    },
+    "jump_crouch": {
+      "grounded": true,
+      "text": "crouching low just before a jump, knees deeply bent, body leaning forward, both arms swung back behind the body",
+      "head": [33.6, 25.6, 3.9, 3.6],
+      "points": {
+        "nose": [37.0, 26.5], "l_eye": [35.8, 25.4], "l_ear": [32.2, 26.2], "neck": [33.0, 30.0],
+        "r_shoulder": [33.4, 31.0], "r_elbow": [30.2, 35.8], "r_wrist": [27.3, 39.0],
+        "l_shoulder": [32.8, 31.3], "l_elbow": [29.5, 36.0], "l_wrist": [26.5, 39.5],
+        "r_hip": [30.0, 43.0], "r_knee": [34.0, 49.3], "r_ankle": [31.0, 56.5],
+        "l_hip": [29.5, 43.2], "l_knee": [35.5, 49.0], "l_ankle": [32.5, 56.5]
+      }
+    },
+    "jump_apex": {
+      "grounded": false,
+      "text": "in the air at the top of a jump, knees pulled up and bent, both arms raised up and forward",
+      "head": [31.8, 16.6, 3.9, 3.6],
+      "points": {
+        "nose": [35.2, 17.5], "l_eye": [34.0, 16.4], "l_ear": [30.4, 17.2], "neck": [31.2, 21.0],
+        "r_shoulder": [31.6, 22.2], "r_elbow": [34.0, 18.0], "r_wrist": [36.2, 13.8],
+        "l_shoulder": [31.0, 22.4], "l_elbow": [33.5, 17.5], "l_wrist": [35.5, 13.0],
+        "r_hip": [31.4, 35.0], "r_knee": [34.5, 42.0], "r_ankle": [30.0, 49.5],
+        "l_hip": [30.8, 35.2], "l_knee": [35.5, 41.0], "l_ankle": [31.5, 48.5]
+      }
+    },
+    "land_crouch": {
+      "grounded": true,
+      "text": "landing from a jump in a crouch, knees bent to absorb the impact, feet apart, arms stretched forward for balance",
+      "head": [32.8, 26.2, 3.9, 3.6],
+      "points": {
+        "nose": [36.2, 27.0], "l_eye": [35.0, 26.0], "l_ear": [31.4, 26.8], "neck": [32.2, 30.5],
+        "r_shoulder": [32.6, 31.6], "r_elbow": [35.6, 35.6], "r_wrist": [38.6, 37.8],
+        "l_shoulder": [32.0, 31.8], "l_elbow": [35.0, 36.0], "l_wrist": [38.0, 38.5],
+        "r_hip": [30.5, 44.0], "r_knee": [34.0, 50.0], "r_ankle": [30.5, 56.5],
+        "l_hip": [30.0, 44.2], "l_knee": [36.0, 49.5], "l_ankle": [33.0, 56.5]
+      }
+    },
+    "guard": {
+      "grounded": true,
+      "text": "martial arts fighting stance, near foot forward, knees slightly bent, both fists raised in front of the face",
+      "head": [32.2, 19.0, 3.9, 3.6],
+      "points": {
+        "nose": [35.6, 19.9], "l_eye": [34.4, 18.8], "l_ear": [30.8, 19.6], "neck": [31.8, 23.4],
+        "r_shoulder": [32.2, 24.6], "r_elbow": [32.6, 31.0], "r_wrist": [34.6, 25.4],
+        "l_shoulder": [31.6, 24.8], "l_elbow": [33.6, 30.2], "l_wrist": [37.0, 26.0],
+        "r_hip": [31.5, 37.5], "r_knee": [29.0, 47.5], "r_ankle": [27.5, 56.5],
+        "l_hip": [31.0, 37.7], "l_knee": [34.5, 47.5], "l_ankle": [35.0, 56.5]
+      }
+    },
+    "guard_bob": {
+      "grounded": true,
+      "text": "martial arts fighting stance bouncing down slightly, near foot forward, knees bent a little more, both fists raised in front of the face",
+      "head": [32.2, 20.0, 3.9, 3.6],
+      "points": {
+        "nose": [35.6, 20.9], "l_eye": [34.4, 19.8], "l_ear": [30.8, 20.6], "neck": [31.8, 24.4],
+        "r_shoulder": [32.2, 25.6], "r_elbow": [32.6, 32.0], "r_wrist": [34.6, 26.4],
+        "l_shoulder": [31.6, 25.8], "l_elbow": [33.6, 31.2], "l_wrist": [37.0, 27.0],
+        "r_hip": [31.5, 38.5], "r_knee": [28.8, 48.1], "r_ankle": [27.5, 56.5],
+        "l_hip": [31.0, 38.7], "l_knee": [34.8, 48.1], "l_ankle": [35.0, 56.5]
+      }
+    },
+    "punch": {
+      "grounded": true,
+      "text": "throwing a straight punch: near arm fully extended forward at shoulder height with a closed fist, far fist kept at the chin, near foot forward",
+      "head": [33.0, 19.0, 3.9, 3.6],
+      "points": {
+        "nose": [36.4, 19.9], "l_eye": [35.2, 18.8], "l_ear": [31.6, 19.6], "neck": [32.6, 23.4],
+        "r_shoulder": [32.4, 24.6], "r_elbow": [33.4, 30.5], "r_wrist": [35.8, 25.6],
+        "l_shoulder": [33.2, 24.6], "l_elbow": [40.4, 24.6], "l_wrist": [46.9, 24.4],
+        "r_hip": [32.0, 37.5], "r_knee": [28.5, 47.8], "r_ankle": [26.5, 56.5],
+        "l_hip": [31.5, 37.7], "l_knee": [35.5, 47.5], "l_ankle": [36.5, 56.5]
+      }
+    },
+    "uppercut": {
+      "grounded": true,
+      "text": "uppercut: near fist thrust straight up above the head, body stretched upward, far fist at the chin, standing on the balls of the feet",
+      "head": [31.8, 17.3, 3.9, 3.6],
+      "points": {
+        "nose": [35.1, 17.6], "l_eye": [34.0, 16.6], "l_ear": [30.4, 17.6], "neck": [31.6, 21.8],
+        "r_shoulder": [31.2, 23.2], "r_elbow": [32.5, 29.5], "r_wrist": [34.8, 25.0],
+        "l_shoulder": [31.8, 23.1], "l_elbow": [36.0, 18.5], "l_wrist": [37.5, 12.0],
+        "r_hip": [31.7, 36.0], "r_knee": [29.5, 46.6], "r_ankle": [28.5, 56.0],
+        "l_hip": [31.2, 36.2], "l_knee": [33.5, 46.5], "l_ankle": [34.0, 56.5]
+      }
+    },
+    "stomp_raise": {
+      "grounded": true,
+      "text": "standing on the far leg and lifting the near knee high in front, ready to stomp down, arms spread for balance",
+      "head": [31.0, 17.6, 3.9, 3.6],
+      "points": {
+        "nose": [34.4, 18.4], "l_eye": [33.2, 17.4], "l_ear": [29.6, 18.2], "neck": [30.6, 22.0],
+        "r_shoulder": [31.0, 23.2], "r_elbow": [33.5, 28.5], "r_wrist": [36.0, 31.5],
+        "l_shoulder": [30.4, 23.4], "l_elbow": [27.6, 28.5], "l_wrist": [25.0, 32.0],
+        "r_hip": [31.4, 36.2], "r_knee": [31.4, 46.4], "r_ankle": [31.0, 56.5],
+        "l_hip": [31.0, 36.4], "l_knee": [36.0, 39.5], "l_ankle": [35.2, 48.0]
+      }
+    },
+    "stomp": {
+      "grounded": true,
+      "text": "stomping hard: near foot slammed flat on the ground in front with the knee bent, body lowered, arms pulled down",
+      "head": [33.0, 19.9, 3.9, 3.6],
+      "points": {
+        "nose": [36.4, 20.8], "l_eye": [35.2, 19.7], "l_ear": [31.6, 20.5], "neck": [32.4, 24.3],
+        "r_shoulder": [32.8, 25.4], "r_elbow": [34.8, 31.5], "r_wrist": [36.5, 36.5],
+        "l_shoulder": [32.2, 25.6], "l_elbow": [30.0, 31.5], "l_wrist": [28.0, 37.0],
+        "r_hip": [31.6, 38.0], "r_knee": [29.0, 47.5], "r_ankle": [27.0, 56.5],
+        "l_hip": [31.2, 38.2], "l_knee": [35.5, 47.5], "l_ankle": [36.0, 56.5]
+      }
+    },
+    "hurt": {
+      "grounded": true,
+      "text": "hit and knocked back: upper body and head thrown backward, arms flung forward loosely, knees slightly bent, pained face",
+      "head": [26.5, 19.2, 3.9, 3.6],
+      "points": {
+        "nose": [29.5, 18.6], "l_eye": [28.4, 17.8], "l_ear": [25.0, 19.8], "neck": [27.5, 23.5],
+        "r_shoulder": [28.2, 24.8], "r_elbow": [32.0, 28.5], "r_wrist": [35.5, 29.0],
+        "l_shoulder": [27.6, 25.0], "l_elbow": [31.5, 29.5], "l_wrist": [35.0, 31.5],
+        "r_hip": [30.7, 37.0], "r_knee": [29.5, 47.0], "r_ankle": [28.0, 56.5],
+        "l_hip": [30.2, 37.2], "l_knee": [32.8, 46.8], "l_ankle": [33.0, 56.5]
+      }
+    }
+  }
+}
