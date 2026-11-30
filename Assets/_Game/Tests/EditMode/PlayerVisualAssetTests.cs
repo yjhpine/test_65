@@ -134,7 +134,7 @@ namespace ActionPlatformer.Tests
             var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
             var machine = controller.layers[0].stateMachine;
             foreach (var (name, frames, seconds) in new[] { ("WallCling", 4, 1f), ("WallSlide", 2, .18f), ("CeilingHang", 4, 1f),
-                ("WallSprint", 8, .64f) })
+                ("WallSprint", 8, .64f), ("CeilingCrawl", 8, .8f) })
             {
                 var state = machine.states.Single(s => s.state.name == name).state;
                 Assert.That(state.timeParameterActive, Is.False, name);

@@ -89,8 +89,7 @@ namespace ActionPlatformer.Player
         private static readonly int SlamLand = Animator.StringToHash("Base Layer.SlamLand");
         private static readonly int Hit = Animator.StringToHash("Base Layer.Hit");
         private static readonly int Die = Animator.StringToHash("Base Layer.Die");
-        // Hanging on a wall or ceiling (39 px set, 2026-11-30). Crawling along a ceiling keeps the airborne picture until
-        // its own clip arrives.
+        // Hanging on a wall or ceiling (39 px set, 2026-11-30).
         private static readonly int WallCling = Animator.StringToHash("Base Layer.WallCling");
         private static readonly int WallSlide = Animator.StringToHash("Base Layer.WallSlide");
         private static readonly int CeilingHang = Animator.StringToHash("Base Layer.CeilingHang");
@@ -98,6 +97,10 @@ namespace ActionPlatformer.Player
         // 2.6 units/s; the clip is sped up or slowed to the real climb so her feet never skate.
         private static readonly int WallSprint = Animator.StringToHash("Base Layer.WallSprint");
         private const float WallSprintNativeSpeed = 2.6f;
+        // Crawling along a ceiling hand over hand (8 frames, 110/90 ms, drawn moving right): the gripping hand slides back
+        // about 20 sprite px a step, so it holds still at 2.1 units/s; sped up or slowed to the real crawl the same way.
+        private static readonly int CeilingCrawl = Animator.StringToHash("Base Layer.CeilingCrawl");
+        private const float CeilingCrawlNativeSpeed = 2.1f;
         // The charged strike (39 px set, 2026-11-30): the windup pose, then the end pose held through active and recovery.
         private static readonly int Strike = Animator.StringToHash("Base Layer.Strike");
         private uint previousReactionVersion;
@@ -201,6 +204,8 @@ namespace ActionPlatformer.Player
             // The wall poses are drawn with the wall on the left: flip exactly when the wall is on the right, even
             // if a lock-on has turned the facing.
             if (cling.Clinging && cling.Normal.x != 0f) spriteRenderer.flipX = cling.Normal.x < 0f;
+            // The ceiling crawl is drawn moving right: mirrored exactly when she crawls left.
+            else if (cling.Clinging && Mathf.Abs(cling.Motion) > 1e-4f) spriteRenderer.flipX = cling.Motion < 0f;
             else if (actions != null) spriteRenderer.flipX = actions.Facing < 0f;
             else if (moving) spriteRenderer.flipX = velocity.x < 0f;
             animator.SetBool(Moving, moving && !underground);
@@ -354,10 +359,11 @@ namespace ActionPlatformer.Player
                     animator.SetBool(ActionOverride, true);
                     if (currentAction != cling) animator.Play(cling, 0, 0f);
                     currentAction = cling;
-                    if (cling == WallSprint)
+                    if (cling == WallSprint || cling == CeilingCrawl)
                     {
-                        float climb = (actions?.ClingPresentation.Motion ?? 0f) / Mathf.Max(Time.fixedDeltaTime, 1e-4f);
-                        animator.speed = Mathf.Clamp(climb / WallSprintNativeSpeed, .25f, 4f);
+                        float speed = Mathf.Abs(actions?.ClingPresentation.Motion ?? 0f) / Mathf.Max(Time.fixedDeltaTime, 1e-4f);
+                        float native = cling == WallSprint ? WallSprintNativeSpeed : CeilingCrawlNativeSpeed;
+                        animator.speed = Mathf.Clamp(speed / native, .25f, 4f);
                     }
                     return;
                 }
@@ -399,7 +405,8 @@ namespace ActionPlatformer.Player
             previousAttackVersion = attack.Version;
         }
 
-        // The hanging pose: on a wall still, sliding down or sprinting up, on a ceiling still; 0 = no pose of its own.
+        // The hanging pose: on a wall still, sliding down or sprinting up, on a ceiling still or crawling along it.
+        // 0 = no pose of its own.
         private int ClingState()
         {
             var cling = actions?.ClingPresentation ?? default;
@@ -407,7 +414,7 @@ namespace ActionPlatformer.Player
             const float still = 1e-4f;
             int state = cling.Normal.x != 0f
                 ? (cling.Motion < -still ? WallSlide : cling.Motion > still ? WallSprint : WallCling)
-                : Mathf.Abs(cling.Motion) > still ? 0 : CeilingHang;
+                : Mathf.Abs(cling.Motion) > still ? CeilingCrawl : CeilingHang;
             return state != 0 && animator.HasState(0, state) ? state : 0;
         }
 

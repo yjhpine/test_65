@@ -198,8 +198,8 @@ namespace ActionPlatformer.Tests
             }
         }
 
-        // 2026-11-30: hanging on a wall (still / sliding down / sprinting up) and on a ceiling has its own pose; crawling
-        // along a ceiling keeps the airborne picture for now.
+        // 2026-11-30: hanging on a wall (still / sliding down / sprinting up) and on a ceiling (still / crawling) has its
+        // own pose.
         [UnityTest] public IEnumerator ClingingShowsTheWallAndCeilingPoses()
         {
             var state = new State { IsGrounded = false }; var visual = Visual(state);
@@ -226,6 +226,18 @@ namespace ActionPlatformer.Tests
             yield return RenderFrame();
             Assert.That(InState("CeilingHang"), Is.True, "still on a ceiling");
             Assert.That(animator.speed, Is.EqualTo(1f), "other poses at their own pace");
+            state.Facing = 1f;
+            state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.down, Motion = -.1f };
+            yield return RenderFrame();
+            Assert.That(InState("CeilingCrawl"), Is.True, "crawling along the ceiling");
+            Assert.That(sprite.flipX, Is.True, "drawn moving right: mirrored crawling left, whatever the facing");
+            Assert.That(animator.speed, Is.EqualTo(.1f / Time.fixedDeltaTime / 2.1f).Within(.01f), "played at the real crawl");
+            state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.down, Motion = .1f };
+            yield return RenderFrame();
+            Assert.That(sprite.flipX, Is.False, "crawling right: as drawn");
+            state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.down };
+            yield return RenderFrame();
+            Assert.That(InState("CeilingHang"), Is.True, "stopped: hanging again");
             state.ClingPresentation = default;
             yield return RenderFrame(); yield return RenderFrame();
             Assert.That(InState("Fall"), Is.True, "let go");

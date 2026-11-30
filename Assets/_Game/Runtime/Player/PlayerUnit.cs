@@ -859,6 +859,7 @@ namespace ActionPlatformer.Player
                     unchecked { RepositionVersion++; }
                     Combat?.ExtendCombo(now);
                     relocated = true;
+                    airHovers = 0;   // a glitch renews the air swings that hold her
                     ClearRecoil();
                     ClearJumpState();
                     FaceArrival();
@@ -884,6 +885,7 @@ namespace ActionPlatformer.Player
             {
                 // A swing begun before the hang still runs to Ready (no launch or recoil while hanging).
                 if (Combat != null) { Combat.Tick(now); Combat.ConsumeRecoil(out _, out _); }
+                airHovers = 0;
                 ApplyImpactFeedback();
                 CrawlAlongSurface(); ClearJumpState(); ClearRecoil(); return;
             }
@@ -945,6 +947,15 @@ namespace ActionPlatformer.Player
             if (wasDescending) Motor.StopSlam();
             if (relocated) { Motor.RefreshContacts(); return; }
             Motor.RefreshContacts();
+            if (Motor.IsGrounded) airHovers = 0;
+            // An air swing holds her still until it ends, then she falls (a hit's knockback still wins).
+            if (!recoilIsKnockback && HoldsInAir(now))
+            {
+                ClearJumpState();
+                ClearRecoil();
+                Motor.Hover();
+                return;
+            }
             if (recoilRemaining > 0f && ApplyRecoil()) return;
             if (movementLocked)
             {
@@ -1092,6 +1103,27 @@ namespace ActionPlatformer.Player
             if (Motor.IsGrounded && !Motor.HasGroundAhead(velocity, Mathf.Abs(velocity) * step)) { ClearRecoil(); return false; }
             Motor.SimulateRecoil(velocity, !recoilIsKnockback && jumpHeld, step);
             return true;
+        }
+
+        // Air attack hover (2026-11-30, user: 공중에서 공격할때 잠깐 멈추게, 애니메이션 풀리면 떨어지는거로): an air swing, or a
+        // strong strike begun in the air, holds her still for the whole swing. Each new swing takes one of the hovers she
+        // has until she lands (or glitches); past them, the swing falls as before.
+        private int airHovers;
+        private uint hoverAttackVersion;
+        private bool hoverAllowed;
+
+        private bool HoldsInAir(double now)
+        {
+            if (Combat == null || combatTuning == null || !Combat.IsAttacking || Motor.IsGrounded) return false;
+            var attack = Combat.GetPresentation(now);
+            if (attack.Kind != PlayerAttack.Air && !(attack.Kind == PlayerAttack.Strong && attack.Airborne)) return false;
+            if (attack.Version != hoverAttackVersion)
+            {
+                hoverAttackVersion = attack.Version;
+                hoverAllowed = airHovers < combatTuning.AirHoverAttacks;
+                if (hoverAllowed) airHovers++;
+            }
+            return hoverAllowed;
         }
 
         private void ClearRecoil()

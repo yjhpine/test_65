@@ -662,17 +662,19 @@ namespace ActionPlatformer.Tests
                 Assert.That(enemy.DamageVersion, Is.EqualTo(oldVersion + 1));
                 Assert.That(Combat.Attack, Is.EqualTo(PlayerAttack.Air));
                 Assert.That(Combat.IsPreparingSlam || Combat.IsDescending, Is.False);
-                Assert.That(player.Motor.Velocity.x, Is.GreaterThan(0f), "Air attacks retain steering while gravity continues.");
-                Assert.That(player.Motor.Velocity.y, Is.LessThan(0f));
+                // 2026-11-30 (user): an air swing holds her still in the air until it ends.
+                Assert.That(player.Motor.Velocity.magnitude, Is.LessThan(.001f), "Air attacks hold her still in the air.");
                 Assert.That(Movement.IsForcedMoving, Is.True, "Ordinary air side attacks also use light knockback.");
                 Assert.That(Movement.Velocity.y, Is.Zero.Within(.001f), "Light side hits must not become a downward reaction.");
                 Assert.That(player.Shockwave.Visible, Is.False);
             }
         }
 
-        [UnityTest] public IEnumerator AirSwingAllowsHorizontalMovementAndGravityAcrossAllPhases()
+        // With the air hover off (2026-11-30: on by default, PlayerAirHoverTests), an air swing keeps steering and gravity.
+        [UnityTest] public IEnumerator AirSwingWithoutHoverAllowsHorizontalMovementAndGravityAcrossAllPhases()
         {
             RebuildPlayer(false, true);
+            Set(combatSettings, "airHoverAttacks", 0);
             Set(combatSettings, "windup", .18f); Set(combatSettings, "activeDuration", .18f);
             PlacePlayer(new Vector2(0f, 85f));
             player.Motor.Relocate(player.Motor.Position, new Vector2(6f, 0f));
@@ -699,8 +701,10 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Motor.Velocity.x, Is.LessThan(0f));
         }
 
-        [UnityTest] public IEnumerator AirSwingJumpReleaseCutsRiseAndHitOrDisableClearsAttack()
+        // With the air hover off (on by default since 2026-11-30, which holds her still instead).
+        [UnityTest] public IEnumerator AirSwingWithoutHoverJumpReleaseCutsRiseAndHitOrDisableClearsAttack()
         {
+            Set(combatSettings, "airHoverAttacks", 0);
             PlacePlayer(new Vector2(0f, 80f));
             player.Motor.Relocate(player.Motor.Position, new Vector2(6f, 15f));
             input.Command = new PlayerCommand { Move = Vector2.right, JumpHeld = true, AttackPressed = true };
@@ -726,8 +730,10 @@ namespace ActionPlatformer.Tests
             Assert.That(Combat.BlocksMovement(false), Is.False);
         }
 
-        [UnityTest] public IEnumerator AirSwingLandingKeepsMovementAndAllowsJump()
+        // A swing that lands (with the air hover off, or past its swings) keeps movement and allows a jump.
+        [UnityTest] public IEnumerator AirSwingWithoutHoverLandingKeepsMovementAndAllowsJump()
         {
+            Set(combatSettings, "airHoverAttacks", 0);
             Set(combatSettings, "activeDuration", .4f);
             PlacePlayer(new Vector2(-10f, 62f));
             player.Motor.Relocate(player.Motor.Position, new Vector2(6f, -6f));
