@@ -104,12 +104,86 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Charge.Progress(Now), Is.EqualTo(1f));
         }
 
-        [UnityTest] public IEnumerator ReleasingBeforeReadyDoesNothing()
+        // Spec 2026-11-30: a short press is the slash, released before the charge is ready.
+        [UnityTest] public IEnumerator ReleasingBeforeReadySlashes()
         {
             yield return PressAndHold(.15f);
+            Assert.That(player.Combat.IsAttacking, Is.False, "nothing on the press itself");
             yield return Release();
+            Assert.That(player.Combat.IsAttacking, Is.True);
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Side));
             Assert.That(player.Charge.ReleaseVersion, Is.Zero);
             Assert.That(player.Charge.IsCharging(Now), Is.False);
+        }
+
+        [UnityTest] public IEnumerator HoldingPastChargeNeverSlashes()
+        {
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            float until = Time.time + .4f;
+            while (Time.time < until)
+            {
+                yield return null;
+                Assert.That(player.Combat.IsAttacking, Is.False, "no slash while the button is held");
+            }
+            yield return Release();
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Strong));
+            Assert.That(player.Charge.ReleaseVersion, Is.EqualTo(1u));
+        }
+
+        [UnityTest] public IEnumerator FullChargeStrikesByItself()
+        {
+            yield return PressAndHold(1.15f);
+            Assert.That(player.Charge.ReleaseVersion, Is.EqualTo(1u), "struck while still held");
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Strong));
+            yield return Release();
+            yield return new WaitForSeconds(.2f);
+            Assert.That(player.Charge.ReleaseVersion, Is.EqualTo(1u), "letting go afterwards adds nothing");
+        }
+
+        [UnityTest] public IEnumerator TapDuringASwingIsTheFollowUp()
+        {
+            Assert.That(player.Combat.TryAttack(null, 1f, false, Now), Is.True);
+            input.Command.AttackPressed = true;   // pressed and let go within the frame
+            yield return null;
+            float until = Time.time + 1f;
+            while (player.Combat.Strike < 2 && Time.time < until) yield return null;
+            Assert.That(player.Combat.Strike, Is.EqualTo(2), "the tap is kept and swings next");
+        }
+
+        // A burrowing glitch and a normal click (held a moment) in the same instant: the click becomes the emergence.
+        [UnityTest] public IEnumerator BurrowWithAHeldClickEmerges()
+        {
+            var dummy = Dummy(4f);
+            yield return null;
+            for (int i = 0; i < 10; i++) yield return Step;
+            input.Command.HasAim = true;
+            input.Command.AimScreenPosition = camera.WorldToScreenPoint((Vector2)dummy.GetComponent<Collider2D>().bounds.center + Vector2.down * .6f);
+            input.Command.GlitchPressed = true;
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            bool burrowed = false, emerged = false;
+            float until = Time.time + 1f;
+            while (Time.time < until && !emerged)
+            {
+                yield return null;
+                burrowed |= player.IsUnderground;
+                emerged = burrowed && !player.IsUnderground;
+            }
+            Assert.That(burrowed, Is.True);
+            Assert.That(emerged, Is.True, "the held click is the emergence");
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Emergence));
+        }
+
+        [UnityTest] public IEnumerator EmergenceStillOnPress()
+        {
+            var dummy = Dummy(4f);
+            yield return null;
+            for (int i = 0; i < 10; i++) yield return Step;
+            Assert.That(player.Glitch.TryExecute(new GlitchRequest { Target = dummy, Direction = GlitchDirection.Down }, Now), Is.True);
+            yield return Step; yield return Step;
+            input.Command.AttackPressed = input.Command.AttackHeld = true;   // still held
+            float until = Time.time + .5f;
+            while (player.IsUnderground && Time.time < until) yield return null;
+            Assert.That(player.IsUnderground, Is.False, "emerges on the press");
         }
 
         [UnityTest] public IEnumerator ReleasingAfterReadyRequestsOneStrike()

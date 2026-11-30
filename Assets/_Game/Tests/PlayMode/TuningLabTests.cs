@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections;
+using ActionPlatformer.Environment;
 using ActionPlatformer.Flow;
 using ActionPlatformer.Player;
 using ActionPlatformer.Units;
@@ -50,6 +51,18 @@ namespace ActionPlatformer.Tests
             Assert.That(respawner.Current.GetComponent<UnitHealth>().IsAlive, Is.True);
             yield return null;
             Assert.That(PigCount(), Is.EqualTo(1), "the dead pig is removed");
+        }
+
+        // Two terrain colours for the terrain teleport: the low floor, left wall and upper floor; the step and right wall.
+        [UnityTest] public IEnumerator TerrainHasTwoColours()
+        {
+            yield return null;
+            int Group(string name) => TerrainLink.GroupOf(GameObject.Find(name).GetComponent<Collider2D>());
+            Assert.That(Group("Floor"), Is.EqualTo(1));
+            Assert.That(Group("Left Wall"), Is.EqualTo(1));
+            Assert.That(Group("Floor (1)"), Is.EqualTo(1));
+            Assert.That(Group("Step"), Is.EqualTo(2));
+            Assert.That(Group("Right Wall"), Is.EqualTo(2));
         }
 
         [UnityTest] public IEnumerator PlayerAndPigStandOnTheFloor()

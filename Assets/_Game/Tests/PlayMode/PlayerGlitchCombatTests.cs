@@ -1187,8 +1187,10 @@ namespace ActionPlatformer.Tests
             Assert.That(fill.enabled, Is.False);
             Aim(Vector2.right); yield return null; yield return null;
             Assert.That(fill.enabled, Is.True);
+            Vector2 atEnemy = player.GlitchPreview.Bounds.center;
             enemy.gameObject.SetActive(false); yield return null; yield return null;
-            Assert.That(fill.enabled, Is.False);
+            // The gone enemy's arrival is cleared; the floor near the cursor may now be the (terrain) target instead.
+            Assert.That(!player.GlitchPreview.Visible || Vector2.Distance(player.GlitchPreview.Bounds.center, atEnemy) > .2f, Is.True);
             enemy.gameObject.SetActive(true); yield return null; yield return null;
             player.enabled = false;
             Assert.That(player.GlitchPreview.Visible, Is.False);

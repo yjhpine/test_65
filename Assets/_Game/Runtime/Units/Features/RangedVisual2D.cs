@@ -21,8 +21,10 @@ namespace ActionPlatformer.Units.Features
         [SerializeField] private EnemySfxProfile sfxProfile;
         [Tooltip("Shot, blast and pop sprites shared by every barrage enemy (Data/Presentation/EnemyProjectiles).")]
         [SerializeField] private EnemyProjectileProfile projectileLook;
+        [Tooltip("Interference shooter: the purple dotted aim line (Data/Presentation/JamAim) instead of the red zone.")]
+        [SerializeField] private AttackZoneProfile aimLine;
         private readonly AttackZoneOwner[] telegraph = new AttackZoneOwner[TelegraphZones];
-        private readonly AttackZoneOwner field = new AttackZoneOwner(), link = new AttackZoneOwner();
+        private readonly AttackZoneOwner field = new AttackZoneOwner(), link = new AttackZoneOwner(), aim = new AttackZoneOwner();
         private SpriteRenderer spriteRenderer;
         private UnitHealth health;
         private VfxManager effects;
@@ -58,6 +60,7 @@ namespace ActionPlatformer.Units.Features
             var owner = stateSource.transform;
             foreach (var zone in telegraph) zone.Ensure(owner, attackZone, spriteRenderer);
             field.Ensure(owner, domainField, spriteRenderer); link.Ensure(owner, domainField, spriteRenderer);
+            aim.Ensure(owner, aimLine, spriteRenderer);
             if (laserLook != null && (effects == null || !effects.IsValid(laserOwner)))
             {
                 effects = EffectsRuntime.Vfx;
@@ -72,7 +75,7 @@ namespace ActionPlatformer.Units.Features
         private void Hide()
         {
             foreach (var zone in telegraph) zone.Hide();
-            field.Hide(); link.Hide();
+            field.Hide(); link.Hide(); aim.Hide();
             effects?.HideEnemy(laserOwner);
         }
         private void LateUpdate()
@@ -158,6 +161,16 @@ namespace ActionPlatformer.Units.Features
                         telegraph[i].ShowSegment(beam.Start, beam.End, beam.Width * (i == 0 ? 2.5f : 1f), urgency);
                     }
                     break;
+                case RangedAttack.Interference:
+                {
+                    // The purple dotted aim along the jam shot's path (it follows the player, then holds).
+                    var path = stateSource.ShotPath(state.Aim);
+                    if (aimLine != null) aim.ShowSegment(path.Start, path.End, .125f, urgency);
+                    else telegraph[0].ShowSegment(path.Start, path.End, path.Width, urgency);
+                    break;
+                }
+                // The spam mail is its own warning: the dotted circle where it lands.
+                case RangedAttack.SpamMail: break;
                 case RangedAttack.SelfDomain: case RangedAttack.FixedDomain:
                     telegraph[0].Show(stateSource.DomainCenterNow, stateSource.DomainSize, 0f, urgency);
                     if (settings.Attack == RangedAttack.FixedDomain) telegraph[1].ShowSegment(center, stateSource.DomainCenterNow, .08f, urgency);
@@ -168,7 +181,7 @@ namespace ActionPlatformer.Units.Features
         {
             Hide();
             foreach (var zone in telegraph) zone?.Release();
-            field.Release(); link.Release();
+            field.Release(); link.Release(); aim.Release();
             effects?.ReleaseOwner(laserOwner); laserOwner = default;
             audio?.ReleaseOwner(audioOwner); audioOwner = default;
             animationName = null;

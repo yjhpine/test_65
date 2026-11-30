@@ -301,7 +301,7 @@
         {
           "name": "",
           "id": "c94703e6-3ca4-406e-b892-657adecd9712",
-          "path": "<Mouse>/rightButton",
+          "path": "",
           "interactions": "",
           "processors": "",
           "groups": "Keyboard&Mouse",

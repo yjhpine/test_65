@@ -432,11 +432,13 @@ namespace ActionPlatformer.Tests
                         Assert.That(player.Motor.Velocity.y, Is.LessThanOrEqualTo(.01f), "A jump pressed while paused must not start.");
                     }
 
-                    // A press after the resume still works.
+                    // A tap after the resume still works (the slash starts when the key is let go).
                     InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                     yield return null;
                     InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.J));
-                    yield return Until(() => player.AttackPhase != PlayerAttackPhase.Ready, "A fresh press should attack.", 2f);
+                    yield return null;
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    yield return Until(() => player.AttackPhase != PlayerAttackPhase.Ready, "A fresh tap should attack.", 2f);
                 }
                 finally
                 {

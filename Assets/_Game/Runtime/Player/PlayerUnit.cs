@@ -1,3 +1,4 @@
+using ActionPlatformer.Environment;
 using ActionPlatformer.Units;
 using ActionPlatformer.Units.Features;
 using UnityEngine;
@@ -6,7 +7,8 @@ using UnityEngine.InputSystem;
 namespace ActionPlatformer.Player
 {
     [RequireComponent(typeof(PlayerInput), typeof(Rigidbody2D), typeof(CapsuleCollider2D))]
-    public sealed class PlayerUnit : Unit, IPlayerActionState, IUnitRepositionState, IUnitViewSource, ICharacterMotionState, IUnitHitAbsorber
+    public sealed class PlayerUnit : Unit, IPlayerActionState, IUnitRepositionState, IUnitViewSource, ICharacterMotionState, IUnitHitAbsorber,
+        IGlitchJammable
     {
         [SerializeField] private PlayerTuning tuning;
         [SerializeField] private LayerMask groundMask = 1;
@@ -31,7 +33,7 @@ namespace ActionPlatformer.Player
         private PlayerInputReader inputReader;
         private IPlayerInputSource input;
         private readonly InputBuffer jumpBuffer = new InputBuffer();
-        private float horizontalInput;
+        private float horizontalInput, verticalInput;
         private bool jumpHeld;
         private double lastGroundedAt = double.NegativeInfinity;
         private bool jumpGraceAvailable;
@@ -47,6 +49,11 @@ namespace ActionPlatformer.Player
         private bool pendingJumpRelease;
         private bool pendingGlitch, pendingAttack, pendingCancel, pendingShield, pendingGrab, pendingThrow;
         private Vector2 throwAim, holdAim;
+        // A Shift press while holding: the cursor point a surface is searched around.
+        private bool pendingSurface;
+        private Vector2 surfaceCursor;
+        // Space while hanging on a surface.
+        private bool pendingDrop;
         // Set while the world is stopped (pause, not a hit stop): a button let go meanwhile ends the charge.
         private bool chargeSuspended;
         // A charged release waits for the first step that allows a new attack.
@@ -124,7 +131,7 @@ namespace ActionPlatformer.Player
                 owner.controlLocks--;
                 owner.ClearJumpState();
                 owner.pendingGlitch = owner.pendingAttack = owner.pendingCancel = owner.bufferedGlitch = owner.pendingGrab = false;
-                owner.pendingThrow = false;
+                owner.pendingThrow = owner.pendingSurface = owner.pendingDrop = false;
                 owner = null;
             }
         }
@@ -138,6 +145,8 @@ namespace ActionPlatformer.Player
         public PlayerCharge Charge { get; private set; }
         public PlayerGrab Grab { get; private set; }
         private bool IsHoldingEnemy => Grab != null && Grab.IsHolding;
+        public PlayerCling Cling { get; private set; }
+        private bool IsClinging => Cling != null && Cling.IsClinging;
         public PlayerCombat Combat { get; private set; }
         public PlayerImpactFeedback Feedback { get; private set; }
         public GlitchPreview GlitchPreview { get; private set; }
@@ -156,6 +165,16 @@ namespace ActionPlatformer.Player
         public float GlitchMaxDistance => glitchTuning != null ? glitchTuning.MaxDistance : 0f;
         // Shared combo progress for the HUD: executed strikes in the live chain and the strike count of a full combo.
         public int ComboCount => Combat == null ? 0 : Combat.ComboCount(Time.timeAsDouble);
+        // A jam shot: teleporting (enemy, terrain, burrow, chase) locked for a while; walking, jumping and attacking stay.
+        public bool IsJammed => Time.timeAsDouble < jammedUntil;
+        public void Jam(float seconds)
+        {
+            if (!(seconds > 0f) || float.IsInfinity(seconds) || Glitch == null) return;
+            double now = Time.timeAsDouble;
+            jammedUntil = System.Math.Max(jammedUntil, now + seconds);
+            Glitch.BlockFor(now, seconds);
+        }
+        private double jammedUntil = double.NegativeInfinity;
         public int ComboLength => Combat == null ? 0 : Combat.ComboLength;
         // Called by the stage when a kill clears the current enemy group.
         public void PresentFinalBlow() { if (isActiveAndEnabled) Feedback?.PlayFinalBlow(Time.unscaledTimeAsDouble); }
@@ -217,9 +236,17 @@ namespace ActionPlatformer.Player
             if (command.AttackPressed) Charge.Press(now);
             Charge.Hold(command.AttackHeld, now);
             if (Charge.IsCharging(now)) chargeAim = AimDirection(command);
-            if (!Charge.ConsumeRelease()) return;
-            strongBuffered = true;
-            strongAim = AimDirection(command);
+            switch (Charge.ConsumeRelease())
+            {
+                // A short press is the slash, started (or kept as the follow-up) when it is let go.
+                case ChargeRelease.Slash:
+                    if (!pendingAttack && Combat != null) { pendingAttack = true; Combat.BufferAttack(now); }
+                    break;
+                case ChargeRelease.Strong:
+                    strongBuffered = true;
+                    strongAim = AimDirection(command);
+                    break;
+            }
         }
 
         public ChargePresentation ChargePresentation
@@ -264,7 +291,7 @@ namespace ActionPlatformer.Player
                     if (Mathf.Abs(throwAim.x) > .05f) facing = Mathf.Sign(throwAim.x);
                     Grab.Throw(BodyCenter, throwAim, PresentBurstHit);
                 }
-                else if (press) Grab.PutDown(BodyCenter, facing);
+                else if (press) Grab.PutDown();
                 return;
             }
             if (!press) return;
@@ -280,12 +307,63 @@ namespace ActionPlatformer.Player
             pendingAttack = pendingGlitch = bufferedGlitch = false;
         }
 
+        // A held enemy goes along to a floor, wall or ceiling near the cursor. True when the player moved.
+        private bool StepSurfaceTeleport(double now)
+        {
+            if (!pendingSurface) return false;
+            pendingSurface = false;
+            if (Glitch == null || grabTuning == null || !StandsOnTerrain || IsUnderground || !CanReposition(now) ||
+                !Glitch.PreviewSurface(surfaceCursor, grabTuning.SurfaceAimRadius, StandingGroup, now, out _).CanExecute) return false;
+            // Active domains are checked at the start (no movement) and at the arrival, as for enemy glitches.
+            if (GlitchHazards.Count > 0 && GlitchHazards.Contains(BodyCenter)) { DieInGlitchHazard(); return false; }
+            if (!Glitch.TryExecuteSurface(surfaceCursor, grabTuning.SurfaceAimRadius, StandingGroup, now, out var aim)) return false;
+            Cling.End();
+            pendingDrop = false;   // a Space pressed for the old hang does not drop from the new one
+            lockOnTarget = null;
+            // A wall or ceiling is hung on, facing out from a wall; a floor is just stood on.
+            if (aim.Normal != Vector2.up)
+            {
+                if (aim.Normal.x != 0f) facing = Mathf.Sign(aim.Normal.x);
+                Cling.Begin(aim.Surface, aim.Normal);
+                // A follow-up or strong strike kept from before the hang would fire on letting go: drop them.
+                Combat?.ClearBufferedAttack();
+                strongBuffered = false;
+            }
+            unchecked { RepositionVersion++; }
+            Combat?.ExtendCombo(now);
+            ClearRecoil();
+            ClearJumpState();
+            Grab.Refresh(now);
+            if (GlitchHazards.Count > 0 && GlitchHazards.Contains(Glitch.Presentation.To)) DieInGlitchHazard();
+            return true;
+        }
+
         // The held enemy goes where the player will be after this physics step.
         private void CarryHeld()
         {
             if (IsUnderground) Grab?.Release();
             if (Grab == null || Motor == null || ReferenceEquals(Grab.Held, null)) return;
-            Grab.Carry(BodyCenter, facing, Time.timeAsDouble, Motor.Velocity * Time.fixedDeltaTime);
+            Grab.Carry(BodyCenter, facing, Time.timeAsDouble, Motor.Velocity * Time.fixedDeltaTime,
+                IsClinging && Cling.Normal == Vector2.down);
+        }
+
+        // Up and down on a wall, left and right on a ceiling (turning that way).
+        private void CrawlAlongSurface()
+        {
+            if (grabTuning == null || glitchTuning == null) return;
+            bool ceiling = Cling.Normal == Vector2.down;
+            float input = ceiling ? horizontalInput : verticalInput;
+            if (ceiling && Mathf.Abs(horizontalInput) > .01f) facing = Mathf.Sign(horizontalInput);
+            Cling.Crawl(input, grabTuning.SurfaceCrawlSpeed, glitchTuning.Clearance, Time.fixedDeltaTime,
+                GetComponent<CapsuleCollider2D>(), glitchTuning.ObstacleMask);
+        }
+
+        // Lets go of the surface; a jump pressed while hanging never carries into a jump.
+        private void LetGoOfSurface()
+        {
+            if (!IsClinging) return;
+            Cling.End();
+            ClearJumpState();
         }
 
         private void PerformStrongStrike(Vector2 direction)
@@ -343,6 +421,7 @@ namespace ActionPlatformer.Player
         {
             if (tuning == null) { Debug.LogError("Player tuning is missing.", this); return false; }
             Motor = new CharacterMotor2D(GetComponent<Rigidbody2D>(), GetComponent<CapsuleCollider2D>(), tuning, groundMask);
+            Cling = new PlayerCling(Motor);
             inputReader = new PlayerInputReader(GetComponent<PlayerInput>());
             input = inputReader;
             TryGetComponent(out health);
@@ -461,10 +540,11 @@ namespace ActionPlatformer.Player
             if (command.GlitchPressed) GlitchPressed?.Invoke();
             GlitchPreview = default;
             SetMovementInput(command.Move.x, command.JumpHeld);
+            verticalInput = command.Move.y;
             hasAim = command.HasAim;
             aimScreenPosition = command.AimScreenPosition;
             // Locomotion owns idle facing; the cursor is consulted only when an attack can start.
-            if ((Combat == null || !Combat.IsAttacking) && Mathf.Abs(command.Move.x) > 0.01f)
+            if (!IsClinging && (Combat == null || !Combat.IsAttacking) && Mathf.Abs(command.Move.x) > 0.01f)
                 facing = Mathf.Sign(command.Move.x);
             // A glitch lock-on wins over movement and the cursor: the player keeps facing the target (backpedaling).
             ApplyLockOn();
@@ -474,24 +554,33 @@ namespace ActionPlatformer.Player
             }
             else
             {
-                if (Combat == null || !Combat.BlocksMovement(Motor.IsGrounded))
-                {
-                    if (command.JumpPressed) RequestJump();
-                }
+                // Space always lets go of a hang, even during an attack that locks movement.
+                if (IsClinging) { if (command.JumpPressed) pendingDrop = true; }
+                else if (command.JumpPressed && (Combat == null || !Combat.BlocksMovement(Motor.IsGrounded))) RequestJump();
                 // Releasing an existing jump still cuts its height during an air swing.
                 if (command.JumpReleased && (Combat == null || !Combat.BlocksMovement(Motor.IsGrounded)))
                     RequestJumpRelease();
-                if ((command.HasAim || command.GlitchPressed) && Glitch != null && aimCamera != null && !IsHoldingEnemy)
+                if ((command.HasAim || command.GlitchPressed) && Glitch != null && aimCamera != null && !IsHoldingEnemy &&
+                    TryCursor(command, out Vector2 cursor))
                 {
-                    Ray ray = Feedback != null ? Feedback.ScreenPointToRay(command.AimScreenPosition) :
-                        aimCamera.ScreenPointToRay(command.AimScreenPosition);
-                    var plane = new Plane(Vector3.forward, new Vector3(0f, 0f, transform.position.z));
-                    if (plane.Raycast(ray, out float distance))
+                    var selection = pendingGlitch ? glitchRequest : Glitch.Select(cursor);
+                    // Enemies win where they are aimed at (their arrival zone). Elsewhere a terrain face of the
+                    // standing colour near the cursor is the target when it is usable, or when the aim-assisted
+                    // enemy is missing or unusable too; otherwise the enemy.
+                    bool terrain = false;
+                    if (!pendingGlitch && (selection.Target == null || !Glitch.InArrivalZone(selection.Target, cursor)))
                     {
-                        var selection = pendingGlitch ? glitchRequest : Glitch.Select(ray.GetPoint(distance));
+                        var surface = RawSurfacePreview(cursor);
+                        terrain = surface.Visible && (surface.CanExecute || selection.Target == null ||
+                            !Glitch.Preview(selection, Time.timeAsDouble).CanExecute);
+                        if (terrain) TakeSurface(command, cursor, surface);
+                    }
+                    if (!terrain)
+                    {
                         var preview = Glitch.Preview(selection, Time.timeAsDouble);
                         if (preview.CanExecute && (!CanReposition(Time.timeAsDouble) || health.DamageVersion != observedDamage))
                         { preview.CanExecute = false; preview.Reason = GlitchBlockReason.Busy; }
+                        if (preview.Reason == GlitchBlockReason.Cooldown && IsJammed) preview.Reason = GlitchBlockReason.Jammed;
                         // Not a barrier: a usable glitch out of or into an active domain is marked lethal and still runs.
                         if (preview.CanExecute && GlitchHazards.Count > 0)
                             preview.Lethal = GlitchHazards.Contains(BodyCenter) || GlitchHazards.Contains(preview.Bounds.center);
@@ -512,6 +601,13 @@ namespace ActionPlatformer.Player
                     }
                 }
             }
+            // While holding, Shift aims at a floor, wall or ceiling only.
+            if (IsHoldingEnemy && !IsUnderground && (command.HasAim || command.GlitchPressed) && Glitch != null && aimCamera != null &&
+                TryCursor(command, out Vector2 heldCursor))
+            {
+                var surface = RawSurfacePreview(heldCursor);
+                if (surface.Visible) TakeSurface(command, heldCursor, surface);
+            }
             if (command.GrabPressed) pendingGrab = true;
             // While holding an enemy only walking, jumping and throwing work.
             if (IsHoldingEnemy)
@@ -524,7 +620,9 @@ namespace ActionPlatformer.Player
             if (command.ShieldPressed) pendingShield = true;
             UpdateCharge(command);
             // A glitch in this physics step changes the attack's position. Validate the attack after it executes.
-            if (command.AttackPressed && !pendingAttack && (Combat != null || IsUnderground))
+            // With the strong strike, a press only starts the count (UpdateCharge decides on release); underground it
+            // is the emergence at once.
+            if (command.AttackPressed && !pendingAttack && (Combat != null || IsUnderground) && (Charge == null || IsUnderground))
             {
                 pendingAttack = true;
                 // A press during a swing is its single follow-up; underground it becomes the emergence.
@@ -532,7 +630,44 @@ namespace ActionPlatformer.Player
             }
         }
 
+        private bool TryCursor(PlayerCommand command, out Vector2 cursor)
+        {
+            cursor = default;
+            Ray ray = Feedback != null ? Feedback.ScreenPointToRay(command.AimScreenPosition) :
+                aimCamera.ScreenPointToRay(command.AimScreenPosition);
+            var plane = new Plane(Vector3.forward, new Vector3(0f, 0f, transform.position.z));
+            if (!plane.Raycast(ray, out float distance)) return false;
+            cursor = ray.GetPoint(distance);
+            return true;
+        }
+
+        // A terrain teleport needs the feet on terrain (or a hang on a wall or ceiling).
+        private bool StandsOnTerrain => (Motor != null && Motor.IsGrounded) || IsClinging;
+
+        // The face near the cursor as the glitch rules see it (range, view, gate, space, cooldown), before this
+        // player's own state (busy, hurt). Not visible when no face of the standing colour is near.
+        private GlitchPreview RawSurfacePreview(Vector2 cursor) => grabTuning == null ? default :
+            Glitch.PreviewSurface(cursor, grabTuning.SurfaceAimRadius, StandingGroup, Time.timeAsDouble, out _);
+
+        private void TakeSurface(PlayerCommand command, Vector2 cursor, GlitchPreview preview)
+        {
+            if (preview.CanExecute && (!StandsOnTerrain || !CanReposition(Time.timeAsDouble) || health.DamageVersion != observedDamage))
+            { preview.CanExecute = false; preview.Reason = GlitchBlockReason.Busy; }
+            if (preview.Reason == GlitchBlockReason.Cooldown && IsJammed) preview.Reason = GlitchBlockReason.Jammed;
+            if (preview.CanExecute && GlitchHazards.Count > 0)
+                preview.Lethal = GlitchHazards.Contains(BodyCenter) || GlitchHazards.Contains(preview.Bounds.center);
+            preview.Terrain = true;
+            GlitchPreview = preview;
+            if (!command.GlitchPressed) return;
+            pendingSurface = true;
+            surfaceCursor = cursor;
+            bufferedGlitch = false;   // the newer press replaces a kept enemy glitch
+        }
+
         private bool CanReposition(double now) => Combat == null || Combat.CanReposition(now);
+        // The colour under the feet, or of the wall or ceiling hung on; -1 (no face matches) in the air.
+        private int StandingGroup => IsClinging ? TerrainLink.GroupOf(Cling.Surface) :
+            Motor != null && Motor.Ground != null ? TerrainLink.GroupOf(Motor.Ground) : -1;
         private Vector2 BodyCenter => GetComponent<CapsuleCollider2D>().bounds.center;
 
         // A glitch started or ended inside an active domain kills outright; invulnerability and remaining health do not matter.
@@ -614,6 +749,14 @@ namespace ActionPlatformer.Player
             if (IsScriptedTransferring) return;
             StepShield(now);
             StepGrab(now);
+            Cling?.Check();
+            bool teleported = StepSurfaceTeleport(now);
+            if (health != null && !health.IsAlive) return;
+            if (pendingDrop) { pendingDrop = false; LetGoOfSurface(); }
+            // With empty hands, attacking or a usable enemy glitch lets go first.
+            if (IsClinging && !IsHoldingEnemy && (pendingAttack || strongBuffered ||
+                (pendingGlitch && Glitch != null && CanReposition(now) && Glitch.Preview(glitchRequest, now).CanExecute)))
+                LetGoOfSurface();
             if (recoilQueued)
             {
                 recoilQueued = false;
@@ -627,10 +770,10 @@ namespace ActionPlatformer.Player
                 // Leaving the ground first keeps the push from being cut at the edge it starts beside.
                 if (combatTuning.DamageKnockbackLift > 0f) Motor.SetVerticalVelocity(combatTuning.DamageKnockbackLift);
             }
-            if (!IsUnderground) Motor.RefreshContacts();
+            if (!IsUnderground && !IsClinging) Motor.RefreshContacts();
             bool wasUnderground = IsUnderground;
             Glitch?.Tick(now);
-            bool relocated = false;
+            bool relocated = teleported;
             if (wasUnderground)
             {
                 if (pendingCancel) Glitch.CancelUnderground();
@@ -704,12 +847,22 @@ namespace ActionPlatformer.Player
                     Combat?.TryAttack(Glitch?.ArrivalTarget, facing, false, now, Motor.IsGrounded);
                 }
             }
-            // A press that arrived with a burrowing glitch is the next step's emergence request.
+            // A press that arrived with a burrowing glitch is the next step's emergence request; so is a click still
+            // held short of the strong strike (it would have been the slash).
+            if (!wasUnderground && IsUnderground && Charge != null && Charge.IsCounting && !Charge.IsReady(now)) pendingAttack = true;
             pendingAttack = pendingAttack && !wasUnderground && IsUnderground;
             pendingGlitch = pendingCancel = false;
             glitchRequest = default;
             // Burrowing drops a charge or a released strike; nothing fires after coming back up.
             if (IsUnderground) { strongBuffered = false; Charge?.Cancel(); return; }
+            // Hanging: no locomotion, jumping or recoil until it lets go.
+            if (IsClinging)
+            {
+                // A swing begun before the hang still runs to Ready (no launch or recoil while hanging).
+                if (Combat != null) { Combat.Tick(now); Combat.ConsumeRecoil(out _, out _); }
+                ApplyImpactFeedback();
+                CrawlAlongSurface(); ClearJumpState(); ClearRecoil(); return;
+            }
             bool wasDescending = Combat != null && Combat.IsDescending;
             if (Combat != null && Combat.Tick(now))
             {
@@ -829,7 +982,9 @@ namespace ActionPlatformer.Player
                 observedDamage = health.DamageVersion;
                 // Any hit, light ones included, drops a held enemy.
                 Grab?.Release();
-                pendingThrow = false;
+                pendingThrow = pendingSurface = false;
+                // Any hit, light ones included, drops off a surface (before any knockback).
+                LetGoOfSurface();
                 // A light hit (straight/shotgun shot) keeps the attack, combo, walking and jumping; only the next glitch waits.
                 if (health.LastDamage.Light)
                 {
@@ -870,10 +1025,11 @@ namespace ActionPlatformer.Player
             Feedback?.Reset();
             GlitchPreview = default;
             if (preserveGlitchCooldown) Glitch?.CancelUnderground();
-            else Glitch?.Reset();
+            else { Glitch?.Reset(); jammedUntil = double.NegativeInfinity; }
             if (Combat != null && (Combat.IsDescending || Combat.IsPreparingSlam)) Motor?.StopSlam();
             Combat?.Reset();
-            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = pendingShield = pendingGrab = pendingThrow = false;
+            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = pendingShield = pendingGrab = pendingThrow = pendingSurface = pendingDrop = false;
+            Cling?.End();
             Grab?.Release();
             glitchRequest = bufferedGlitchRequest = default;
             Shield?.Cancel(Time.timeAsDouble);
@@ -881,7 +1037,7 @@ namespace ActionPlatformer.Player
             strongBuffered = false;
             ClearJumpState();
             ClearRecoil();
-            horizontalInput = 0f;
+            horizontalInput = verticalInput = 0f;
             jumpHeld = false;
             hasAim = false;
             aimScreenPosition = Vector2.zero;

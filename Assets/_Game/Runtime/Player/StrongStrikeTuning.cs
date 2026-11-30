@@ -11,6 +11,8 @@ namespace ActionPlatformer.Player
         [SerializeField, Min(0.01f)] private float chargeTime = .3f;
         [Tooltip("Seconds held before the charge shows, so ordinary taps and combo clicks never charge.")]
         [SerializeField, Min(0f)] private float indicatorDelay = .12f;
+        [Tooltip("Seconds held after which the strike goes off by itself.")]
+        [SerializeField, Min(0.01f)] private float maxChargeTime = 1f;
         [Header("Strike")]
         [SerializeField, Min(0.1f)] private float radius = 2.4f;
         [SerializeField, Min(1)] private int damage = 20;
@@ -30,6 +32,7 @@ namespace ActionPlatformer.Player
 
         public float ChargeTime => chargeTime;
         public float IndicatorDelay => indicatorDelay;
+        public float MaxChargeTime => maxChargeTime;
         public float Radius => radius;
         public int Damage => damage;
         public float LaunchSpeed => launchSpeed;
@@ -42,7 +45,8 @@ namespace ActionPlatformer.Player
         public LayerMask TargetMask => targetMask;
         public LayerMask ObstacleMask => obstacleMask;
 
-        public bool TryValidate() => chargeTime > 0f && indicatorDelay >= 0f && indicatorDelay <= chargeTime && radius > 0f &&
+        public bool TryValidate() => chargeTime > 0f && indicatorDelay >= 0f && indicatorDelay <= chargeTime &&
+            maxChargeTime >= chargeTime && radius > 0f &&
             damage >= 1 && launchSpeed >= 0f && launchLift >= 0f && launchMaxDuration > 0f && windup >= 0f &&
             activeDuration > 0f && recovery >= 0f && chaseWindow >= 0f;
     }

@@ -352,7 +352,8 @@ namespace ActionPlatformer.Tests
             Assert.That(player.ShieldPresentation.BurstRadius, Is.EqualTo(Burst.BurstRadius));
         }
 
-        [UnityTest] public IEnumerator RightClickReachesTheCommand()
+        // The shield control is disconnected for now (2026-11-30). When it is wired again, expect True here.
+        [UnityTest] public IEnumerator RightClickIsDisconnectedForNow()
         {
             var background = InputSystem.settings.backgroundBehavior;
             var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
@@ -368,7 +369,7 @@ namespace ActionPlatformer.Tests
                 InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Right));
                 InputSystem.Update();
                 PlayerCommand command = reader.Sample();
-                Assert.That(command.ShieldPressed, Is.True);
+                Assert.That(command.ShieldPressed, Is.False);
                 Assert.That(command.AttackPressed, Is.False);
             }
             finally

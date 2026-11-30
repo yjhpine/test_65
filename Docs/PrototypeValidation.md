@@ -1231,3 +1231,36 @@ MovementLab Play Mode에서 IPlayerInputSource를 통한 입력으로 추가 확
 - 가져오기 중 기존 방패병 프리팹의 기본 그림이 옛 Monster3로 남아(기존 Animator가 컨트롤러 교체 때 원래 값을 되돌림) 따로 다시 썼다.
 - 배치 실행이 바꾼 `ProjectSettings.asset`(SENTIS 정의 삭제)과 `EditorBuildSettings.asset`(줄 끝)은 Git으로 되돌렸다. 임시 가져오기·캡처 스크립트는 지웠다.
 - 하지 않은 확인: Editor에서 손으로 하는 플레이, CoreLoopStage 화면, 1080p의 픽셀 모양, 빌드.
+
+## 2026-11-30 — 잡은 채 순간이동
+
+- 계획 `Docs/superpowers/plans/2026-11-29-grab-teleport.md`. 테스트 먼저(실패 확인) 방식으로 `SurfaceTeleportTests`(면 찾기·이동·붙기)를 추가하고, 조작 안내 검사를 늘렸다. `GrabTests`의 '들고 있으면 적 글리치 안 됨' 검사는 바닥 위 적 대신 공중 적을 겨누도록 바꿨다(들고 있으면 Shift가 근처 면 이동이 됨).
+- 구현 중 테스트가 잡은 문제: 바닥에 선 벽의 밑동을 겨누면 발이 바닥 높이에 닿아 '공간 없음' → 면 끝에서도 여유만큼 안쪽에 세움.
+- 별도 검토에서 치명적 결함 1개를 찾아 재현 후 고쳤다: 바닥 밑면을 겨누면 맵 아래에 붙고, 떨어지면 영영 돌아오지 못함(코어루프 전 바닥 해당). 같은 물리 단계의 Space+Shift가 새로 붙은 것을 바로 떼던 것도 고쳤다.
+- 최종 전체 실행(배치 모드): EditMode 161/161, PlayMode 649/655. 실패 6개는 기존 배치 실패(BossPattern 돌진·근접, Cutscene 2, OutGameFlow 2)다. 같은 작업 폴더의 커밋 전 몬스터 애님 변경이 함께 들어간 상태의 결과다. 결과 `Library/PrototypeValidation/ShieldPlan/tp-fix-*.xml`.
+- 하지 않은 확인: TuningLab에서 손으로 하는 플레이, 마커·붙은 자세 화면, 조작 안내 화면, 빌드.
+- 사용자 결정이 필요한 항목: 보스전 중 소환된 적을 들고 Shift하면 보스 구덩이 위(Cliff Block 윗면)로 빠져나갈 수 있다(점프로는 불가). 막을지 여부 미정.
+
+## 2026-11-30 — 방어막 우클릭 조작 임시 해제
+
+- 사용자 요청으로 우클릭 → 방어막 연결만 끊었다(바인딩 path 비움, 키 설정 슬롯·조작 안내 행 제외). 테스트를 먼저 바꿔 실패를 확인한 뒤 적용했다: `PlayerShieldTests.RightClickIsDisconnectedForNow`, `OutGameRulesTests` 키 목록, `OutGameFlowTests` 안내 검사.
+- 실행(배치): EditMode `OutGameRulesTests`·`TextRenderingTests` 24/24. PlayMode `PlayerShieldTests`·`OutGameFlowTests`·`PauseTests`·`GrabTests` 98/101 — 기존 OutGameFlow 2 + `GrabTests.HeldTooLongIsLetGo` 1.
+- `HeldTooLongIsLetGo` 원인: 느린 프레임에서 `WaitForSeconds`가 최대 0.33초 넘쳐, 2.7초 확인이 3초 놓기 시간을 넘겼다(실패 실행 5~7초, 통과 실행 3.4초). 확인 시점을 3초에서 약 0.8초 떨어지게 바꿨고 `SurfaceTeleportTests`의 같은 모양 테스트도 고쳤다. 이후 `GrabTests`·`SurfaceTeleportTests`·`PlayerShieldTests` 102/102. 전체 실행은 다시 하지 않았다.
+
+## 2026-11-30 — 전투 기획서 1·2장 맞추기 (지형 순간이동·좌클릭 떼기)
+
+- 계획 `Docs/superpowers/plans/2026-11-30-blink-and-input-spec.md`의 작업 5개를 테스트 먼저(실패 확인) 방식으로 했다. 작업별 실행: 1 73/73, 2 150/150(옛 전제 `PlayerGlitchCombatTests.PreviewReflects…` 1개를 '사라진 적의 도착 표시는 없어짐'으로 고침), 3 80/80, 4 278/278(`PauseTests`의 '새로 누르면 공격'을 '눌렀다 떼면'으로 고침), 5 80/80.
+- 검토 전 전체 실행: EditMode 161/161, PlayMode 668/674(기존 6).
+- 별도 검토에서 중요 결함 3개를 찾아 재현(실패 7개 확인) 후 고쳤다: 벽·천장에 붙은 동안 공격 후딜레이가 멈추고 이동 잠금 공격 중 Space가 안 먹힘 / 쓸 수 없는 면이 쓸 수 있는 적을 가리고 공중에서 그룹 0 면이 대상이 됨 / 잠복 글리치와 같이 누른 클릭이 출현이 안 됨. 같은 패스에서 지형 미리보기의 HUD 이유 문구 숨김(`GlitchPreview.Terrain`), 지형 누름 때 예약 적 글리치 버림, 면 찾기 목록·조건 위임 재사용도 고쳤다. 수정 후 `SurfaceTeleportTests`·`PlayerStrongStrikeTests`·`GrabTests` 111/111.
+- 최종 전체 실행(배치 모드): EditMode 161/161, PlayMode 673/679. 실패 6개는 기존 배치 실패(BossPattern 돌진·근접, Cutscene 2, OutGameFlow 2)다. 잡은 채 순간이동·방어막 해제·몬스터 그림(커밋 `5205c432`)과 같은 작업 트리의 결과다. 결과 `Library/PrototypeValidation/ShieldPlan/sp-fix-*.xml`.
+- 하지 않은 확인: TuningLab에서 손으로 하는 플레이(색·벽 타기·떼는 순간 베기 감각), 화면 캡처, 빌드.
+
+## 2026-11-30 — 순간이동 장애물 3종 (차단 구역·방해탄병·스팸 메일)
+
+- 계획 `Docs/superpowers/plans/2026-11-30-blink-hazards.md`(새 기능 페이지 수치로 고친 뒤). 테스트 먼저(실패 확인) 방식으로 했다: `GlitchBlockZoneTests`(구역 규칙·적 글리치·잠복 진입·출현·지형 순간이동·안에서 걷기/공격/점프), `BlinkHazardTests`(방해탄 조준·잠금·무적 중 잠금·긴 잠금 유지, 메일 위치 고정·0.6초 한 번 폭발·중심/경계·잔광·발신자 사망), `BlinkHazardAssetTests`(EditMode: 프리팹·정의·FSM·수치·그림·씬 배치), `StageFlowTests.BlockedAndJammedSayWhyEvenForTerrain`.
+- 실패 확인: 차단 구역 10/27, 방해탄·메일 10/11(에셋 검사 4개는 일회용 편집기 스크립트로 에셋을 먼저 만들어 통과 상태로 시작).
+- 수정 전 전체 실행: EditMode 165/165, PlayMode 696/702(기존 배치 실패 6).
+- 별도 검토에서 중요 1개를 재현(실패 3개 확인) 후 고쳤다: 잠복한 뒤 지하로 구역 밑을 지나 반대편으로 출현할 수 있었음 → 실제 몸 → 올라온 몸 직선도 검사, 막힌 출현은 지하에 그대로 남김. 잔광에 반경 1.8 전체 원 표시, 약한 테스트 3개 보강(추적 경계 0.38/0.42초, 마커 직선만 닿는 구역, 느린 프레임 여유). 이후 관련 클래스 210/210.
+- 최종 전체 실행(배치 모드): EditMode 165/165, PlayMode 698/704. 실패 6개는 기존 배치 실패(BossPattern 돌진·근접, Cutscene 2, OutGameFlow 2)다. 잡은 채 순간이동·방어막 해제·계획 A와 같은 작업 트리의 결과다. 결과 `Library/PrototypeValidation/ShieldPlan/hz-final-*.xml`.
+- 배치 실행이 바꾼 `ProjectSettings.asset`·`EditorBuildSettings.asset`은 Git으로 되돌렸다. 일회용 에셋 스크립트(`Assets/TempTools`)는 지웠다.
+- 하지 않은 확인: 화면(빗금·보라 점선·방해탄·봉투·차오르는 원)의 실제 모습 캡처, EnemyTest·TuningLab 손 플레이, 빌드.

@@ -95,13 +95,15 @@ namespace ActionPlatformer.Units.Features
         {
             if (!Alive) return;
             unchecked { ShotVersion++; }
-            var kind = Settings.Attack == RangedAttack.Shotgun ? ProjectileKind.Pellet : Settings.Attack == RangedAttack.Heavy ? ProjectileKind.Heavy : ProjectileKind.Bolt;
+            var kind = Settings.Attack == RangedAttack.Shotgun ? ProjectileKind.Pellet : Settings.Attack == RangedAttack.Heavy ? ProjectileKind.Heavy :
+                Settings.Attack == RangedAttack.Interference ? ProjectileKind.Jam : ProjectileKind.Bolt;
             for (int i = 0; i < ShotCount; i++)
                 EnemyProjectiles.Instance.Spawn(OwnerId, new ProjectileSpec
                 {
                     Kind = kind, Origin = Center, Velocity = ShotDirection(aim, i) * Settings.ShotSpeed, Radius = Settings.ShotRadius,
                     Lifetime = Settings.ShotLifetime, Damage = Settings.Damage, Light = Settings.LightHit,
-                    TargetMask = targetMask, ObstacleMask = obstacleMask, LandingY = float.NaN
+                    TargetMask = targetMask, ObstacleMask = obstacleMask, LandingY = float.NaN,
+                    JamSeconds = Settings.Attack == RangedAttack.Interference ? Settings.JamDuration : 0f
                 });
         }
         // The ground straight below: the nearest terrain or platform top. NaN when there is none.
@@ -122,6 +124,20 @@ namespace ActionPlatformer.Units.Features
                 Kind = ProjectileKind.Shell, Origin = Center, Velocity = Vector2.down * Settings.ShotSpeed, Radius = Settings.ShotRadius,
                 Lifetime = Settings.ShotLifetime, Damage = Settings.Damage, TargetMask = targetMask, ObstacleMask = obstacleMask,
                 LandingY = landingY, BlastRadius = Settings.BlastRadius, BlastDuration = Settings.BlastDuration
+            });
+        }
+
+        // A mail stamped at a point (the player's body center at that moment); it never moves.
+        public void StampMail(Vector2 at)
+        {
+            if (!Alive) return;
+            unchecked { ShotVersion++; }
+            EnemyProjectiles.Instance.Spawn(OwnerId, new ProjectileSpec
+            {
+                Kind = ProjectileKind.Mail, Origin = at, Velocity = Vector2.zero, Radius = Settings.ShotRadius,
+                Lifetime = Settings.MailFuse + Settings.MailFill, FuseDelay = Settings.MailFuse, Damage = Settings.Damage,
+                BlastRadius = Settings.BlastRadius, BlastDuration = Settings.BlastDuration,
+                TargetMask = targetMask, ObstacleMask = obstacleMask, LandingY = float.NaN
             });
         }
 

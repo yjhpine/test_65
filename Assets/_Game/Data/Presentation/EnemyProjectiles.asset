@@ -34,6 +34,22 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 72e1386d49dc97743913aed58247c261, type: 3}
   - {fileID: 21300000, guid: 624459c9f3cdc414e9e6abd46c321148, type: 3}
   - {fileID: 21300000, guid: c998822e8e19fb84cb5bfd02be4ad339, type: 3}
+  jamFrames:
+  - {fileID: 21300000, guid: 0dc4039544186274fa0606d1213d715b, type: 3}
+  - {fileID: 21300000, guid: 0bd6ef94e12cac14a8d423f4e04cf234, type: 3}
+  mailFrames:
+  - {fileID: 21300000, guid: cff7c51cd655a5e4eaed3b0beda26a40, type: 3}
+  mailRingFrames:
+  - {fileID: 21300000, guid: 45ccc53a642f1d246a0352f6304fb9a4, type: 3}
+  mailFillFrames:
+  - {fileID: 21300000, guid: 85938a947e6d71146b826630d4e3b9d9, type: 3}
+  - {fileID: 21300000, guid: 95b10acd1f3251b419f43b926a01de70, type: 3}
+  - {fileID: 21300000, guid: 4062517b9a4180043aea7ddcfbfe9c48, type: 3}
+  - {fileID: 21300000, guid: d292b796f8c783349b6aa149819a832f, type: 3}
+  - {fileID: 21300000, guid: 968d726d49dddb2469a9e59ea3702c17, type: 3}
+  - {fileID: 21300000, guid: 64764c21076556349b34ca92c726b05b, type: 3}
+  - {fileID: 21300000, guid: 0b9267965ae3df14d8022e56f8a8230d, type: 3}
+  - {fileID: 21300000, guid: 713c40b8c4f36f64d9e47cd9c36670c3, type: 3}
   shotFps: 12
   blastFrames:
   - {fileID: 21300000, guid: 034a74c271235e04a82e376a41f9449f, type: 3}

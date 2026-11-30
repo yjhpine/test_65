@@ -434,6 +434,27 @@ namespace ActionPlatformer.Tests
             Assert.That(view.IsGlitchHintVisible, Is.False);
         }
 
+        // Spec 2026-11-30: a block zone or a jam says so, even over a floor, wall or ceiling (whose other reasons stay silent).
+        [UnityTest] public IEnumerator BlockedAndJammedSayWhyEvenForTerrain()
+        {
+            yield return null; yield return null;
+            var marker = new Bounds(player.GetComponent<Collider2D>().bounds.center + Vector3.right * 3f, Vector3.one);
+            view.ShowGlitchHint(new GlitchPreview { Visible = true, Reason = GlitchBlockReason.Blocked, Bounds = marker }, player.AimCamera);
+            Assert.That(view.IsGlitchHintVisible, Is.True);
+            Assert.That(view.GlitchHintText, Is.EqualTo("BLOCKED"));
+            view.ShowGlitchHint(new GlitchPreview { Visible = true, Reason = GlitchBlockReason.Blocked, Terrain = true, Bounds = marker },
+                player.AimCamera);
+            Assert.That(view.GlitchHintText, Is.EqualTo("BLOCKED"));
+            Assert.That(view.IsGlitchHintVisible, Is.True);
+            view.ShowGlitchHint(new GlitchPreview { Visible = true, Reason = GlitchBlockReason.OutOfRange, Terrain = true, Bounds = marker },
+                player.AimCamera);
+            Assert.That(view.IsGlitchHintVisible, Is.False, "other terrain reasons stay silent");
+            view.ShowGlitchHint(new GlitchPreview { Visible = true, Reason = GlitchBlockReason.Jammed, Terrain = true, Bounds = marker },
+                player.AimCamera);
+            Assert.That(view.GlitchHintText, Is.EqualTo("GLITCH JAMMED"));
+            Assert.That(view.IsGlitchHintVisible, Is.True);
+        }
+
         [UnityTest] public IEnumerator ComboHudShowsLandedStrikesAndTheStrongNext()
         {
             yield return null; yield return null;

@@ -307,7 +307,7 @@ namespace ActionPlatformer.Tests
             {
                 var keys = new KeyBindings(asset);
                 Assert.That(keys.IsConfigured, Is.True);
-                Assert.That(keys.Slots.Select(s => s.Label), Is.EqualTo(new[] { "왼쪽 이동", "오른쪽 이동", "점프", "공격", "글리치", "방어막", "잡기" }));
+                Assert.That(keys.Slots.Select(s => s.Label), Is.EqualTo(new[] { "왼쪽 이동", "오른쪽 이동", "점프", "공격", "글리치", "잡기" }), "방어막 is disconnected for now");
                 int jump = keys.Slots.ToList().FindIndex(s => s.Action == "Jump");
                 Assert.That(keys.FindConflict("<Keyboard>/j", jump), Is.EqualTo("공격"));
                 Assert.That(keys.FindConflict("<Keyboard>/f", jump), Is.EqualTo("잡기"));
@@ -321,7 +321,7 @@ namespace ActionPlatformer.Tests
                 Assert.That(json, Does.Contain("<Keyboard>/k"));
                 keys.ResetAll();
                 Assert.That(keys.EffectivePath(4), Is.EqualTo("<Keyboard>/leftShift"));
-                Assert.That(keys.EffectivePath(5), Is.EqualTo("<Mouse>/rightButton"));
+                Assert.That(keys.EffectivePath(5), Is.EqualTo("<Keyboard>/f"));
                 keys.Load(json);
                 Assert.That(keys.EffectivePath(4), Is.EqualTo("<Keyboard>/k"));
                 keys.Load("not json");

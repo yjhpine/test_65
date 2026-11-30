@@ -32,6 +32,9 @@ namespace ActionPlatformer.Player
         public Vector2 Velocity => body.linearVelocity;
         public Vector2 Position => body.position;
         public bool IsGrounded { get; private set; }
+        // The collider stood on, while grounded.
+        public Collider2D Ground => IsGrounded ? groundCollider : null;
+        private Collider2D groundCollider;
 
         public CharacterMotor2D(Rigidbody2D body, Collider2D bodyCollider, PlayerTuning tuning, LayerMask groundMask)
         {
@@ -62,6 +65,7 @@ namespace ActionPlatformer.Player
                 // A one-way platform only supports feet that are on top of it; feet sunk into it (mid-jump) are not standing.
                 if (hit.collider.usedByEffector && footY < hit.collider.bounds.max.y - OneWayTopTolerance) continue;
                 IsGrounded = true;
+                groundCollider = hit.collider;
                 break;
             }
         }
@@ -219,6 +223,7 @@ namespace ActionPlatformer.Player
                 var floor = groundHits[nearest];
                 Relocate(Position + Vector2.down * Mathf.Max(0f, floor.distance - 0.01f), Vector2.zero);
                 IsGrounded = true;
+                groundCollider = floor.collider;
                 impact = floor.point;
                 return true;
             }

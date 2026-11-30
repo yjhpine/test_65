@@ -130,6 +130,7 @@ GameObject:
   - component: {fileID: 112154994}
   - component: {fileID: 112154996}
   - component: {fileID: 112154995}
+  - component: {fileID: 112154997}
   m_Layer: 0
   m_Name: Left Wall
   m_TagString: Untagged
@@ -248,7 +249,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 2537882373423050008, guid: 388ad2e908298d04bad8c352166b49ad, type: 3}
-  m_Color: {r: 0.48, g: 0.5, b: 0.53, a: 1}
+  m_Color: {r: 0.55, g: 0.95, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -257,6 +258,77 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &112154997
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 112154993}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ed3de775bf9725408e717902d4668d5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Environment.TerrainLink
+  group: 1
+  tint: {r: 0.55, g: 0.95, b: 1, a: 1}
+--- !u!1001 &129780835
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 6330411492994003875, guid: 91e895b240048cb49bb60ce2321b0c26, type: 3}
+      propertyPath: m_Name
+      value: GlitchBlockZone
+      objectReference: {fileID: 0}
+    - target: {fileID: 8720353706173333721, guid: 91e895b240048cb49bb60ce2321b0c26, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -8
+      objectReference: {fileID: 0}
+    - target: {fileID: 8720353706173333721, guid: 91e895b240048cb49bb60ce2321b0c26, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 8720353706173333721, guid: 91e895b240048cb49bb60ce2321b0c26, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8720353706173333721, guid: 91e895b240048cb49bb60ce2321b0c26, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8720353706173333721, guid: 91e895b240048cb49bb60ce2321b0c26, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8720353706173333721, guid: 91e895b240048cb49bb60ce2321b0c26, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8720353706173333721, guid: 91e895b240048cb49bb60ce2321b0c26, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8720353706173333721, guid: 91e895b240048cb49bb60ce2321b0c26, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8720353706173333721, guid: 91e895b240048cb49bb60ce2321b0c26, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8720353706173333721, guid: 91e895b240048cb49bb60ce2321b0c26, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 91e895b240048cb49bb60ce2321b0c26, type: 3}
 --- !u!1 &485914861
 GameObject:
   m_ObjectHideFlags: 0
@@ -268,6 +340,7 @@ GameObject:
   - component: {fileID: 485914862}
   - component: {fileID: 485914864}
   - component: {fileID: 485914863}
+  - component: {fileID: 485914865}
   m_Layer: 0
   m_Name: Step
   m_TagString: Untagged
@@ -386,7 +459,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 2537882373423050008, guid: 388ad2e908298d04bad8c352166b49ad, type: 3}
-  m_Color: {r: 0.48, g: 0.5, b: 0.53, a: 1}
+  m_Color: {r: 1, g: 0.6, b: 0.85, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -395,6 +468,20 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &485914865
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 485914861}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ed3de775bf9725408e717902d4668d5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Environment.TerrainLink
+  group: 2
+  tint: {r: 1, g: 0.6, b: 0.85, a: 1}
 --- !u!1 &861744162
 GameObject:
   m_ObjectHideFlags: 0
@@ -406,6 +493,7 @@ GameObject:
   - component: {fileID: 861744163}
   - component: {fileID: 861744165}
   - component: {fileID: 861744164}
+  - component: {fileID: 861744166}
   m_Layer: 0
   m_Name: Right Wall
   m_TagString: Untagged
@@ -524,7 +612,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 2537882373423050008, guid: 388ad2e908298d04bad8c352166b49ad, type: 3}
-  m_Color: {r: 0.48, g: 0.5, b: 0.53, a: 1}
+  m_Color: {r: 1, g: 0.6, b: 0.85, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -533,6 +621,20 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &861744166
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 861744162}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ed3de775bf9725408e717902d4668d5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Environment.TerrainLink
+  group: 2
+  tint: {r: 1, g: 0.6, b: 0.85, a: 1}
 --- !u!1 &967276744
 GameObject:
   m_ObjectHideFlags: 0
@@ -773,6 +875,7 @@ GameObject:
   - component: {fileID: 1366000934}
   - component: {fileID: 1366000936}
   - component: {fileID: 1366000935}
+  - component: {fileID: 1366000937}
   m_Layer: 0
   m_Name: Floor (1)
   m_TagString: Untagged
@@ -891,7 +994,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 2537882373423050008, guid: 388ad2e908298d04bad8c352166b49ad, type: 3}
-  m_Color: {r: 0.48, g: 0.5, b: 0.53, a: 1}
+  m_Color: {r: 0.55, g: 0.95, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -900,6 +1003,20 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &1366000937
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1366000933}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ed3de775bf9725408e717902d4668d5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Environment.TerrainLink
+  group: 1
+  tint: {r: 0.55, g: 0.95, b: 1, a: 1}
 --- !u!1 &1424852983
 GameObject:
   m_ObjectHideFlags: 0
@@ -1023,6 +1140,7 @@ GameObject:
   - component: {fileID: 2003804848}
   - component: {fileID: 2003804850}
   - component: {fileID: 2003804849}
+  - component: {fileID: 2003804851}
   m_Layer: 0
   m_Name: Floor
   m_TagString: Untagged
@@ -1141,7 +1259,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 2537882373423050008, guid: 388ad2e908298d04bad8c352166b49ad, type: 3}
-  m_Color: {r: 0.48, g: 0.5, b: 0.53, a: 1}
+  m_Color: {r: 0.55, g: 0.95, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -1150,6 +1268,20 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &2003804851
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2003804847}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ed3de775bf9725408e717902d4668d5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Environment.TerrainLink
+  group: 1
+  tint: {r: 0.55, g: 0.95, b: 1, a: 1}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1158,3 +1290,4 @@ SceneRoots:
   - {fileID: 996990736}
   - {fileID: 1120014074}
   - {fileID: 1424852985}
+  - {fileID: 129780835}

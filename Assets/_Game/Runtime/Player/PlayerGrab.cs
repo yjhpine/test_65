@@ -77,21 +77,22 @@ namespace ActionPlatformer.Player
         }
 
         // Follows the player (motion: where it is about to move); lets go when the time is up or the held unit is gone.
-        public void Carry(Vector2 center, float facing, double now, Vector2 motion = default)
+        // below: carried under the player, for hanging on a ceiling.
+        public void Carry(Vector2 center, float facing, double now, Vector2 motion = default, bool below = false)
         {
             if (ReferenceEquals(held, null)) return;
             if (now >= releaseAt || !UnitPhysics2D.IsAvailable(held)) { Release(); return; }
             // Never in or beyond terrain (a closed gate), so letting go anywhere leaves it on the player's side.
-            Vector2 spot = HoldPoint(center, facing) + motion;
-            if (!IsFree(center, spot)) spot = SafeSpot(center, facing);
+            Vector2 spot = HoldPoint(center, facing, below) + motion;
+            if (!IsFree(center, spot)) spot = SafeSpot(center, facing, below);
             holder.SetHeldPosition(spot - centerOffset);
         }
 
         // The hold point, or closer in over the player, or at the player's level.
-        private Vector2 SafeSpot(Vector2 center, float facing)
+        private Vector2 SafeSpot(Vector2 center, float facing, bool below)
         {
             float side = facing < 0f ? -1f : 1f, half = heldBody.bounds.extents.x;
-            Vector2 hold = HoldPoint(center, facing);
+            Vector2 hold = HoldPoint(center, facing, below);
             float[] over = { hold.x - center.x, side * tuning.HoldOffset.x * .5f, 0f, -side * half };
             foreach (float offset in over)
             {
@@ -105,14 +106,10 @@ namespace ActionPlatformer.Player
         private float LevelWithPlayer(Vector2 center) =>
             Mathf.Max(center.y, ownerBody.bounds.min.y + heldBody.bounds.extents.y + .02f);
 
-        public void PutDown(Vector2 center, float facing)
+        // Lets go where it is carried (spec 2026-11-30: "그 자리에 놓는다"); the carry already keeps it out of terrain.
+        public void PutDown()
         {
             if (!IsHolding) return;
-            float side = facing < 0f ? -1f : 1f;
-            float step = tuning.PutDownDistance, half = heldBody.bounds.extents.x;
-            // Its feet at the player's feet, a step ahead; nearer or behind when terrain is in the way.
-            float y = ownerBody.bounds.min.y + heldBody.bounds.extents.y + .02f;
-            holder.SetHeldPosition(FreeSpot(center, y, side * step, side * step * .5f, 0f, -side * half, -side * step) - centerOffset);
             Release();
         }
 
@@ -168,6 +165,12 @@ namespace ActionPlatformer.Player
             return true;
         }
 
+        // The hold time starts over (after a surface teleport).
+        public void Refresh(double now)
+        {
+            if (IsHolding) releaseAt = now + tuning.HoldDuration;
+        }
+
         // Lets go where it is.
         public void Release()
         {
@@ -182,7 +185,7 @@ namespace ActionPlatformer.Player
             if (target.Owner.isActiveAndEnabled) target.Owner.Fsm?.Start();
         }
 
-        private Vector2 HoldPoint(Vector2 center, float facing) =>
-            center + new Vector2((facing < 0f ? -1f : 1f) * tuning.HoldOffset.x, tuning.HoldOffset.y);
+        private Vector2 HoldPoint(Vector2 center, float facing, bool below) =>
+            center + new Vector2((facing < 0f ? -1f : 1f) * tuning.HoldOffset.x, below ? -tuning.HoldOffset.y : tuning.HoldOffset.y);
     }
 }

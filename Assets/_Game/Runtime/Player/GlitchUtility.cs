@@ -39,7 +39,7 @@ namespace ActionPlatformer.Player
             return BarrierBetween(origin, center, tuning.ObstacleMask, hits) ? GlitchBlockReason.GateClosed : GlitchBlockReason.None;
         }
 
-        private static bool OnScreen(Camera view, Vector2 point)
+        public static bool OnScreen(Camera view, Vector2 point)
         {
             Vector3 viewport = view.WorldToViewportPoint(point);
             return viewport.z >= 0f && viewport.x >= 0f && viewport.x <= 1f && viewport.y >= 0f && viewport.y <= 1f;

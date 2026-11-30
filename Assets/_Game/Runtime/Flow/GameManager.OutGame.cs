@@ -819,8 +819,9 @@ namespace ActionPlatformer.Flow
                 rows.Add(("점프 · 잠복 취소", keyBindings.DisplayAll("Jump")));
                 rows.Add(("공격 · 차지 강타", keyBindings.DisplayAll("Attack")));
                 rows.Add(("글리치", keyBindings.DisplayAll("Glitch")));
-                rows.Add(("방어막", keyBindings.DisplayAll("Shield")));
+                // 방어막 is disconnected for now (2026-11-30); see KeyBindings.
                 rows.Add(("잡기 · 던지기 (공격)", keyBindings.DisplayAll("Grab")));
+                rows.Add(("잡은 채 면 이동", keyBindings.DisplayAll("Glitch")));
             }
             rows.Add(("조준", "마우스"));
             rows.Add(("일시정지", "Esc"));

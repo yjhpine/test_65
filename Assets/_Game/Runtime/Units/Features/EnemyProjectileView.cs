@@ -39,9 +39,26 @@ namespace ActionPlatformer.Units.Features
                 // Game time: shots stop animating with the world (pause, hit stop).
                 double now = Time.timeAsDouble;
                 foreach (var shot in field.Shots)
+                {
+                    if (shot.Kind == ProjectileKind.Mail)
+                    {
+                        // The dotted circle first, then its border filling up to the blast; the envelope on top.
+                        float fill = shot.Lifetime - shot.FuseDelay;
+                        var ring = shot.Age < shot.FuseDelay || fill <= 0f ? EnemyProjectileProfile.At(look.MailRingFrames, now, 1f)
+                            : EnemyProjectileProfile.Over(look.MailFillFrames, (shot.Age - shot.FuseDelay) / fill);
+                        Place(ref used, ring, shot.Position, 0);
+                        Place(ref used, EnemyProjectileProfile.At(look.Frames((int)shot.Kind), now, look.ShotFps), shot.Position, 1);
+                        continue;
+                    }
                     Place(ref used, EnemyProjectileProfile.At(look.Frames((int)shot.Kind), now + shot.Owner * .37, look.ShotFps), shot.Position, 0);
+                }
                 foreach (var blast in field.Blasts)
+                {
+                    // A mail's afterglow also shows the whole circle it covered (the blast art alone is smaller).
+                    var fills = look.MailFillFrames;
+                    if (blast.Afterglow && fills != null && fills.Length > 0) Place(ref used, fills[fills.Length - 1], blast.Center, 0);
                     Place(ref used, EnemyProjectileProfile.Over(look.BlastFrames, blast.Duration <= 0f ? 1f : blast.Age / blast.Duration), blast.Center, 1);
+                }
                 foreach (var pop in field.Pops)
                     Place(ref used, EnemyProjectileProfile.Over(look.PopFrames, pop.Age / field.PopDuration), pop.Position, 2);
             }

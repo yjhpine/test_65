@@ -39,7 +39,9 @@ namespace ActionPlatformer.Flow
             Define("점프", "Jump", null, "<Keyboard>/space");
             Define("공격", "Attack", null, "<Mouse>/leftButton");
             Define("글리치", "Glitch", null, "<Keyboard>/leftShift");
-            Define("방어막", "Shield", null, "<Mouse>/rightButton");
+            // 방어막 (Shield, right mouse) is disconnected for now (2026-11-30): its binding path is empty.
+            // To wire it again, set the binding back to <Mouse>/rightButton and restore this line:
+            // Define("방어막", "Shield", null, "<Mouse>/rightButton");
             Define("잡기", "Grab", null, "<Keyboard>/f");
         }
 

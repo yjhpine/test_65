@@ -2,12 +2,16 @@ using UnityEngine;
 
 namespace ActionPlatformer.Player
 {
-    // How long attack has been held. Releasing a full charge requests one strong strike.
+    // What a press of attack turned into: let go before the charge is ready = the slash; after = the strong strike;
+    // held to the maximum = the strong strike by itself.
+    public enum ChargeRelease { None = 0, Slash = 1, Strong = 2 }
+
+    // How long attack has been held, and what the press turned into.
     public sealed class PlayerCharge
     {
         private readonly StrongStrikeTuning tuning;
         private double pressedAt = double.NaN;
-        private bool released;
+        private ChargeRelease release;
 
         public PlayerCharge(StrongStrikeTuning tuning) { this.tuning = tuning; }
 
@@ -19,29 +23,35 @@ namespace ActionPlatformer.Player
 
         public void Press(double now) => pressedAt = now;
 
-        // Releasing before the charge is full just ends it.
         public void Hold(bool held, double now)
         {
-            if (!IsCounting || held) return;
-            if (IsReady(now))
+            if (!IsCounting) return;
+            if (held)
             {
-                released = true;
-                unchecked { ReleaseVersion++; }
+                if (now - pressedAt >= tuning.MaxChargeTime - 1e-6) Finish(ChargeRelease.Strong);
+                return;
             }
+            Finish(IsReady(now) ? ChargeRelease.Strong : ChargeRelease.Slash);
+        }
+
+        private void Finish(ChargeRelease kind)
+        {
+            release = kind;
+            if (kind == ChargeRelease.Strong) unchecked { ReleaseVersion++; }
             pressedAt = double.NaN;
         }
 
-        public bool ConsumeRelease()
+        public ChargeRelease ConsumeRelease()
         {
-            bool pending = released;
-            released = false;
+            var pending = release;
+            release = ChargeRelease.None;
             return pending;
         }
 
         public void Cancel()
         {
             pressedAt = double.NaN;
-            released = false;
+            release = ChargeRelease.None;
         }
     }
 }

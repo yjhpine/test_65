@@ -148,7 +148,11 @@ namespace ActionPlatformer.Flow
         public void ShowGlitchHint(GlitchPreview preview, Camera camera)
         {
             if (glitchHint == null) return;
-            string text = !preview.Visible ? null : !preview.CanExecute ? HintText(preview.Reason) : preview.Lethal ? "LETHAL ZONE" : null;
+            // Terrain targets explain only a block zone or a jam; their other reasons would follow the cursor everywhere.
+            string text = !preview.Visible ? null : !preview.CanExecute ?
+                (preview.Terrain && preview.Reason != GlitchBlockReason.Blocked && preview.Reason != GlitchBlockReason.Jammed ? null :
+                    HintText(preview.Reason)) :
+                preview.Lethal ? "LETHAL ZONE" : null;
             var layer = glitchHint.parent;
             float width = layer.contentRect.width, height = layer.contentRect.height;
             if (text == null || camera == null || glitchHint.panel == null || !(width > 32f) || !(height > 32f))
@@ -212,6 +216,8 @@ namespace ActionPlatformer.Flow
                 case GlitchBlockReason.OffScreen: return "OFF SCREEN";
                 case GlitchBlockReason.GateClosed: return "GATE CLOSED";
                 case GlitchBlockReason.Cooldown: return "COOLDOWN";
+                case GlitchBlockReason.Blocked: return "BLOCKED";
+                case GlitchBlockReason.Jammed: return "GLITCH JAMMED";
                 default: return null;
             }
         }

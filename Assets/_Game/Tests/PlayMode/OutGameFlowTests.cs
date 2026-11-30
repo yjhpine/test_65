@@ -654,8 +654,10 @@ namespace ActionPlatformer.Tests
                 Assert.That(keys.EffectivePath(glitch), Is.EqualTo("<Keyboard>/k"));
                 Assert.That(SettingsData.FromJson(storage.Entries[OutGameSaves.SettingsName], out _).bindingOverrides, Does.Contain("<Keyboard>/k"));
                 Assert.That(game.ControlRows().Single(r => r.action == "글리치").keys, Does.StartWith("K"), "The guide shows the new key.");
-                Assert.That(game.ControlRows().Count(r => r.action == "방어막"), Is.EqualTo(1), "The guide lists the shield.");
+                // The shield control is disconnected for now (2026-11-30); restore this when it is wired again.
+                Assert.That(game.ControlRows().Count(r => r.action == "방어막"), Is.Zero, "The guide no longer lists the shield.");
                 Assert.That(game.ControlRows().Count(r => r.action == "공격 · 차지 강타"), Is.EqualTo(1), "The guide mentions the charge.");
+                Assert.That(game.ControlRows().Count(r => r.action == "잡은 채 면 이동" && r.keys.StartsWith("K")), Is.EqualTo(1), "The guide lists the surface move with the glitch key.");
                 Assert.That(game.ControlRows().Count(r => r.action == "잡기 · 던지기 (공격)" && r.keys == "F"), Is.EqualTo(1), "The guide lists grabbing.");
                 game.View.ShowTransferHint(true);
                 Assert.That(game.View.GoalHintText, Does.EndWith("OR K"), "The rest hint names the glitch key, not another slot.");

@@ -15,7 +15,6 @@ MonoBehaviour:
   reach: 1.6
   holdDuration: 3
   holdOffset: {x: 0.7, y: 0.9}
-  putDownDistance: 1
   throwDamage: 10
   throwSpeed: 22
   throwLift: 8
@@ -26,3 +25,5 @@ MonoBehaviour:
   obstacleMask:
     serializedVersion: 2
     m_Bits: 1
+  surfaceAimRadius: 1.5
+  surfaceCrawlSpeed: 7.5

@@ -50,7 +50,7 @@ namespace ActionPlatformer.Player
     }
 
     // Why an aimed glitch cannot run now. None means the preview is usable.
-    public enum GlitchBlockReason { None, OutOfRange, OffScreen, GateClosed, NoSpace, Cooldown, Busy }
+    public enum GlitchBlockReason { None, OutOfRange, OffScreen, GateClosed, NoSpace, Cooldown, Busy, Blocked, Jammed }
 
     public struct GlitchPreview
     {
@@ -60,6 +60,8 @@ namespace ActionPlatformer.Player
         public bool IsUnderground;
         // Usable, but the start or the arrival is inside an active domain: carrying it out kills the player.
         public bool Lethal;
+        // A floor, wall or ceiling target: the marker shows, the HUD explains nothing but a lethal arrival.
+        public bool Terrain;
         public Vector2 Destination;
         public Bounds Bounds;
     }

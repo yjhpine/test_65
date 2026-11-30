@@ -335,7 +335,8 @@ namespace ActionPlatformer.Tests
         {
             yield return SpawnPlayer();
             Patrol(1.2f);
-            var other = Patrol(4.5f);
+            // In the air, away from any floor or wall face (Shift while holding moves onto those).
+            var other = Spawn("FlyingDrone", new Vector2(4.5f, FloorTop + 4f));
             yield return Settle();
             yield return PressF();
             Assert.That(player.Grab.IsHolding, Is.True);
@@ -385,11 +386,12 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Grab.IsHolding, Is.True);
             Assert.That(enemy.Fsm.IsRunning, Is.False);
             yield return Settle(3);
+            float carriedX = Body(enemy).position.x;
             yield return PressF();
             Assert.That(player.Grab.IsHolding, Is.False);
             Assert.That(Holdable(enemy).IsHeld, Is.False);
             Assert.That(Body(enemy).bodyType, Is.EqualTo(RigidbodyType2D.Dynamic));
-            Assert.That(Body(enemy).position.x, Is.EqualTo(PlayerCenter.x + player.Facing * 1f).Within(.25f));
+            Assert.That(Body(enemy).position.x, Is.EqualTo(carriedX).Within(.15f), "let go where it was carried (spec 2026-11-30)");
             Assert.That(enemy.Fsm.IsRunning, Is.True);
         }
 
@@ -426,11 +428,14 @@ namespace ActionPlatformer.Tests
         // ── Task 3: throwing and letting go ────────────────────────────────
 
         // Picks up the patrol standing at x (the player faces right unless turned).
+        // A thinking patrol could strike before the grab on a slow frame; the player cannot be hit until it is held.
         private IEnumerator GrabPatrol(float x = 1.2f, bool thinking = false)
         {
+            if (thinking) health.SetDamageEnabled(false);
             enemy = Patrol(x, null, thinking);
             yield return Settle(thinking ? 2 : 5);
             yield return PressF();
+            health.SetDamageEnabled(true);
             Assert.That(player.Grab.IsHolding, Is.True);
         }
         private Unit enemy;
@@ -606,9 +611,10 @@ namespace ActionPlatformer.Tests
         {
             yield return SpawnPlayer();
             yield return GrabPatrol(1.2f, true);
-            yield return new WaitForSeconds(2.7f);
+            // Waits overshoot by up to one slow frame (0.33 s), so check well inside and well past the 3 s.
+            yield return new WaitForSeconds(2.2f);
             Assert.That(player.Grab.IsHolding, Is.True);
-            yield return new WaitForSeconds(.5f);
+            yield return new WaitForSeconds(1.3f);
             Assert.That(player.Grab.IsHolding, Is.False);
             Assert.That(Holdable(enemy).IsHeld, Is.False);
             Assert.That(enemy.Fsm.IsRunning, Is.True);
