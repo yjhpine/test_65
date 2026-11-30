@@ -83,6 +83,8 @@ namespace ActionPlatformer.Player
         public bool Ready;
         public float Progress;
         public Vector2 Direction;
+        // How far the charge has filled since it first showed: 0 at the indicator delay, 1 when releasing would strike.
+        public float Gather;
     }
 
     // An enemy being carried: where a click would throw it.
@@ -90,6 +92,14 @@ namespace ActionPlatformer.Player
     {
         public bool Holding;
         public Vector2 Direction;
+    }
+
+    // Hanging on a wall or ceiling after a terrain teleport.
+    public struct ClingPresentation
+    {
+        public bool Clinging;
+        public Vector2 Normal;   // away from the face: +-x a wall, down a ceiling
+        public float Motion;     // movement along the face in the last physics step: + up/right, - down/left, 0 still
     }
 
     public interface IPlayerActionState
@@ -117,5 +127,6 @@ namespace ActionPlatformer.Player
         HoldPresentation HoldPresentation => default;
         // Where the current strong strike throws.
         Vector2 StrongDirection => default;
+        ClingPresentation ClingPresentation => default;
     }
 }

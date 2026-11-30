@@ -20,6 +20,13 @@ namespace ActionPlatformer.Player
         public bool IsCharging(double now) => IsCounting && now - pressedAt >= tuning.IndicatorDelay;
         public bool IsReady(double now) => IsCounting && now - pressedAt >= tuning.ChargeTime - 1e-6;
         public float Progress(double now) => IsCounting ? Mathf.Clamp01((float)((now - pressedAt) / tuning.ChargeTime)) : 0f;
+        // From the moment the charge shows (0) to the moment it is ready (1).
+        public float Gather(double now)
+        {
+            if (!IsCounting) return 0f;
+            float span = tuning.ChargeTime - tuning.IndicatorDelay;
+            return span <= 1e-6f ? (IsReady(now) ? 1f : 0f) : Mathf.Clamp01((float)((now - pressedAt - tuning.IndicatorDelay) / span));
+        }
 
         public void Press(double now) => pressedAt = now;
 

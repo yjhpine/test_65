@@ -167,6 +167,8 @@ namespace ActionPlatformer.Player
         public int ComboCount => Combat == null ? 0 : Combat.ComboCount(Time.timeAsDouble);
         // A jam shot: teleporting (enemy, terrain, burrow, chase) locked for a while; walking, jumping and attacking stay.
         public bool IsJammed => Time.timeAsDouble < jammedUntil;
+        public ClingPresentation ClingPresentation => IsClinging
+            ? new ClingPresentation { Clinging = true, Normal = Cling.Normal, Motion = Cling.LastMove } : default;
         public void Jam(float seconds)
         {
             if (!(seconds > 0f) || float.IsInfinity(seconds) || Glitch == null) return;
@@ -256,7 +258,7 @@ namespace ActionPlatformer.Player
                 double now = Time.timeAsDouble;
                 if (Charge == null || !Charge.IsCharging(now)) return default;
                 return new ChargePresentation { Active = true, Ready = Charge.IsReady(now), Progress = Charge.Progress(now),
-                    Direction = chargeAim };
+                    Direction = chargeAim, Gather = Charge.Gather(now) };
             }
         }
 
@@ -373,9 +375,19 @@ namespace ActionPlatformer.Player
             // Unless aimed down, a little lift so ground enemies fly.
             var velocity = new Vector2(direction.x * speed,
                 direction.y > -.3f ? Mathf.Max(direction.y * speed, strongTuning.LaunchLift) : direction.y * speed);
-            int hits = PlayerLaunchStrike.Execute(this, BodyCenter, strongTuning.Radius, strongTuning.Damage,
+            // Everything in the radius, and in front everything the long crescent sweeps over.
+            Vector2 center = BodyCenter;
+            float side = Combat.Facing < 0f ? -1f : 1f;
+            PlayerLaunchStrike.CrescentReach? crescent = strongTuning.HasCrescent
+                ? new PlayerLaunchStrike.CrescentReach
+                {
+                    Center = center + new Vector2(strongTuning.CrescentCenter.x * side, strongTuning.CrescentCenter.y),
+                    Radii = strongTuning.CrescentRadii, From = strongTuning.CrescentFrom, To = strongTuning.CrescentTo, Facing = side
+                }
+                : (PlayerLaunchStrike.CrescentReach?)null;
+            int hits = PlayerLaunchStrike.Execute(this, center, strongTuning.Radius, strongTuning.Damage,
                 strongTuning.TargetMask, strongTuning.ObstacleMask, _ => velocity, strongTuning.LaunchMaxDuration,
-                0x40000000u | strongCount, Combat.Facing, burstOverlaps, burstRays, PresentBurstHit, struckByStrong);
+                0x40000000u | strongCount, Combat.Facing, burstOverlaps, burstRays, PresentBurstHit, struckByStrong, crescent);
             if (hits > 0) Feedback?.Play(new PlayerImpact(direction, PlayerImpactStrength.Heavy), Time.unscaledTimeAsDouble, false);
             // A short chase: glitches to the struck enemies ignore the distance limit.
             if (struckByStrong.Count > 0) Glitch?.ExemptRange(struckByStrong, Time.timeAsDouble + strongTuning.ChaseWindow);

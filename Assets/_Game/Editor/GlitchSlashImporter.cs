@@ -68,6 +68,32 @@ namespace ActionPlatformer.Editor
             Debug.Log("Hero slash trails imported into PlayerVfx: ground and air swings 1-2, lift, emergence and slam, with finisher cuts; combat settings unchanged.");
         }
 
+        // The charged strike (2026-11-30): its long crescent (hero-slash-strong) and the energy drawn in while it charges
+        // (charge-gather). Both on the hero's grid like the trails: two art pixels per hero pixel (48 PPU), pivot on her pivot.
+        [MenuItem("Game/Effects/Import Generated Strong Strike Effects")]
+        public static void ImportStrongStrikeEffects()
+        {
+            var data = new SerializedObject(AssetDatabase.LoadAssetAtPath<PlayerVfxProfile>(ProfilePath));
+            foreach (var (name, destination, field) in new[] {
+                ("hero-slash-strong", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Strong", "strongSlashFrames"),
+                ("charge-gather", "Assets/_Game/Art/Effects/PixelFxChargeGather", "chargeGatherFrames") })
+            {
+                string id = "custom/" + name, missing = $"Generate {name} with Tools/PixelFx first.";
+                string manifest = $"Library/PixelFxPipeline/output/{id}/manifest.json";
+                if (!File.Exists(manifest)) throw new InvalidOperationException(missing);
+                string text = File.ReadAllText(manifest);
+                var pivot = JsonUtility.FromJson<Manifest>(text).unityPivot;
+                // A shorter render must not leave stale frames behind (they would sort into the array).
+                if (Directory.Exists(destination))
+                    foreach (string old in Directory.GetFiles(destination, "*.png")) AssetDatabase.DeleteAsset(old.Replace('\\', '/'));
+                Assign(data.FindProperty(field), ImportFrames(id, destination, 48, new Vector2(pivot[0], pivot[1]), missing));
+                if (field == "strongSlashFrames") data.FindProperty("strongSlashFps").floatValue = JsonUtility.FromJson<LoopManifest>(text).fps;
+            }
+            data.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+            Debug.Log("Strong strike crescent and charge gather imported into PlayerVfx; strike rules unchanged.");
+        }
+
         // Ready and blocked variants of the aiming marker, on the player's 18 px grid, centered on the destination.
         [MenuItem("Game/Effects/Import Generated Glitch Marker")]
         public static void ImportGlitchMarker()

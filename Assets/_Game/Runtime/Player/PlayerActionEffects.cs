@@ -27,6 +27,16 @@ namespace ActionPlatformer.Player
         private readonly double[] transferStarted = new double[8];
         private int nextTransferSpark;
         private readonly MaterialPropertyBlock palette = new MaterialPropertyBlock();
+        // The charged strike's long crescent (2026-11-30): started where she stood when the windup ended, facing as she
+        // faced, then played on game time (frozen by hit stop) to its end, past the attack's own recovery.
+        private readonly Sprite[] strongFrames;
+        private readonly float strongFps;
+        private readonly SpriteRenderer strongSlash;
+        private uint strongVersion;
+        private bool strongPlaying, strongFlip;
+        private float strongAge;
+        private Vector2 strongOrigin;
+        private bool StrongAuthored => HasFrames(strongFrames);
 
         public PlayerActionEffects(Transform owner, SpriteRenderer source, Sprite[] slashFrames, Sprite[] sparkFrames,
             float slashSize, float sparkSize, float sparkFps, float sparkSpacing, float sparkInterval, Material effectMaterial,
@@ -60,6 +70,11 @@ namespace ActionPlatformer.Player
                 transferSparks[i] = Create("Transfer spark " + i, source, effectMaterial);
                 transferStarted[i] = double.NegativeInfinity;
             }
+            strongFrames = profile?.StrongSlashFrames;
+            strongFps = Mathf.Max(1f, profile != null ? profile.StrongSlashFps : 60f);
+            strongSlash = Create("Strong slash", source, effectMaterial);
+            strongSlash.GetPropertyBlock(block); block.SetColor("_PrimaryColor", Color.white); block.SetColor("_AccentColor", Color.white);
+            strongSlash.SetPropertyBlock(block);
         }
 
         public void Burst(Vector2 point)
@@ -94,6 +109,7 @@ namespace ActionPlatformer.Player
             // The strong strike plays the first ground/air swing (the lift when aimed up), so it traces that swing's
             // finisher arc.
             bool strong = attack.Kind == PlayerAttack.Strong;
+            RenderStrong(actions, strong && (phase == PlayerAttackPhase.Active || phase == PlayerAttackPhase.Recovery));
             var trailKind = !strong ? attack.Kind : actions.StrongDirection.y > .7f ? PlayerAttack.Lift
                 : attack.Airborne ? PlayerAttack.Air : PlayerAttack.Side;
             int trailVariant = strong ? 0 : variant;
@@ -108,7 +124,8 @@ namespace ActionPlatformer.Player
             // and dives), the whole arc with the hit (the sprite's crescent frame), then its tail in recovery.
             bool swinging = phase == PlayerAttackPhase.Active || phase == PlayerAttackPhase.Recovery ||
                 (!traced && phase == PlayerAttackPhase.Windup);
-            slash.enabled = !actions.IsUnderground && HasFrames(frames) && swinging;
+            // With its own crescent the strong strike draws nothing here.
+            slash.enabled = !actions.IsUnderground && HasFrames(frames) && swinging && !(strong && StrongAuthored);
             if (slash.enabled)
             {
                 float progress = traced
@@ -155,6 +172,29 @@ namespace ActionPlatformer.Player
             RenderStreak();
         }
 
+        // A new strike (by its attack version) restarts the crescent; a running one plays on whatever she does next.
+        private void RenderStrong(IPlayerActionState actions, bool swinging)
+        {
+            if (!StrongAuthored) { strongSlash.enabled = false; return; }
+            var attack = actions.AttackPresentation;
+            if (swinging && attack.Version != strongVersion)
+            {
+                strongVersion = attack.Version;
+                strongPlaying = true;
+                strongAge = 0f;
+                strongOrigin = owner.position;
+                strongFlip = actions.Facing < 0f;
+            }
+            else if (strongPlaying) strongAge += Time.deltaTime;
+            int frame = Mathf.FloorToInt(strongAge * strongFps);
+            if (strongPlaying && frame >= strongFrames.Length) strongPlaying = false;
+            strongSlash.enabled = strongPlaying;
+            if (!strongPlaying) return;
+            strongSlash.sprite = strongFrames[frame];
+            strongSlash.flipX = strongFlip;
+            PlaceNative(strongSlash, strongOrigin);
+        }
+
         // Shoots from the departure to the arrival in the draw time (fast start), plays its frames, and once
         // RetractStart of them has passed pulls its tail in from the departure side until it is gone.
         private void RenderStreak()
@@ -194,6 +234,8 @@ namespace ActionPlatformer.Player
         {
             glitchStartedFrame = -1;
             slash.enabled = false;
+            strongSlash.enabled = false;
+            strongPlaying = false;
             foreach (var spark in sparks) spark.enabled = false;
             streak.enabled = false;
             glitchAge = 0;

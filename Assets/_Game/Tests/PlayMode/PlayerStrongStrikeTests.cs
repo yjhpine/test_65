@@ -319,14 +319,35 @@ namespace ActionPlatformer.Tests
             }
         }
 
+        // Out of reach: behind her past the radius, and in front past the crescent's tip.
         [UnityTest] public IEnumerator EnemiesOutsideReachAreUntouched()
         {
             yield return ChargeUp(new Vector2(4f, 0f));
-            var far = Patrol(3.5f);
+            var behind = Patrol(-3.5f);
+            var beyond = Patrol(6.8f);
             yield return null; yield return Step;
             yield return Release();
             yield return new WaitForSeconds(.4f);
-            Assert.That(far.CurrentHealth, Is.EqualTo(50));
+            Assert.That(behind.CurrentHealth, Is.EqualTo(50), "behind, past the radius");
+            Assert.That(beyond.CurrentHealth, Is.EqualTo(50), "past the crescent");
+        }
+
+        // 2026-11-30 (user: 검기 쪽 판정 늘려): in front the strike reaches as far as its crescent is drawn, about 5.7 ahead
+        // and up over her head, on either side.
+        [UnityTest] public IEnumerator TheCrescentStrikesAsFarAsItIsDrawn([Values(1f, -1f)] float side)
+        {
+            yield return ChargeUp(new Vector2(4f * side, 0f));
+            var ahead = Patrol(4.5f * side);
+            var high = Patrol(3.5f * side, 153.2f);
+            Body(high).gravityScale = 0f;
+            var behind = Patrol(-3.5f * side);
+            yield return null; yield return Step;
+            input.Command.AttackHeld = false;
+            yield return UntilHit(ahead);
+            yield return Step;
+            Assert.That(ahead.CurrentHealth, Is.EqualTo(30), "ahead, past the old radius");
+            Assert.That(high.CurrentHealth, Is.EqualTo(30), "up in front, under the crescent");
+            Assert.That(behind.CurrentHealth, Is.EqualTo(50), "not behind her");
         }
 
         [UnityTest] public IEnumerator AimingDownLaunchesDownwardWithoutLift()

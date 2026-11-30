@@ -1,0 +1,897 @@
+fileFormatVersion: 2
+guid: bfbd3cd3db143e14d928af887924f74a
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -7899412133178797245
+    second: charge-gather-011_0
+  - first:
+      213: -6181983485316169605
+    second: charge-gather-011_1
+  - first:
+      213: 6504472559733801884
+    second: charge-gather-011_2
+  - first:
+      213: 8773268916986758186
+    second: charge-gather-011_3
+  - first:
+      213: -8205947696763881689
+    second: charge-gather-011_4
+  - first:
+      213: 433183625746174931
+    second: charge-gather-011_5
+  - first:
+      213: 3264004833968766479
+    second: charge-gather-011_6
+  - first:
+      213: -3227901992716666892
+    second: charge-gather-011_7
+  - first:
+      213: 334764942891835784
+    second: charge-gather-011_8
+  - first:
+      213: 2983543991190650006
+    second: charge-gather-011_9
+  - first:
+      213: 6049038860741811188
+    second: charge-gather-011_10
+  - first:
+      213: -8925203223632223719
+    second: charge-gather-011_11
+  - first:
+      213: 7026450052814807679
+    second: charge-gather-011_12
+  - first:
+      213: -6349919561255114232
+    second: charge-gather-011_13
+  - first:
+      213: -5529619637668354999
+    second: charge-gather-011_14
+  - first:
+      213: -2886994807098170407
+    second: charge-gather-011_15
+  - first:
+      213: -8025062063766228380
+    second: charge-gather-011_16
+  - first:
+      213: -734459403957106996
+    second: charge-gather-011_17
+  - first:
+      213: 7631943909857177315
+    second: charge-gather-011_18
+  - first:
+      213: 3608677107202095288
+    second: charge-gather-011_19
+  - first:
+      213: -4363970668026993966
+    second: charge-gather-011_20
+  - first:
+      213: 6990375963963475923
+    second: charge-gather-011_21
+  - first:
+      213: 5087307633253696509
+    second: charge-gather-011_22
+  - first:
+      213: 8082580300464888421
+    second: charge-gather-011_23
+  - first:
+      213: -4603410580090053308
+    second: charge-gather-011_24
+  - first:
+      213: 8701080946540147240
+    second: charge-gather-011_25
+  - first:
+      213: 5847196617011207192
+    second: charge-gather-011_26
+  - first:
+      213: 1384345435426812427
+    second: charge-gather-011_27
+  - first:
+      213: 7656527967264803352
+    second: charge-gather-011_28
+  - first:
+      213: -2190973265021955672
+    second: charge-gather-011_29
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: 0
+  alignment: 9
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 48
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: charge-gather-011_0
+      rect:
+        serializedVersion: 2
+        x: 40
+        y: 123
+        width: 16
+        height: 20
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 343977b8486af5290800000000000000
+      internalID: -7899412133178797245
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_1
+      rect:
+        serializedVersion: 2
+        x: 72
+        y: 135
+        width: 24
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b70066e06ce253aa0800000000000000
+      internalID: -6181983485316169605
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_2
+      rect:
+        serializedVersion: 2
+        x: 98
+        y: 143
+        width: 6
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c938536b457844a50800000000000000
+      internalID: 6504472559733801884
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_3
+      rect:
+        serializedVersion: 2
+        x: 104
+        y: 123
+        width: 26
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a24c8f3e899e0c970800000000000000
+      internalID: 8773268916986758186
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_4
+      rect:
+        serializedVersion: 2
+        x: 136
+        y: 135
+        width: 6
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 72734f8fb0e9e1e80800000000000000
+      internalID: -8205947696763881689
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_5
+      rect:
+        serializedVersion: 2
+        x: 62
+        y: 129
+        width: 18
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3d3dd17663af20600800000000000000
+      internalID: 433183625746174931
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_6
+      rect:
+        serializedVersion: 2
+        x: 100
+        y: 135
+        width: 8
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f0ebdd16a131c4d20800000000000000
+      internalID: 3264004833968766479
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_7
+      rect:
+        serializedVersion: 2
+        x: 62
+        y: 115
+        width: 6
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4f7f8526d303433d0800000000000000
+      internalID: -3227901992716666892
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_8
+      rect:
+        serializedVersion: 2
+        x: 134
+        y: 125
+        width: 8
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 881625021f255a400800000000000000
+      internalID: 334764942891835784
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_9
+      rect:
+        serializedVersion: 2
+        x: 18
+        y: 111
+        width: 6
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 69c7ba6d37da76920800000000000000
+      internalID: 2983543991190650006
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_10
+      rect:
+        serializedVersion: 2
+        x: 46
+        y: 111
+        width: 10
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4fb9c0f6bc082f350800000000000000
+      internalID: 6049038860741811188
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_11
+      rect:
+        serializedVersion: 2
+        x: 52
+        y: 81
+        width: 8
+        height: 36
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 912ea33b4fe432480800000000000000
+      internalID: -8925203223632223719
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_12
+      rect:
+        serializedVersion: 2
+        x: 130
+        y: 105
+        width: 18
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f722d066817f28160800000000000000
+      internalID: 7026450052814807679
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_13
+      rect:
+        serializedVersion: 2
+        x: 148
+        y: 101
+        width: 10
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 80aa5176dcd80e7a0800000000000000
+      internalID: -6349919561255114232
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_14
+      rect:
+        serializedVersion: 2
+        x: 30
+        y: 103
+        width: 10
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 944e0c99c38d243b0800000000000000
+      internalID: -5529619637668354999
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_15
+      rect:
+        serializedVersion: 2
+        x: 134
+        y: 91
+        width: 6
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9d32486d4855fe7d0800000000000000
+      internalID: -2886994807098170407
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_16
+      rect:
+        serializedVersion: 2
+        x: 28
+        y: 75
+        width: 8
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 46230c4529041a090800000000000000
+      internalID: -8025062063766228380
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_17
+      rect:
+        serializedVersion: 2
+        x: 36
+        y: 73
+        width: 14
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cc6013d301daec5f0800000000000000
+      internalID: -734459403957106996
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_18
+      rect:
+        serializedVersion: 2
+        x: 146
+        y: 75
+        width: 10
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3ee2ebcdc8c1ae960800000000000000
+      internalID: 7631943909857177315
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_19
+      rect:
+        serializedVersion: 2
+        x: 28
+        y: 61
+        width: 10
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8b87ddb95b8941230800000000000000
+      internalID: 3608677107202095288
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_20
+      rect:
+        serializedVersion: 2
+        x: 40
+        y: 53
+        width: 8
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2d2e60a7ccf0073c0800000000000000
+      internalID: -4363970668026993966
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_21
+      rect:
+        serializedVersion: 2
+        x: 50
+        y: 47
+        width: 16
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3d7c87217edc20160800000000000000
+      internalID: 6990375963963475923
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_22
+      rect:
+        serializedVersion: 2
+        x: 66
+        y: 47
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: df34837b65fb99640800000000000000
+      internalID: 5087307633253696509
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_23
+      rect:
+        serializedVersion: 2
+        x: 130
+        y: 45
+        width: 26
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 56a97cdb5f71b2070800000000000000
+      internalID: 8082580300464888421
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_24
+      rect:
+        serializedVersion: 2
+        x: 132
+        y: 41
+        width: 6
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 44d1572a7766d10c0800000000000000
+      internalID: -4603410580090053308
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_25
+      rect:
+        serializedVersion: 2
+        x: 38
+        y: 37
+        width: 8
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 822f174450370c870800000000000000
+      internalID: 8701080946540147240
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_26
+      rect:
+        serializedVersion: 2
+        x: 68
+        y: 31
+        width: 10
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 81c91d8e75a652150800000000000000
+      internalID: 5847196617011207192
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_27
+      rect:
+        serializedVersion: 2
+        x: 78
+        y: 27
+        width: 22
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b027c05c6de263310800000000000000
+      internalID: 1384345435426812427
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_28
+      rect:
+        serializedVersion: 2
+        x: 92
+        y: 37
+        width: 10
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 81a89a5ce93714a60800000000000000
+      internalID: 7656527967264803352
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: charge-gather-011_29
+      rect:
+        serializedVersion: 2
+        x: 102
+        y: 29
+        width: 24
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8a11df97c691891e0800000000000000
+      internalID: -2190973265021955672
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      charge-gather-011_0: -7899412133178797245
+      charge-gather-011_1: -6181983485316169605
+      charge-gather-011_10: 6049038860741811188
+      charge-gather-011_11: -8925203223632223719
+      charge-gather-011_12: 7026450052814807679
+      charge-gather-011_13: -6349919561255114232
+      charge-gather-011_14: -5529619637668354999
+      charge-gather-011_15: -2886994807098170407
+      charge-gather-011_16: -8025062063766228380
+      charge-gather-011_17: -734459403957106996
+      charge-gather-011_18: 7631943909857177315
+      charge-gather-011_19: 3608677107202095288
+      charge-gather-011_2: 6504472559733801884
+      charge-gather-011_20: -4363970668026993966
+      charge-gather-011_21: 6990375963963475923
+      charge-gather-011_22: 5087307633253696509
+      charge-gather-011_23: 8082580300464888421
+      charge-gather-011_24: -4603410580090053308
+      charge-gather-011_25: 8701080946540147240
+      charge-gather-011_26: 5847196617011207192
+      charge-gather-011_27: 1384345435426812427
+      charge-gather-011_28: 7656527967264803352
+      charge-gather-011_29: -2190973265021955672
+      charge-gather-011_3: 8773268916986758186
+      charge-gather-011_4: -8205947696763881689
+      charge-gather-011_5: 433183625746174931
+      charge-gather-011_6: 3264004833968766479
+      charge-gather-011_7: -3227901992716666892
+      charge-gather-011_8: 334764942891835784
+      charge-gather-011_9: 2983543991190650006
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

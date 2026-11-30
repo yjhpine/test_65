@@ -46,6 +46,16 @@ namespace ActionPlatformer.Presentation
                 default: return null;
             }
         }
+        // The charged strike (2026-11-30, Tools/PixelFx hero-slash-strong): one long crescent drawn at its own size with
+        // the pivot on the hero's pivot, facing right, from the end of the windup on (time-based, it outlasts the attack).
+        [SerializeField] private Sprite[] strongSlashFrames;
+        public Sprite[] StrongSlashFrames => strongSlashFrames;
+        [SerializeField, Min(1f)] private float strongSlashFps = 60f;
+        public float StrongSlashFps => strongSlashFps;
+        // Glitch energy drawn into the hero while the strike charges (Tools/PixelFx charge-gather), on the hero's pixel
+        // grid around her pivot; picked by how far the charge has filled, not by time.
+        [SerializeField] private Sprite[] chargeGatherFrames;
+        public Sprite[] ChargeGatherFrames => chargeGatherFrames;
         [SerializeField] private Sprite[] glitchEffectFrames;
         public Sprite[] GlitchEffectFrames => glitchEffectFrames;
         [SerializeField] private Sprite[] jumpDustFrames;

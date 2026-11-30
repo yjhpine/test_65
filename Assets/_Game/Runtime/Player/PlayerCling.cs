@@ -23,6 +23,8 @@ namespace ActionPlatformer.Player
         private int group;
         // The face's outward direction: down = ceiling, ±x = wall.
         public Vector2 Normal { get; private set; }
+        // How far the last Crawl moved along the face (+ up/right, - down/left); 0 when it did not move.
+        public float LastMove { get; private set; }
 
         public void Begin(SurfaceAim face)
         {
@@ -39,6 +41,7 @@ namespace ActionPlatformer.Player
             if (!IsClinging) return;
             IsClinging = false;
             Normal = default;
+            LastMove = 0f;
             surface = null;
             group = 0;
             motor.Release();
@@ -49,6 +52,7 @@ namespace ActionPlatformer.Player
         // terrain; it never turns a corner onto another face.
         public void Crawl(float input, float speed, float gap, float deltaTime, CapsuleCollider2D body, int obstacleMask)
         {
+            LastMove = 0f;
             if (!IsClinging || surface == null || body == null) return;
             float step = Mathf.Clamp(input, -1f, 1f) * speed * deltaTime;
             if (Mathf.Abs(step) < 1e-5f) return;
@@ -64,6 +68,7 @@ namespace ActionPlatformer.Player
             Vector2 next = wall ? new Vector2(center.x, target) : new Vector2(target, center.y);
             if (!GlitchUtility.SpaceFree(body, root, next - offset, obstacleMask, overlaps)) return;
             motor.Relocate(next - offset, Vector2.zero);
+            LastMove = target - now;
         }
 
         // A face that is gone or switched off lets go.

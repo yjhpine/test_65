@@ -33,6 +33,7 @@ namespace ActionPlatformer.Tests
             public ChargePresentation ChargePresentation { get; set; }
             public HoldPresentation HoldPresentation { get; set; }
             public Vector2 StrongDirection { get; set; }
+            public ClingPresentation ClingPresentation { get; set; }
         }
 
         private PlayerVisual Visual(State state, Vector3 position = default)
@@ -113,31 +114,55 @@ namespace ActionPlatformer.Tests
             Assert.That(ring.enabled, Is.False);
         }
 
-        [UnityTest] public IEnumerator ChargeArrowTurnsGoldWhenReady()
+        private static ActionPlatformer.Presentation.PlayerVfxProfile Profile =>
+            AssetDatabase.LoadAssetAtPath<ActionPlatformer.Presentation.PlayerVfxProfile>("Assets/_Game/Data/Presentation/PlayerVfx.asset");
+
+        // 2026-11-30 (user): no charge arrow any more. Glitch energy is drawn into her as the charge fills, then her outline
+        // glows in the glitch colors (teal and red) once releasing would strike.
+        [UnityTest] public IEnumerator ChargeGathersEnergyThenTheOutlineGlows()
         {
             var state = new State(); var visual = Visual(state);
             yield return RenderFrame();
-            var arrow = Ring(visual, "Charge arrow");
-            Assert.That(arrow.enabled, Is.False);
-            state.ChargePresentation = new ChargePresentation { Active = true, Progress = .5f, Direction = Vector2.right };
+            var gather = Ring(visual, "Charge gather");
+            var sprite = visual.GetComponent<SpriteRenderer>();
+            var frames = Profile.ChargeGatherFrames;
+            var block = new MaterialPropertyBlock();
+            Assert.That(gather.enabled, Is.False);
+            state.ChargePresentation = new ChargePresentation { Active = true, Progress = .5f, Gather = .2f, Direction = Vector2.right };
             yield return RenderFrame();
-            Assert.That(arrow.enabled, Is.True);
-            Assert.That(arrow.color.r, Is.LessThan(.6f), "cyan while charging");
-            state.ChargePresentation = new ChargePresentation { Active = true, Ready = true, Progress = 1f, Direction = Vector2.up };
+            Assert.That(gather.enabled, Is.True, "energy gathers while it charges");
+            Assert.That(gather.sprite, Is.SameAs(frames[(int)(.2f * frames.Length)]));
+            Assert.That(Ring(visual, "Throw arrow").enabled, Is.False, "no arrow for the charge");
+            sprite.GetPropertyBlock(block);
+            Assert.That(block.GetFloat("_OutlineWidth"), Is.EqualTo(0f), "no outline before it is full");
+            state.ChargePresentation = new ChargePresentation { Active = true, Progress = .95f, Gather = .9f, Direction = Vector2.right };
             yield return RenderFrame();
-            Assert.That(arrow.color.r, Is.GreaterThan(.9f), "gold when ready");
-            Assert.That(arrow.color.b, Is.LessThan(.4f));
-            Assert.That(Mathf.Abs(Mathf.DeltaAngle(arrow.transform.eulerAngles.z, 90f)), Is.LessThan(1f), "points where it aims");
+            Assert.That(gather.sprite, Is.SameAs(frames[(int)(.9f * frames.Length)]), "picked by how far it filled");
+            state.ChargePresentation = new ChargePresentation { Active = true, Ready = true, Progress = 1f, Gather = 1f, Direction = Vector2.up };
+            yield return RenderFrame();
+            Assert.That(gather.enabled, Is.False, "the outline takes over");
+            sprite.GetPropertyBlock(block);
+            Assert.That(block.GetFloat("_OutlineWidth"), Is.GreaterThan(0f));
+            Assert.That(block.GetFloat("_OutlineSplit"), Is.EqualTo(1f), "two-tone");
+            Color first = block.GetColor("_OutlineColor"), second = block.GetColor("_OutlineColor2");
+            Assert.That(first.g > first.r && first.b > first.r, Is.True, "teal");
+            Assert.That(second.r > second.g && second.r > second.b, Is.True, "red");
+            yield return new WaitForSecondsRealtime(.2f);
+            yield return RenderFrame();
+            sprite.GetPropertyBlock(block);
+            Assert.That(block.GetFloat("_OutlineWidth"), Is.EqualTo(1f), "the 2 px pop settles into a 1 px rim");
             state.ChargePresentation = default;
             yield return RenderFrame();
-            Assert.That(arrow.enabled, Is.False);
+            sprite.GetPropertyBlock(block);
+            Assert.That(block.GetFloat("_OutlineWidth"), Is.EqualTo(0f));
+            Assert.That(block.GetFloat("_OutlineSplit"), Is.EqualTo(0f));
         }
 
         [UnityTest] public IEnumerator ThrowArrowShowsWhileHolding()
         {
             var state = new State(); var visual = Visual(state);
             yield return RenderFrame();
-            var arrow = Ring(visual, "Charge arrow");
+            var arrow = Ring(visual, "Throw arrow");
             state.HoldPresentation = new HoldPresentation { Holding = true, Direction = Vector2.up };
             yield return RenderFrame();
             Assert.That(arrow.enabled, Is.True);
@@ -149,46 +174,92 @@ namespace ActionPlatformer.Tests
             Assert.That(arrow.enabled, Is.False);
         }
 
-        [UnityTest] public IEnumerator StrongAttackUsesTheSidePoseOrLiftWhenAimedUp()
+        // 2026-11-30 (user): the charged strike has its own pose, whichever way it throws and on the ground or in the air:
+        // the windup frame, then the end pose held through the hit and recovery.
+        [UnityTest] public IEnumerator StrongAttackPlaysTheStrikePoseWhicheverWayItThrows()
         {
             var state = new State(); var visual = Visual(state);
-            var animator = visual.GetComponent<Animator>();
-            Attack(state, PlayerAttack.Side, 3, false, PlayerAttackPhase.Active, .5f);
             yield return RenderFrame();
-            int side = animator.GetCurrentAnimatorStateInfo(0).fullPathHash;
-            Attack(state, PlayerAttack.Lift, 3, false, PlayerAttackPhase.Active, .5f);
-            yield return RenderFrame();
-            int lift = animator.GetCurrentAnimatorStateInfo(0).fullPathHash;
-            state.StrongDirection = Vector2.right;
-            Attack(state, PlayerAttack.Strong, 1, false, PlayerAttackPhase.Active, .5f);
-            yield return RenderFrame();
-            Assert.That(animator.GetCurrentAnimatorStateInfo(0).fullPathHash, Is.EqualTo(side));
-            Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Ready);
-            yield return RenderFrame();
-            state.StrongDirection = Vector2.up;
-            Attack(state, PlayerAttack.Strong, 1, false, PlayerAttackPhase.Active, .5f);
-            yield return RenderFrame();
-            Assert.That(animator.GetCurrentAnimatorStateInfo(0).fullPathHash, Is.EqualTo(lift));
+            foreach (var direction in new[] { Vector2.right, Vector2.up })
+            foreach (bool airborne in new[] { false, true })
+            {
+                state.StrongDirection = direction;
+                Attack(state, PlayerAttack.Strong, 1, airborne, PlayerAttackPhase.Windup, .5f);
+                yield return RenderFrame();
+                AssertFrame(visual, "Strike", "hero_strike_01");
+                Attack(state, PlayerAttack.Strong, 1, airborne, PlayerAttackPhase.Active, .5f);
+                yield return RenderFrame();
+                AssertFrame(visual, "Strike", "hero_strike_02");
+                Attack(state, PlayerAttack.Strong, 1, airborne, PlayerAttackPhase.Recovery, .9f);
+                yield return RenderFrame();
+                AssertFrame(visual, "Strike", "hero_strike_02");
+                Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Ready);
+                yield return RenderFrame();
+            }
         }
 
-        // Merge of the hero sprites (2026-11-30): the strong strike traces the finisher arc of the swing it plays.
-        [UnityTest] public IEnumerator StrongStrikeTracesTheSwingItPlays()
+        // 2026-11-30: hanging on a wall (still / sliding down / sprinting up) and on a ceiling has its own pose; crawling
+        // along a ceiling keeps the airborne picture for now.
+        [UnityTest] public IEnumerator ClingingShowsTheWallAndCeilingPoses()
         {
-            var state = new State(); var visual = Visual(state);
+            var state = new State { IsGrounded = false }; var visual = Visual(state);
+            var animator = visual.GetComponent<Animator>();
             yield return RenderFrame();
+            bool InState(string name) => animator.GetCurrentAnimatorStateInfo(0).IsName(name);
+            state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.right };
+            yield return RenderFrame();
+            Assert.That(InState("WallCling"), Is.True, "still on a wall");
+            state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.right, Motion = -.1f };
+            yield return RenderFrame();
+            Assert.That(InState("WallSlide"), Is.True, "sliding down");
+            var sprite = visual.GetComponent<SpriteRenderer>();
+            Assert.That(sprite.flipX, Is.False, "wall on the left: as drawn");
+            state.Facing = 1f;
+            state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.left };
+            yield return RenderFrame();
+            Assert.That(sprite.flipX, Is.True, "wall on the right: mirrored, whatever the facing");
+            state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.right, Motion = .1f };
+            yield return RenderFrame();
+            Assert.That(InState("WallSprint"), Is.True, "sprinting up");
+            Assert.That(animator.speed, Is.EqualTo(.1f / Time.fixedDeltaTime / 2.6f).Within(.01f), "played at the real climb");
+            state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.down };
+            yield return RenderFrame();
+            Assert.That(InState("CeilingHang"), Is.True, "still on a ceiling");
+            Assert.That(animator.speed, Is.EqualTo(1f), "other poses at their own pace");
+            state.ClingPresentation = default;
+            yield return RenderFrame(); yield return RenderFrame();
+            Assert.That(InState("Fall"), Is.True, "let go");
+        }
+
+        // 2026-11-30 (user): the charged strike draws its own long crescent from the end of the windup. It stays where it
+        // was cut, faces the way she struck, and plays to its end even after the attack is over.
+        [UnityTest] public IEnumerator StrongStrikeDrawsItsLongCrescentPastTheAttack()
+        {
+            var state = new State(); var visual = Visual(state, new Vector3(3f, 0f, 0f));
+            yield return RenderFrame();
+            var strong = visual.EffectsRoot.Find("Strong slash").GetComponent<SpriteRenderer>();
             var slash = visual.EffectsRoot.Find("Basic attack slash").GetComponent<SpriteRenderer>();
-            var profile = AssetDatabase.LoadAssetAtPath<ActionPlatformer.Presentation.PlayerVfxProfile>("Assets/_Game/Data/Presentation/PlayerVfx.asset");
-            state.StrongDirection = Vector2.right;
+            var frames = Profile.StrongSlashFrames;
+            state.Facing = -1f; state.StrongDirection = Vector2.left;
+            Attack(state, PlayerAttack.Strong, 1, false, PlayerAttackPhase.Windup, .5f);
+            yield return RenderFrame();
+            Assert.That(strong.enabled, Is.False, "nothing while she winds up");
             Attack(state, PlayerAttack.Strong, 1, false, PlayerAttackPhase.Active, .3f);
             yield return RenderFrame();
-            Assert.That(slash.enabled, Is.True);
-            CollectionAssert.Contains(profile.TrailSlashFrames(PlayerAttack.Side, 0, true), slash.sprite, "the ground finisher arc");
+            Assert.That(strong.enabled, Is.True);
+            CollectionAssert.Contains(frames, strong.sprite);
+            Assert.That(strong.flipX, Is.True, "faces the way she struck");
+            Assert.That(slash.enabled, Is.False, "the swing's own trail is not drawn");
+            Vector2 cut = strong.transform.position;
+            Assert.That(Vector2.Distance(cut, visual.transform.position), Is.LessThan(.001f), "on her pivot");
             Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Ready);
+            visual.transform.parent.position += Vector3.right * 2f;   // she moves on (a glitch chase)
             yield return RenderFrame();
-            state.StrongDirection = Vector2.up;
-            Attack(state, PlayerAttack.Strong, 1, false, PlayerAttackPhase.Active, .3f);
+            Assert.That(strong.enabled, Is.True, "outlasts the attack");
+            Assert.That(Vector2.Distance(strong.transform.position, cut), Is.LessThan(.001f), "stays where it was cut");
+            yield return new WaitForSeconds(frames.Length / Profile.StrongSlashFps + .1f);
             yield return RenderFrame();
-            CollectionAssert.Contains(profile.TrailSlashFrames(PlayerAttack.Lift, 0, true), slash.sprite, "aimed up: the lift's arc");
+            Assert.That(strong.enabled, Is.False, "gone after its frames");
         }
 
         // Every slash traces the hero's own sword trail (2026-11-30): nothing while the blade is drawn back, the whole arc

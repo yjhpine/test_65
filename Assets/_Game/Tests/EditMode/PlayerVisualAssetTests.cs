@@ -126,6 +126,77 @@ namespace ActionPlatformer.Tests
             try { Assert.That(defaults.SlamSpeed, Is.EqualTo(defaults.SlamKnockdownSpeed).Within(1e-6f), "code defaults agree too"); }
             finally { Object.DestroyImmediate(defaults); }
         }
+        // 2026-11-30: wall cling (4 x 250 ms), wall slide (2 x 90 ms) and ceiling hang (4 x 250 ms), looping, on the
+        // hero's sprite grid; played directly while hanging, without transitions or the action timeline.
+        [Test] public void ClingPosesAreLoopingHeroClips()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            var machine = controller.layers[0].stateMachine;
+            foreach (var (name, frames, seconds) in new[] { ("WallCling", 4, 1f), ("WallSlide", 2, .18f), ("CeilingHang", 4, 1f),
+                ("WallSprint", 8, .64f) })
+            {
+                var state = machine.states.Single(s => s.state.name == name).state;
+                Assert.That(state.timeParameterActive, Is.False, name);
+                Assert.That(state.transitions, Is.Empty, name);
+                var clip = (AnimationClip)state.motion;
+                Assert.That(clip, Is.Not.Null, name);
+                Assert.That(clip.isLooping, Is.True, name);
+                Assert.That(clip.length, Is.EqualTo(seconds).Within(.02f), name);
+                var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+                Assert.That(keys, Has.Length.EqualTo(frames), name);
+                foreach (var key in keys)
+                {
+                    var sprite = (Sprite)key.value;
+                    Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(128f, 128f)), name);
+                    Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f), name);
+                    Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)), name);
+                    Assert.That(AssetDatabase.GetAssetPath(sprite), Does.StartWith("Assets/Art/PixelHero/"), name);
+                }
+            }
+        }
+
+        // 2026-11-30: the charged strike has its own pose (windup, then the end pose) read by ActionTime, one long crescent
+        // and the energy gathered while it charges, both on the hero's grid (48 PPU beside her 24, pivot on her pivot),
+        // and the sprite shader can draw the two-tone glitch outline of a full charge.
+        [Test] public void StrongStrikePoseCrescentAndChargeGatherAreOnTheHeroGrid()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var visual = prefab.transform.Find("Visual");
+            var controller = (AnimatorController)visual.GetComponent<Animator>().runtimeAnimatorController;
+            var state = controller.layers[0].stateMachine.states.Single(s => s.state.name == "Strike").state;
+            Assert.That(state.timeParameterActive, Is.True);
+            Assert.That(state.timeParameter, Is.EqualTo("ActionTime"));
+            Assert.That(state.transitions, Is.Empty);
+            var clip = (AnimationClip)state.motion;
+            Assert.That(clip.isLooping, Is.False);
+            var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+            Assert.That(keys.Select(k => k.time), Is.EqualTo(new[] { 0f, .5f }));
+            Assert.That(keys.Select(k => k.value.name), Is.EqualTo(new[] { "hero_strike_01", "hero_strike_02" }));
+            foreach (var key in keys)
+            {
+                var sprite = (Sprite)key.value;
+                Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f));
+                Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)));
+            }
+            var profile = AssetDatabase.LoadAssetAtPath<ActionPlatformer.Presentation.PlayerVfxProfile>("Assets/_Game/Data/Presentation/PlayerVfx.asset");
+            Assert.That(profile.StrongSlashFrames, Has.Length.EqualTo(26));
+            Assert.That(profile.StrongSlashFps, Is.EqualTo(60f));
+            Assert.That(profile.ChargeGatherFrames, Has.Length.EqualTo(19));
+            foreach (var (frames, pivot) in new[] { (profile.StrongSlashFrames, new Vector2(176f, 152f)), (profile.ChargeGatherFrames, new Vector2(96f, 88f)) })
+                foreach (var sprite in frames)
+                {
+                    Assert.That(sprite, Is.Not.Null);
+                    Assert.That(sprite.pixelsPerUnit, Is.EqualTo(48f), sprite.name);
+                    Assert.That(sprite.pivot, Is.EqualTo(pivot), sprite.name);
+                    Assert.That(sprite.texture.filterMode, Is.EqualTo(FilterMode.Point), sprite.name);
+                }
+            var material = visual.GetComponent<SpriteRenderer>().sharedMaterial;
+            Assert.That(material.HasProperty("_OutlineColor2"), Is.True);
+            Assert.That(material.HasProperty("_OutlineSplit"), Is.True);
+            Assert.That(material.GetFloat("_OutlineSplit"), Is.EqualTo(0f), "one color unless the player turns it on");
+        }
+
         [Test] public void PlayerActionsHaveCompleteSpriteOnlyClipsAndGuardedLocomotion()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");

@@ -10,24 +10,54 @@ namespace ActionPlatformer.Player
     // sight line, launches the survivors, and kills a launched one outright when it strikes a wall, ceiling or monster.
     public static class PlayerLaunchStrike
     {
+        // A reach beside the radius: the inside of an ellipse's sweep in front (the charged strike's crescent, 2026-11-30).
+        // Angles are on the ellipse with y up and x toward the facing (0 = ahead, 90 = up); the sweep runs from From down
+        // to To round the front.
+        public struct CrescentReach
+        {
+            public Vector2 Center;
+            public Vector2 Radii;
+            public float From, To;
+            public float Facing;
+
+            // A body is inside when its point nearest the ellipse's center is.
+            public bool Contains(Collider2D body)
+            {
+                if (!(Radii.x > 0f) || !(Radii.y > 0f)) return false;
+                Vector2 offset = body.ClosestPoint(Center) - Center;
+                var local = new Vector2(offset.x * (Facing < 0f ? -1f : 1f) / Radii.x, offset.y / Radii.y);
+                if (local.sqrMagnitude > 1f + 1e-4f) return false;
+                if (local.sqrMagnitude < 1e-8f) return true;
+                float angle = Mathf.Atan2(local.y, local.x) * Mathf.Rad2Deg;
+                return angle <= From && angle >= To;
+            }
+        }
+
         // velocityFor gets the direction from the center to the target (facing when they coincide). Returns how many
-        // were hit; struckAlive, when given, receives the hit targets still alive.
+        // were hit; struckAlive, when given, receives the hit targets still alive. With a crescent, monsters inside it are
+        // struck too, besides those in the radius.
         public static int Execute(Unit owner, Vector2 center, float radius, int damage, int targetMask, int obstacleMask,
             Func<Vector2, Vector2> velocityFor, float maxDuration, uint presentationVersion, float facing,
             List<Collider2D> overlaps, List<RaycastHit2D> rays, Action<PlayerHitPresentation> present,
-            List<UnitHealth> struckAlive = null)
+            List<UnitHealth> struckAlive = null, CrescentReach? crescent = null)
         {
-            Physics2D.OverlapCircle(center, radius, UnitPhysics2D.Filter(targetMask), overlaps);
+            float gather = crescent.HasValue
+                ? Mathf.Max(radius, Vector2.Distance(center, crescent.Value.Center) + Mathf.Max(crescent.Value.Radii.x, crescent.Value.Radii.y))
+                : radius;
+            Physics2D.OverlapCircle(center, gather, UnitPhysics2D.Filter(targetMask), overlaps);
             struckAlive?.Clear();
             var struck = new HashSet<UnitHealth>();
             int count = 0;
             for (int i = 0; i < overlaps.Count; i++)
             {
                 var target = overlaps[i].GetComponentInParent<UnitHealth>();
-                if (!UnitPhysics2D.IsHittable(target, UnitKind.Monster) || target.Owner == owner || !struck.Add(target)) continue;
+                if (!UnitPhysics2D.IsHittable(target, UnitKind.Monster) || target.Owner == owner || struck.Contains(target)) continue;
                 var body = UnitPhysics2D.Body(target);
                 if (body == null) continue;
                 Vector2 point = body.ClosestPoint(center);
+                // Gathered wider for the crescent: keep only those in the radius or inside the crescent.
+                if (crescent.HasValue && (point - center).magnitude > radius + 1e-4f && !crescent.Value.Contains(body)) continue;
+                struck.Add(target);
                 if (!UnitPhysics2D.HasSolidSight(center, point, obstacleMask, rays)) continue;
                 Vector2 outward = (Vector2)body.bounds.center - center;
                 Vector2 direction = outward.sqrMagnitude > .0001f ? outward.normalized : new Vector2(facing, 0f);
