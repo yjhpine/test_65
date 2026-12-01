@@ -74,13 +74,50 @@ namespace ActionPlatformer.Player
         {
             body.linearVelocity = new Vector2(Velocity.x, tuning.JumpSpeed);
             IsGrounded = false;
+            jumpTakeoffY = body.position.y;
+            jumpRising = true;
+            releasePending = false;
         }
 
+        // Letting go of jump cuts the rise. A jump still tops out at MinJumpHeight (12-01, user: 최소 4 최대 6): a release
+        // whose cut would stop short of it waits, rising as if held, until a lower speed with the released gravity tops
+        // out exactly there.
         public void CutJump()
         {
-            if (Velocity.y > 0f)
-                body.linearVelocity = new Vector2(Velocity.x, Velocity.y * tuning.JumpCutMultiplier);
+            if (Velocity.y <= 0f) { EndJumpRise(); return; }
+            float cut = Velocity.y * tuning.JumpCutMultiplier;
+            if (jumpRising && tuning.MinJumpHeight > 0f && ApexAfter(cut) < tuning.MinJumpHeight)
+            {
+                releasePending = true;
+                TrimToMinimum();
+                return;
+            }
+            SetRise(cut);
         }
+
+        // Rising with jump let go pulls harder than rising with it held.
+        private const float ReleasedRiseGravity = 1.6f;
+        private float jumpTakeoffY;
+        private bool jumpRising, releasePending;
+        private float ApexAfter(float speed) =>
+            body.position.y - jumpTakeoffY + speed * speed / (2f * tuning.RiseGravity * ReleasedRiseGravity);
+
+        private bool TrimToMinimum()
+        {
+            float left = Mathf.Max(0f, tuning.MinJumpHeight - (body.position.y - jumpTakeoffY));
+            float speed = Mathf.Sqrt(2f * tuning.RiseGravity * ReleasedRiseGravity * left);
+            if (speed > Velocity.y) return false;
+            SetRise(speed);
+            return true;
+        }
+
+        private void SetRise(float speed)
+        {
+            EndJumpRise();
+            body.linearVelocity = new Vector2(Velocity.x, Mathf.Min(Velocity.y, speed));
+        }
+
+        private void EndJumpRise() => jumpRising = releasePending = false;
 
         public void Simulate(float horizontal, bool jumpHeld, float deltaTime)
         {
@@ -97,9 +134,12 @@ namespace ActionPlatformer.Player
 
         private void Step(float horizontalVelocity, bool jumpHeld, float deltaTime)
         {
+            if (Velocity.y <= 0f) EndJumpRise();
+            // An early release short of the minimum height keeps rising as if held until it can be trimmed.
+            else if (releasePending) jumpHeld = !TrimToMinimum();
             Vector2 velocity = new Vector2(horizontalVelocity, Velocity.y);
             float gravity = velocity.y > 0f ? tuning.RiseGravity : tuning.FallGravity;
-            if (velocity.y > 0f && !jumpHeld) gravity *= 1.6f;
+            if (velocity.y > 0f && !jumpHeld) gravity *= ReleasedRiseGravity;
             velocity.y = IsGrounded ? -2f : Mathf.Max(velocity.y - gravity * deltaTime, -tuning.MaxFallSpeed);
             body.linearVelocity = velocity;
         }
@@ -188,6 +228,7 @@ namespace ActionPlatformer.Player
             if (IsTransferring) body.transform.position = new Vector3(position.x, position.y, body.transform.position.z);
             body.linearVelocity = velocity;
             IsGrounded = false;
+            EndJumpRise();
         }
 
         public void StopHorizontal()
@@ -199,12 +240,14 @@ namespace ActionPlatformer.Player
         {
             body.linearVelocity = new Vector2(Velocity.x, velocity);
             IsGrounded = false;
+            EndJumpRise();
         }
 
         public void Hover()
         {
             body.linearVelocity = Vector2.zero;
             IsGrounded = false;
+            EndJumpRise();
         }
 
         // Sweep the entire body through this step so a fast descent cannot skip a thin platform.
@@ -246,6 +289,7 @@ namespace ActionPlatformer.Player
             body.bodyType = RigidbodyType2D.Kinematic;
             IsHeld = true;
             IsGrounded = false;
+            EndJumpRise();
         }
 
         public void BeginTransfer()

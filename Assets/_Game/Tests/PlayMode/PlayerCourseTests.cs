@@ -160,6 +160,39 @@ namespace ActionPlatformer.Tests
             Assert.That(high - low, Is.GreaterThan(1f));
         }
 
+        // 12-01 (user: 최소 4 최대 6): however early jump is let go, the jump still tops out at the minimum height; a later
+        // release rises higher, up to the full jump.
+        [UnityTest] public IEnumerator EvenATappedJumpReachesTheMinimumHeight()
+        {
+            float minimum = 4f, full = 6f;
+#if UNITY_EDITOR
+            var authored = UnityEditor.AssetDatabase.LoadAssetAtPath<PlayerTuning>("Assets/_Game/Data/PlayerTuning.asset");
+            minimum = authored.MinJumpHeight;
+            full = new UnityEditor.SerializedObject(authored).FindProperty("jumpHeight").floatValue;
+#endif
+            Assert.That(minimum, Is.GreaterThan(0f), "the authored tuning sets a minimum");
+            float[] tops = new float[3];
+            int[] heldSteps = { 0, 12, 40 };
+            for (int run = 0; run < heldSteps.Length; run++)
+            {
+                input.Frame = default; player.Motor.Teleport(new Vector2(-10f, 1f)); yield return Steps(15);
+                Assert.That(player.Motor.IsGrounded, Is.True);
+                float floorY = player.Motor.Position.y;
+                // 0 held steps: pressed and let go in the same frame, the shortest tap there is.
+                input.Frame.JumpPressed = true; input.Frame.JumpHeld = heldSteps[run] > 0;
+                float top = floorY;
+                for (int i = 0; i < heldSteps[run]; i++) { yield return FixedStep; top = Mathf.Max(top, player.Motor.Position.y); }
+                input.Frame.JumpHeld = false; input.Frame.JumpReleased = true;
+                for (int i = 0; i < 60; i++) { yield return FixedStep; top = Mathf.Max(top, player.Motor.Position.y); }
+                tops[run] = top - floorY;
+            }
+            Debug.Log($"[JumpHeights] tap {tops[0]:F2}, release after 12 steps {tops[1]:F2}, held {tops[2]:F2} (min {minimum}, full {full})");
+            Assert.That(tops[0], Is.InRange(minimum - .35f, minimum + .1f), "a tap still reaches the minimum");
+            Assert.That(tops[1], Is.InRange(tops[0] + .1f, full), "a release past the minimum rises a little more");
+            Assert.That(tops[2], Is.GreaterThan(tops[0] + 1f), "holding rises well past it");
+            Assert.That(tops[2], Is.InRange(full - .5f, full + .3f));
+        }
+
         [UnityTest] public IEnumerator JumpPressedJustBeforeLandingIsBuffered()
         {
             player.Motor.Teleport(new Vector2(-10f, 2.5f));

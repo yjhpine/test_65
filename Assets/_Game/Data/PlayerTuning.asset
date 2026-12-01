@@ -18,6 +18,7 @@ MonoBehaviour:
   airAcceleration: 180
   airBraking: 90
   jumpHeight: 6
+  minJumpHeight: 4
   riseGravity: 48
   fallGravity: 80
   maxFallSpeed: 36
