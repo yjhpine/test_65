@@ -1105,9 +1105,9 @@ namespace ActionPlatformer.Player
             return true;
         }
 
-        // Air attack hover (2026-11-30, user: 공중에서 공격할때 잠깐 멈추게, 애니메이션 풀리면 떨어지는거로): an air swing, or a
-        // strong strike begun in the air, holds her still for the whole swing. Each new swing takes one of the hovers she
-        // has until she lands (or glitches); past them, the swing falls as before.
+        // Air attack hover (2026-11-30, user: 공중에서 공격할때 잠깐 멈추게; 12-01: 0.05초 멈추게): an air swing, or a strong
+        // strike begun in the air, holds her still for AirHoverDuration from its start, then she falls through the rest of
+        // it. Each new swing takes one of the hovers she has until she lands (or glitches); past them, the swing falls.
         private int airHovers;
         private uint hoverAttackVersion;
         private bool hoverAllowed;
@@ -1120,10 +1120,10 @@ namespace ActionPlatformer.Player
             if (attack.Version != hoverAttackVersion)
             {
                 hoverAttackVersion = attack.Version;
-                hoverAllowed = airHovers < combatTuning.AirHoverAttacks;
+                hoverAllowed = airHovers < combatTuning.AirHoverAttacks && combatTuning.AirHoverDuration > 0f;
                 if (hoverAllowed) airHovers++;
             }
-            return hoverAllowed;
+            return hoverAllowed && now - attack.StartedAt < combatTuning.AirHoverDuration - 1e-6;
         }
 
         private void ClearRecoil()

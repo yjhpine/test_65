@@ -662,8 +662,8 @@ namespace ActionPlatformer.Tests
                 Assert.That(enemy.DamageVersion, Is.EqualTo(oldVersion + 1));
                 Assert.That(Combat.Attack, Is.EqualTo(PlayerAttack.Air));
                 Assert.That(Combat.IsPreparingSlam || Combat.IsDescending, Is.False);
-                // 2026-11-30 (user): an air swing holds her still in the air until it ends.
-                Assert.That(player.Motor.Velocity.magnitude, Is.LessThan(.001f), "Air attacks hold her still in the air.");
+                // 2026-11-30/12-01 (user): an air swing holds her still in the air for its first 0.05 s (this hit lands in it).
+                Assert.That(player.Motor.Velocity.magnitude, Is.LessThan(.001f), "Air attacks hold her still for a moment.");
                 Assert.That(Movement.IsForcedMoving, Is.True, "Ordinary air side attacks also use light knockback.");
                 Assert.That(Movement.Velocity.y, Is.Zero.Within(.001f), "Light side hits must not become a downward reaction.");
                 Assert.That(player.Shockwave.Visible, Is.False);

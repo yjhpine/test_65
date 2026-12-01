@@ -11,8 +11,8 @@ using Object = UnityEngine.Object;
 
 namespace ActionPlatformer.Tests
 {
-    // 2026-11-30 (user: 공중에서 공격할때 잠깐 멈추게, 애니메이션 풀리면 떨어지는거로): an air swing holds her still in the air
-    // until it ends, then she falls; only a few swings per time in the air, so clicking cannot keep her up.
+    // 2026-11-30 (user: 공중에서 공격할때 잠깐 멈추게; 12-01: 0.05초 멈추게): an air swing holds her still in the air for
+    // 0.05 s, then she falls; only a few swings per time in the air, so clicking cannot keep her up.
     public sealed class PlayerAirHoverTests
     {
         private readonly List<Object> created = new List<Object>();
@@ -80,22 +80,25 @@ namespace ActionPlatformer.Tests
             while (player.Combat.IsAttacking && Time.time < until) yield return Step;
         }
 
-        [UnityTest] public IEnumerator AnAirSwingHoldsHerUntilItEndsThenSheFalls()
+        // 12-01 (user: 0.05초 멈추게): held about 0.05 s from the swing's start, then she falls through the rest of it.
+        [UnityTest] public IEnumerator AnAirSwingHoldsHerBrieflyThenSheFalls()
         {
             for (int i = 0; i < 6; i++) yield return Step;
             Assert.That(player.IsGrounded, Is.False);
             yield return Swing();
-            yield return Step;
+            double started = player.AttackPresentation.StartedAt;
             float held = Height;
-            for (int i = 0; i < 6 && player.Combat.IsAttacking; i++)
+            double heldUntil = Time.timeAsDouble;
+            bool fellWhileSwinging = false;
+            while (player.Combat.IsAttacking)
             {
                 yield return Step;
-                Assert.That(Height, Is.EqualTo(held).Within(.001f), "still in the air while she swings");
+                if (Mathf.Abs(Height - held) < .001f) { heldUntil = Time.timeAsDouble; continue; }
+                fellWhileSwinging = player.Combat.IsAttacking;
+                break;
             }
-            yield return UntilSwingEnds();
-            float ended = Height;
-            for (int i = 0; i < 5; i++) yield return Step;
-            Assert.That(Height, Is.LessThan(ended - .02f), "falls once the swing is over");
+            Assert.That(heldUntil - started, Is.InRange(.02, .07), "held for about 0.05 s");
+            Assert.That(fellWhileSwinging, Is.True, "falls before the swing is over");
         }
 
         [UnityTest] public IEnumerator OnlyThreeSwingsHoldHerPerTimeInTheAir()
@@ -103,9 +106,8 @@ namespace ActionPlatformer.Tests
             for (int i = 0; i < 3; i++)
             {
                 yield return Swing();
-                yield return Step;
                 float held = Height;
-                yield return Step; yield return Step;
+                yield return Step;
                 Assert.That(Height, Is.EqualTo(held).Within(.001f), $"swing {i + 1} holds her");
                 yield return UntilSwingEnds();
             }

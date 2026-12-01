@@ -40,10 +40,12 @@ namespace ActionPlatformer.Player
         [SerializeField, Min(0.01f)] private float shockwaveDuration = 0.22f;
         [SerializeField, Min(0.01f)] private float slamTimeout = 3f;
         [Header("Air attack hover")]
-        [Tooltip("Air swings, and a strong strike begun in the air, hold her still in the air until the swing ends; then she " +
-            "falls (2026-11-30, user request). How many swings may hold her before she lands again (a glitch renews them " +
-            "too), so clicking cannot keep her up for ever. 0 turns it off.")]
+        [Tooltip("Air swings, and a strong strike begun in the air, hold her still in the air for a moment, then she falls " +
+            "through the rest of the swing (2026-11-30/12-01, user request). How many swings may hold her before she lands " +
+            "again (a glitch renews them too), so clicking cannot keep her up for ever. 0 turns it off.")]
         [SerializeField, Min(0)] private int airHoverAttacks = 3;
+        [Tooltip("Seconds each such swing holds her, from its start (12-01, user: 0.05초 멈추게). 0 turns the hold off.")]
+        [SerializeField, Min(0f)] private float airHoverDuration = .05f;
         [SerializeField, Min(0f)] private float emergenceSpeed = 10f;
         [SerializeField, Min(0.01f)] private float forcedDuration = 0.35f;
         [SerializeField, Min(0f)] private float hitStun = 0.25f;
@@ -127,6 +129,7 @@ namespace ActionPlatformer.Player
         public float ShockwaveDuration => shockwaveDuration;
         public float SlamTimeout => slamTimeout;
         public int AirHoverAttacks => airHoverAttacks;
+        public float AirHoverDuration => airHoverDuration;
         public float EmergenceSpeed => emergenceSpeed;
         public float ForcedDuration => forcedDuration;
         public float HitStun => hitStun;
