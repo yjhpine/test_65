@@ -302,6 +302,7 @@ namespace ActionPlatformer.Player
                 {
                     if (Mathf.Abs(throwAim.x) > .05f) facing = Mathf.Sign(throwAim.x);
                     throwWindingUp = true;
+                    Grab.WindingUp = true;   // on the fist behind the head until it leaves the hand
                     throwLeavesAt = now + (grabTuning != null ? grabTuning.ThrowDelay : 0f);
                     unchecked { throwVersion++; }
                     thrownAt = now;
@@ -310,7 +311,7 @@ namespace ActionPlatformer.Player
                 {
                     if (now < throwLeavesAt - 1e-6) return;
                     throwWindingUp = false;
-                    Grab.Throw(BodyCenter, throwAim, PresentBurstHit);
+                    Grab.Throw(BodyCenter, throwAim, PresentBurstHit, facing);
                 }
                 else if (press) Grab.PutDown();
                 return;

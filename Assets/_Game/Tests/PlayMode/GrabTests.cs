@@ -479,6 +479,40 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Combat.IsAttacking, Is.False, "the click throws, it does not swing");
         }
 
+        // 12-01 night (user, matching the throw pose): during the wind-up the enemy sits on the fist swung behind the head,
+        // and it leaves from the open hand thrust forward at shoulder height.
+        [UnityTest] public IEnumerator TheThrowWindsItBehindTheHeadThenLetsGoFromTheHand()
+        {
+            yield return SpawnPlayer();
+            yield return GrabPatrol();
+            yield return Settle(3);
+            input.Command.HasAim = true;
+            input.Command.AimScreenPosition = camera.WorldToScreenPoint(PlayerCenter + new Vector2(4f, 0f));
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            yield return null; yield return Step;
+            input.Command.AttackHeld = false;
+            yield return Step;
+            Assert.That(player.Grab.IsHolding, Is.True, "still winding up");
+            var behind = PlayerCenter + new Vector2(-.69f, 1.05f);
+            Assert.That(Vector2.Distance(CenterOf(enemy), behind), Is.LessThan(.15f), "on the fist behind her head");
+        }
+
+        [UnityTest] public IEnumerator AThrowLeavesFromTheHandThrustForward()
+        {
+            yield return SpawnPlayer();
+            yield return GrabPatrol();
+            yield return Settle(3);
+            foreach (float side in new[] { 1f, -1f })
+            {
+                if (!player.Grab.IsHolding) { yield return GrabPatrol(side * 1.2f); yield return Settle(3); }
+                Vector2 center = PlayerCenter;
+                Assert.That(player.Grab.Throw(center, new Vector2(side, 0f), null, side), Is.True);
+                Assert.That(Vector2.Distance(CenterOf(enemy), center + new Vector2(side * .85f, .03f)), Is.LessThan(.05f),
+                    "from the open hand, on the throw's side");
+                yield return Settle(10);
+            }
+        }
+
         [UnityTest] public IEnumerator ThrownIntoAWallDiesOutright()
         {
             Block(new Vector2(6f, FloorTop + 3f), new Vector2(1f, 6f));
@@ -493,7 +527,9 @@ namespace ActionPlatformer.Tests
         {
             yield return SpawnPlayer();
             yield return GrabPatrol(-1.2f);
-            var other = Patrol(3f);
+            // 12-01 night: the throw leaves from the hand at shoulder height, so a downward throw meets the floor sooner;
+            // the other one stands near enough to be reached first.
+            var other = Patrol(2.2f);
             yield return Settle();
             yield return ClickToward(new Vector2(.94f, -.35f) * 3f);
             yield return UntilDead(EnemyHealth);

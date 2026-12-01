@@ -32,6 +32,8 @@ namespace ActionPlatformer.Player
 
         public UnitHealth Held => held;
         public bool IsHolding => held != null;
+        // The throw is winding up: the enemy is carried on the fist behind the head until it leaves the hand.
+        public bool WindingUp { get; set; }
 
         public bool TryGrab(Vector2 center, float facing, double now)
         {
@@ -114,15 +116,16 @@ namespace ActionPlatformer.Player
         }
 
         // Throws it toward the direction: damage first, then (if it lives) a launch that kills on a wall,
-        // ceiling or monster.
-        public bool Throw(Vector2 center, Vector2 direction, Action<PlayerHitPresentation> present)
+        // ceiling or monster. facing: the throw's side (0 = the direction's).
+        public bool Throw(Vector2 center, Vector2 direction, Action<PlayerHitPresentation> present, float facing = 0f)
         {
             if (!IsHolding) return false;
             var target = held;
             if (!target.IsAlive) { Release(); return false; }
             Vector2 aim = direction.sqrMagnitude > .0001f ? direction.normalized : Vector2.right;
-            // From where it is carried; from the player when terrain is there.
-            Vector2 start = heldBody.attachedRigidbody.position + centerOffset;
+            // From the open hand thrust forward (12-01 night); from the player when terrain is there.
+            float side = facing != 0f ? Mathf.Sign(facing) : aim.x < 0f ? -1f : 1f;
+            Vector2 start = center + new Vector2(side * tuning.ThrowRelease.x, tuning.ThrowRelease.y);
             if (!IsFree(center, start))
             {
                 float half = heldBody.bounds.extents.x;
@@ -180,12 +183,17 @@ namespace ActionPlatformer.Player
             held = null;
             holder = null;
             heldBody = null;
+            WindingUp = false;
             if (target == null) return;
             holdable.EndHeld();
             if (target.Owner.isActiveAndEnabled) target.Owner.Fsm?.Start();
         }
 
-        private Vector2 HoldPoint(Vector2 center, float facing, bool below) =>
-            center + new Vector2((facing < 0f ? -1f : 1f) * tuning.HoldOffset.x, below ? -tuning.HoldOffset.y : tuning.HoldOffset.y);
+        private Vector2 HoldPoint(Vector2 center, float facing, bool below)
+        {
+            float side = facing < 0f ? -1f : 1f;
+            if (WindingUp && !below) return center + new Vector2(side * tuning.ThrowWindupHold.x, tuning.ThrowWindupHold.y);
+            return center + new Vector2(side * tuning.HoldOffset.x, below ? -tuning.HoldOffset.y : tuning.HoldOffset.y);
+        }
     }
 }

@@ -18,6 +18,11 @@ namespace ActionPlatformer.Player
         [Tooltip("Seconds from the click to the enemy leaving the hand: the throw pose's wind-up behind the head " +
             "(12-01 night, user: 0.12초 뒤 놓기 때). Facing and aim are fixed at the click.")]
         [SerializeField, Min(0f)] private float throwDelay = .12f;
+        [Tooltip("Where the held enemy sits during that wind-up, from the body center (x toward the throw's side): on the " +
+            "fist swung behind the head (12-01 night, user; fist about (-0.69, 0.55) in the throw pose's first frame).")]
+        [SerializeField] private Vector2 throwWindupHold = new Vector2(-.69f, 1.05f);
+        [Tooltip("Where the thrown enemy leaves from: the open hand thrust forward at shoulder height (the pose's second frame).")]
+        [SerializeField] private Vector2 throwRelease = new Vector2(.85f, .03f);
         [SerializeField, Min(0)] private int throwDamage = 10;
         [SerializeField, Min(0f)] private float throwSpeed = 22f;
         [Tooltip("Smallest upward speed unless aimed downward, so it clears the floor.")]
@@ -35,6 +40,8 @@ namespace ActionPlatformer.Player
         public float HoldDuration => holdDuration;
         public Vector2 HoldOffset => holdOffset;
         public float ThrowDelay => throwDelay;
+        public Vector2 ThrowWindupHold => throwWindupHold;
+        public Vector2 ThrowRelease => throwRelease;
         public int ThrowDamage => throwDamage;
         public float ThrowSpeed => throwSpeed;
         public float ThrowLift => throwLift;
