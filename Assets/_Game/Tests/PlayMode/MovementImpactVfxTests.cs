@@ -84,7 +84,7 @@ namespace ActionPlatformer.Tests
                 Assert.That(Burst(), Is.Null);
                 effects.PlayContact(handle, new PlayerHitPresentation(2, PlayerAttack.Side, health, point, Vector2.right, 10, 10, true));
                 effects.SendMessage("LateUpdate");
-                Assert.That(Burst().sprite.name, Does.StartWith("glitch-shatter-"));
+                Assert.That(Burst().sprite.name, Does.StartWith("codixel-glitch-kill-"), "2026-12-01: the Codixel kill burst");
                 Assert.That(Vector2.Distance(Burst().transform.position, body.bounds.center), Is.LessThan(.001f), "A kill bursts where the body stood.");
                 effects.ResetOwner(handle);
                 Assert.That(Burst(), Is.Null);
@@ -113,7 +113,7 @@ namespace ActionPlatformer.Tests
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
             var visual = new SerializedObject(prefab.GetComponentInChildren<PlayerVisual>());
             var data = new SerializedObject(visual.FindProperty("vfxProfile").objectReferenceValue);
-            foreach (var pair in new[] { ("jumpDustFrames", 8), ("groundDustFrames", 7), ("hitImpactFrames", 8), ("finisherImpactFrames", 8) })
+            foreach (var pair in new[] { ("jumpDustFrames", 8), ("groundDustFrames", 7), ("hitImpactFrames", 8), ("finisherImpactFrames", 5) })   // 2026-12-01: the killing hit is the Codixel glitch hit (5)
             {
                 var field = data.FindProperty(pair.Item1); Assert.That(field.arraySize, Is.EqualTo(pair.Item2));
                 for (int i = 0; i < field.arraySize; i++) Assert.That(field.GetArrayElementAtIndex(i).objectReferenceValue, Is.Not.Null);

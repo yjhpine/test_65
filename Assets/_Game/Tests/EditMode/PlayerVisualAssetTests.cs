@@ -14,19 +14,31 @@ namespace ActionPlatformer.Tests
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
             var visual = prefab.GetComponentInChildren<PlayerVisual>();
             var data = new SerializedObject(new SerializedObject(visual).FindProperty("vfxProfile").objectReferenceValue);
-            foreach (var pair in new[] { new[] { "basicAttackEffectFrames", "white_slash" }, new[] { "glitchEffectFrames", "white_spark" } })
+            var slash = data.FindProperty("basicAttackEffectFrames"); Assert.That(slash.arraySize, Is.EqualTo(16));
+            for (int i = 0; i < slash.arraySize; i++)
             {
-                var frames = data.FindProperty(pair[0]); Assert.That(frames.arraySize, Is.EqualTo(16));
-                for (int i = 0; i < frames.arraySize; i++)
-                {
-                    var frame = (Sprite)frames.GetArrayElementAtIndex(i).objectReferenceValue;
-                    Assert.That(frame, Is.Not.Null);
-                    Assert.That(frame.name, Is.EqualTo(pair[1] + "_" + i.ToString("D2")));
-                    Assert.That(frame.rect.size, Is.EqualTo(new Vector2(128,128)));
-                    Assert.That(frame.pivot, Is.EqualTo(new Vector2(64,64)));
-                    Assert.That(frame.pixelsPerUnit, Is.EqualTo(128f));
-                    Assert.That(AssetDatabase.GetAssetPath(frame), Does.StartWith("Assets/_Game/Art/Effects/CombatFxFree/"));
-                }
+                var frame = (Sprite)slash.GetArrayElementAtIndex(i).objectReferenceValue;
+                Assert.That(frame, Is.Not.Null);
+                Assert.That(frame.name, Is.EqualTo("white_slash_" + i.ToString("D2")));
+                Assert.That(frame.rect.size, Is.EqualTo(new Vector2(128,128)));
+                Assert.That(frame.pivot, Is.EqualTo(new Vector2(64,64)));
+                Assert.That(frame.pixelsPerUnit, Is.EqualTo(128f));
+                Assert.That(AssetDatabase.GetAssetPath(frame), Does.StartWith("Assets/_Game/Art/Effects/CombatFxFree/"));
+            }
+            // 2026-12-01 (user: 글리치 vfx 새로 만든거로 적용): the glitch endpoint burst is the Codixel one (7 drawings, the last
+            // two held for two 30 fps steps). The game scales it to GlitchEffectSize.
+            var burst = data.FindProperty("glitchEffectFrames");
+            int[] order = { 0, 1, 2, 3, 4, 5, 5, 6, 6 };
+            Assert.That(burst.arraySize, Is.EqualTo(order.Length));
+            for (int i = 0; i < burst.arraySize; i++)
+            {
+                var frame = (Sprite)burst.GetArrayElementAtIndex(i).objectReferenceValue;
+                Assert.That(frame, Is.Not.Null);
+                Assert.That(frame.name, Is.EqualTo("codixel-glitch-burst-" + order[i].ToString("D3")));
+                Assert.That(frame.rect.size, Is.EqualTo(new Vector2(48,48)));
+                Assert.That(frame.pivot, Is.EqualTo(new Vector2(24,24)));
+                Assert.That(frame.pixelsPerUnit, Is.EqualTo(24f));
+                Assert.That(AssetDatabase.GetAssetPath(frame), Does.StartWith("Assets/_Game/Art/Effects/CodixelFx/GlitchBurst/"));
             }
             Assert.That(visual.GetComponentsInChildren<Collider2D>(true), Is.Empty);
             Assert.That(visual.GetComponent<Animator>().applyRootMotion, Is.False);
@@ -90,9 +102,10 @@ namespace ActionPlatformer.Tests
             foreach (var frame in profile.GlitchStreakFrames)
             {
                 string path = AssetDatabase.GetAssetPath(frame);
-                Assert.That(path, Does.StartWith("Assets/_Game/Art/Effects/PixelFxGlitchStreak/"));
+                // 2026-12-01: the Codixel streak, on the 24 PPU hero's pixel grid.
+                Assert.That(path, Does.StartWith("Assets/_Game/Art/Effects/CodixelFx/GlitchStreak/"));
                 Assert.That(frame.rect.size, Is.EqualTo(new Vector2(32, 16)), path);
-                Assert.That(frame.pixelsPerUnit, Is.EqualTo(18f), path);
+                Assert.That(frame.pixelsPerUnit, Is.EqualTo(24f), path);
                 Assert.That(frame.pivot, Is.EqualTo(new Vector2(0, 8)), path + ": left edge = the departure side");
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
                 var settings = new TextureImporterSettings(); importer.ReadTextureSettings(settings);

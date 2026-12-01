@@ -392,11 +392,11 @@ namespace ActionPlatformer.Tests
                 yield return null;
                 for (int i = 2; i < sparks.Count; i++) Assert.That(sparks[i].enabled, Is.False, "No small sparks along the path.");
                 if (!streak.enabled) continue;
-                Assert.That(streak.sprite.name, Does.StartWith("glitch-streak-"));
+                Assert.That(streak.sprite.name, Does.StartWith("codixel-glitch-streak-"));
                 Assert.That(Mathf.DeltaAngle(streak.transform.eulerAngles.z, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg), Is.EqualTo(0f).Within(.05f));
                 Assert.That(streak.transform.lossyScale.x, Is.EqualTo(1f).Within(1e-3f), "art-pixel size under the scaled, turned owner");
                 Assert.That(streak.transform.lossyScale.y, Is.EqualTo(1f).Within(1e-3f));
-                Assert.That(streak.size.y, Is.EqualTo(16f / 18f).Within(1e-3f));
+                Assert.That(streak.size.y, Is.EqualTo(16f / 24f).Within(1e-3f), "16 px on the 24 PPU hero grid (2026-12-01)");
                 Vector2 start = streak.transform.position, end = start + direction * streak.size.x;
                 float tail = Vector2.Dot(start - from, direction) / distance;
                 Assert.That(tail, Is.GreaterThanOrEqualTo(lastTail - 1e-4f), "the tail only moves toward the arrival");
@@ -459,7 +459,7 @@ namespace ActionPlatformer.Tests
                 yield return new WaitForSecondsRealtime(.09f);
                 yield return RenderFrame();
                 Assert.That(sparks[1].enabled, Is.True);
-                Assert.That(sparks[1].sprite.name, Does.StartWith("white_spark_"));
+                Assert.That(sparks[1].sprite.name, Does.StartWith("codixel-glitch-burst-"));
                 Assert.That(sparks[0].sprite, Is.Not.EqualTo(sparks[1].sprite), "Each spark plays its own staggered animation.");
                 for (int i = 0; i < count; i++)
                     if (sparks[i].enabled)
