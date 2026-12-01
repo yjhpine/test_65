@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 213232e967ab031428956ef9f74f0eeb, type: 3}
+  m_Name: JamAim
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Presentation.AttackZoneProfile
+  frames:
+  - {fileID: 21300000, guid: cbfc71f8d7cdd3b409d6e5a0e1ab079b, type: 3}
+  fps: 1
+  startAlpha: 0.45
+  impactAlpha: 1
+  sortingOffset: 2

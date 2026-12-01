@@ -3,7 +3,8 @@ using UnityEngine;
 namespace ActionPlatformer.Player
 {
     public enum GlitchDirection { Left, Right, Up, Down }
-    public enum PlayerAttack { Side, Lift, Slam, Emergence, Shockwave, Air }
+    // Strong is the charged strike; append new kinds at the end.
+    public enum PlayerAttack { Side, Lift, Slam, Emergence, Shockwave, Air, Strong }
     public enum PlayerAttackPhase { Ready, Windup, Active, Recovery, Descending }
 
     public enum PlayerReaction { None, Hit, Die }
@@ -49,7 +50,7 @@ namespace ActionPlatformer.Player
     }
 
     // Why an aimed glitch cannot run now. None means the preview is usable.
-    public enum GlitchBlockReason { None, OutOfRange, OffScreen, GateClosed, NoSpace, Cooldown, Busy }
+    public enum GlitchBlockReason { None, OutOfRange, OffScreen, GateClosed, NoSpace, Cooldown, Busy, Blocked, Jammed }
 
     public struct GlitchPreview
     {
@@ -59,8 +60,46 @@ namespace ActionPlatformer.Player
         public bool IsUnderground;
         // Usable, but the start or the arrival is inside an active domain: carrying it out kills the player.
         public bool Lethal;
+        // A floor, wall or ceiling target: the marker shows, the HUD explains nothing but a lethal arrival.
+        public bool Terrain;
         public Vector2 Destination;
         public Bounds Bounds;
+    }
+
+    public struct ShieldPresentation
+    {
+        public bool Active;
+        public float Remaining01;
+        // Advances when a burst happens, at BurstCenter with BurstRadius.
+        public uint BurstVersion;
+        public Vector2 BurstCenter;
+        public float BurstRadius;
+    }
+
+    // The strong strike being charged: where it will throw, and whether releasing now performs it.
+    public struct ChargePresentation
+    {
+        public bool Active;
+        public bool Ready;
+        public float Progress;
+        public Vector2 Direction;
+        // How far the charge has filled since it first showed: 0 at the indicator delay, 1 when releasing would strike.
+        public float Gather;
+    }
+
+    // An enemy being carried: where a click would throw it.
+    public struct HoldPresentation
+    {
+        public bool Holding;
+        public Vector2 Direction;
+    }
+
+    // Hanging on a wall or ceiling after a terrain teleport.
+    public struct ClingPresentation
+    {
+        public bool Clinging;
+        public Vector2 Normal;   // away from the face: +-x a wall, down a ceiling
+        public float Motion;     // movement along the face in the last physics step: + up/right, - down/left, 0 still
     }
 
     public interface IPlayerActionState
@@ -82,5 +121,12 @@ namespace ActionPlatformer.Player
         PlayerGlitchPresentation GlitchPresentation { get; }
         Bounds AttackBounds { get; }
         PlayerShockwave Shockwave { get; }
+        // The right-click shield; inactive without shield tuning.
+        ShieldPresentation ShieldPresentation => default;
+        ChargePresentation ChargePresentation => default;
+        HoldPresentation HoldPresentation => default;
+        // Where the current strong strike throws.
+        Vector2 StrongDirection => default;
+        ClingPresentation ClingPresentation => default;
     }
 }

@@ -93,6 +93,23 @@ Hero Knight uses 140×140 cells, 25 PPU, pivot (0.5,57/140), Idle 11 / Run 8 / D
 - License: SIL Open Font License 1.1. The unchanged license is included at `Assets/_Game/UI/Cinematics/Fonts/OFL.txt`.
 - Local file: `Assets/_Game/UI/Cinematics/Fonts/NotoSansKR-Regular.otf`, unmodified.
 - SHA-256: `69975a0ac8472717870aefeab0a4d52739308d90856b9955313b2ad5e0148d68`.
+- 2026-11-11: 같은 폰트 파일에서 SDF 폰트 에셋 2개를 만들었다(`NotoSansKR-Regular-SDF.asset` UI Toolkit용, `NotoSansKR-Regular-TMP-SDF.asset` TextMeshPro용). 폰트 파일은 바꾸지 않았고 라이선스도 같다.
+
+## Galmuri11 — game pixel font (2026-11-12)
+
+- Source: https://github.com/quiple/galmuri (release tag `v2.40.4`)
+- Original files: `https://raw.githubusercontent.com/quiple/galmuri/v2.40.4/dist/Galmuri11.ttf`, `.../dist/Galmuri11-Bold.ttf`, license `.../ofl.md`
+- Copyright: © 2019–2025 Lee Minseo (quiple); the original font copyright metadata is preserved.
+- License: SIL Open Font License 1.1. The unchanged license is included at `Assets/_Game/UI/Fonts/Galmuri/OFL.md`.
+- Local files: `Assets/_Game/UI/Fonts/Galmuri/Galmuri11.ttf`, `Galmuri11-Bold.ttf`, unmodified.
+- SHA-256: Galmuri11.ttf `2c709890595668f7bdb6df408420fda957dde0288e95b31a1cc17a2ab98b4b4f`, Galmuri11-Bold.ttf `5265b2f437fe81f0c8095b44c0173dd9a276b58a42552bf983f21c0e69e6e8af`.
+- 같은 폴더의 폰트 에셋 3개(`Galmuri11-Bitmap.asset`·`Galmuri11-Bold-Bitmap.asset` UI Toolkit용 12px 비트맵, `Galmuri11-TMP-SDF.asset` TextMeshPro용 SDF)는 위 폰트 파일에서 만들었다. 폰트 파일은 바꾸지 않았고 라이선스도 같다. Noto Sans KR은 Galmuri에 없는 글자의 대체 폰트로 남겨 두었다.
+
+## TextMesh Pro Essential Resources (2026-11-11)
+
+- Source: Unity `com.unity.ugui` 2.0.0 package, `Package Resources/TMP Essential Resources.unitypackage`, imported unchanged into `Assets/TextMesh Pro/`.
+- Contents: TMP shaders, settings, default sprite asset and the LiberationSans font with its SIL Open Font License (`Assets/TextMesh Pro/Fonts/LiberationSans - OFL.txt`).
+- License: Unity package content under the Unity Companion License; LiberationSans under SIL OFL 1.1.
 
 - 2026-10-07: CoreLoopStage의 안내 NPC는 위 Adventurer의 기존 Idle 스프라이트/클립을 색상 변경하여 재사용한다. 새 외부 에셋이나 라이선스는 추가하지 않았다.
 
@@ -204,3 +221,18 @@ Archive SHA-256:
 - Glitch streak (2026-11-05): project-authored Tools/PixelFx/effects/glitch-streak.mjs, an 8-frame 32x16 teal/red tile (speed line, channel split, breaking fragments) rendered with the same pinned PixelFX core. Imported to Assets/_Game/Art/Effects/PixelFxGlitchStreak with the upstream LICENSE, NOTICE.md and manifest.
 - Ranged enemy effects (2026-11-05): project-authored Tools/PixelFx/effects/enemy-shot.mjs (shared) with enemy-bolt, enemy-pellet, enemy-heavy, enemy-shell, enemy-blast, enemy-shot-pop and domain-field.mjs, rendered with the same pinned PixelFX core. Imported to Assets/_Game/Art/Effects/PixelFxEnemyShots and PixelFxDomainField with the upstream LICENSE, NOTICE.md and manifest.
 - Attack zone (2026-11-05): project-authored Tools/PixelFx/effects/attack-zone.mjs, a looping 32x32, 8-frame red glitch tile (scanlines, missing pixels, displaced blocks, broken rim; reds only) rendered with the same pinned PixelFX core. Imported to Assets/_Game/Art/Effects/PixelFxAttackZone with the upstream LICENSE, NOTICE.md and manifest.
+
+## Project-supplied monster art — 2026-11-30
+
+- Supplied by the user as three Desktop archives: `레이저 몬스터.zip` (character code FL_99), `탄막 몬스터.zip` (PK_22) and `방패병 몬스터.zip` (KE-01). Nothing was downloaded; author and license are not inferred from the filenames. PNG bytes are unchanged and file names are kept. None of the sets contains attack, hit or death frames.
+- FL_99: 38 PNGs (128×128 RGBA) in `Assets/_Game/Art/Characters/FL_99/{neutral,angry}/{Idle,Walk,Pose}` (archive layout). 90 PPU, pivot (64/128, 15/128). Used by SweepLaser (`Animations/Enemies/SweepLaser`).
+- PK_22: 50 PNGs in `Assets/_Game/Art/Characters/PK_22/{normal,angry}/{idle,walk,pose}` (archive layout). 90 PPU, pivot (64/128, 12/128). Used by RangedStraight, RangedShotgun and RangedHeavy (`Animations/Enemies/Barrage`). The source art faces left; the visual mirrors it.
+- KE-01: the 100 clean PNGs in `Assets/_Game/Art/Characters/KE_01/{neutral,angry}/{idle,walk,pose}/{left,right}` (Korean archive folders renamed to these). 72 PPU, pivot (64/128, 5/128) = the archive's root pivot (64, 123). Used by ShieldSoldier and ShieldFront (`Animations/Enemies/ShieldKE01`); left and right are separate drawings and are not mirrored. Its own timing notes (idle 200 ms, walk 60 ms, angry walk 50 ms) are used for all three sets. The optional 96 glitch-variant frames, `읽어주세요.txt` and `프레임정보.json` were not imported.
+- Import for all: Single Sprite, Point, uncompressed, no mipmaps, full rectangle mesh. Clips change only the SpriteRenderer sprite and contain no animation events.
+- KE-01 replaces the Monster3 shield art (2026-10-21/22 entries). Monster3 PNGs and `Animations/Enemies/ShieldSoldier` are retained but unused.
+
+| Archive | SHA-256 |
+|---|---|
+| 레이저 몬스터.zip | `6d026eadf1b6e1e8e5e377243214cbd7b418e956cba394b7573b321a623909fc` |
+| 탄막 몬스터.zip | `7105760bddb7087c32c8df268674d9876bfe4d54ba8c0bd060cad3827888c6f0` |
+| 방패병 몬스터.zip | `076015d96062ed6cc524a9b664220345103890304b6550f996156852b76a0be2` |

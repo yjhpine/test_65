@@ -12,7 +12,11 @@ namespace ActionPlatformer.Player
         [SerializeField, Min(1f)] private float airAcceleration = 45f;
         [SerializeField, Min(0f)] private float airBraking = 3f;
         [Header("Jump")]
+        [Tooltip("Height of a full jump (jump held to the top).")]
         [SerializeField, Min(0.1f)] private float jumpHeight = 3.2f;
+        [Tooltip("However early jump is let go, the jump still tops out at least this high (12-01, user: 최소 4 최대 6). "
+            + "An early release is held off until that height is in reach, then the rise eases into it. 0 = cut at once, as before.")]
+        [SerializeField, Min(0f)] private float minJumpHeight;
         [SerializeField, Min(1f)] private float riseGravity = 32f;
         [SerializeField, Min(1f)] private float fallGravity = 55f;
         [SerializeField, Min(1f)] private float maxFallSpeed = 28f;
@@ -26,6 +30,7 @@ namespace ActionPlatformer.Player
         public float AirAcceleration => airAcceleration;
         public float AirBraking => airBraking;
         public float JumpSpeed => MovementMath.JumpSpeed(jumpHeight, riseGravity);
+        public float MinJumpHeight => Mathf.Min(minJumpHeight, jumpHeight);
         public float RiseGravity => riseGravity;
         public float FallGravity => fallGravity;
         public float MaxFallSpeed => maxFallSpeed;

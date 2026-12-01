@@ -111,6 +111,7 @@ namespace ActionPlatformer.Tests
             float deadline = Time.realtimeSinceStartup + 8f;
             while (flow.StageVersion <= previousVersion && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(flow.StageVersion, Is.EqualTo(previousVersion + 1), "Stage should reload once.");
+            yield return OutGameTestSupport.WaitForTransition(flow);
             yield return null;
             FindStage();
             Assert.That(flow.State, Is.EqualTo(StageState.Playing));
@@ -125,7 +126,8 @@ namespace ActionPlatformer.Tests
             Assert.That(Time.fixedDeltaTime, Is.EqualTo(savedFixed).Within(.00001f));
             Assert.That(view.IsCompletedVisible, Is.False);
             // The persistent HUD must not keep the previous run's clear screen or disabled button.
-            Assert.That(view.GetComponent<UIDocument>().rootVisualElement.Q<Button>("restart").enabledSelf, Is.True);
+            Assert.That(view.ResultItem("restart").enabledInHierarchy, Is.True);
+            Assert.That(view.IsFailedVisible, Is.False);
             Assert.That(enemies.All(e => e.IsAlive && e.CurrentHealth == e.MaxHealth), Is.True);
         }
 
@@ -235,6 +237,7 @@ namespace ActionPlatformer.Tests
                 Assert.That(flow.State, Is.EqualTo(StageState.Dying));
                 Assert.That(player.gameObject.activeInHierarchy, Is.True, "Keep the existing death presentation.");
                 Assert.That(player.ReactionPresentation.Kind, Is.EqualTo(PlayerReaction.Die));
+                yield return OutGameTestSupport.RetryAfterDeath(flow);
                 yield return AwaitReload(previous);
             }
         }
@@ -249,6 +252,8 @@ namespace ActionPlatformer.Tests
             yield return null;
             Assert.That(flow.State, Is.EqualTo(StageState.Dying));
             Assert.That(view.IsCompletedVisible, Is.False);
+            yield return OutGameTestSupport.RetryAfterDeath(flow);
+            Assert.That(view.IsCompletedVisible, Is.False);
             yield return AwaitReload(previous);
         }
 
@@ -262,8 +267,11 @@ namespace ActionPlatformer.Tests
                 yield return null;
                 Assert.That(Time.timeScale, Is.Zero);
                 int previous = flow.StageVersion;
-                var button = view.GetComponent<UIDocument>().rootVisualElement.Q<Button>("restart");
+                var button = view.ResultItem("restart");
+                // Navigation events go to the focused item; with two stages 다음 스테이지 is focused first.
+                button.Focus();
                 using (var submit = NavigationSubmitEvent.GetPooled()) button.SendEvent(submit);
+                Assert.That(flow.Transition.TargetScene, Is.EqualTo("CoreLoopStage"), "다시 플레이 reloads this stage.");
                 Assert.That(flow.State, Is.EqualTo(StageState.Restarting));
                 flow.Restart();
                 yield return AwaitReload(previous);
@@ -399,7 +407,8 @@ namespace ActionPlatformer.Tests
                 enemy.GetComponent<GroundMovement2D>()?.Stop();
             }
             var target = enemies.Single(e => e.Owner.Definition.UnitId == "enemy.patrol");
-            target.GetComponent<Rigidbody2D>().position = new Vector2(22f, .52f);
+            // Two units past the live glitch reach, whatever it is tuned to.
+            target.GetComponent<Rigidbody2D>().position = new Vector2(12f + player.GlitchMaxDistance + 2f, .52f);
             Physics2D.SyncTransforms();
             player.Motor.Teleport(new Vector2(12f, .82f));
             var driver = new Driver();
@@ -423,6 +432,27 @@ namespace ActionPlatformer.Tests
             // The stage view refreshes in LateUpdate, after the coroutine resumes in the next frame.
             yield return null; yield return null;
             Assert.That(view.IsGlitchHintVisible, Is.False);
+        }
+
+        // Spec 2026-11-30: a block zone or a jam says so, even over a floor, wall or ceiling (whose other reasons stay silent).
+        [UnityTest] public IEnumerator BlockedAndJammedSayWhyEvenForTerrain()
+        {
+            yield return null; yield return null;
+            var marker = new Bounds(player.GetComponent<Collider2D>().bounds.center + Vector3.right * 3f, Vector3.one);
+            view.ShowGlitchHint(new GlitchPreview { Visible = true, Reason = GlitchBlockReason.Blocked, Bounds = marker }, player.AimCamera);
+            Assert.That(view.IsGlitchHintVisible, Is.True);
+            Assert.That(view.GlitchHintText, Is.EqualTo("BLOCKED"));
+            view.ShowGlitchHint(new GlitchPreview { Visible = true, Reason = GlitchBlockReason.Blocked, Terrain = true, Bounds = marker },
+                player.AimCamera);
+            Assert.That(view.GlitchHintText, Is.EqualTo("BLOCKED"));
+            Assert.That(view.IsGlitchHintVisible, Is.True);
+            view.ShowGlitchHint(new GlitchPreview { Visible = true, Reason = GlitchBlockReason.OutOfRange, Terrain = true, Bounds = marker },
+                player.AimCamera);
+            Assert.That(view.IsGlitchHintVisible, Is.False, "other terrain reasons stay silent");
+            view.ShowGlitchHint(new GlitchPreview { Visible = true, Reason = GlitchBlockReason.Jammed, Terrain = true, Bounds = marker },
+                player.AimCamera);
+            Assert.That(view.GlitchHintText, Is.EqualTo("GLITCH JAMMED"));
+            Assert.That(view.IsGlitchHintVisible, Is.True);
         }
 
         [UnityTest] public IEnumerator ComboHudShowsLandedStrikesAndTheStrongNext()

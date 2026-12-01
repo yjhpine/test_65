@@ -1074,3 +1074,193 @@ MovementLab Play Mode에서 IPlayerInputSource를 통한 입력으로 추가 확
 - 관련 클래스만 실행: EditMode `PlayerVisualAssetTests` 5/5, PlayMode `PlayerVisualTests` 11/11·`AttackZoneTests` 3/3. 전체 실행은 하지 않았다.
 - 실제 화면: CoreLoopStage Play Mode에서 적을 모두 멈추고 플레이어를 돌진 방패병·큰 탄 몸체에 겹쳐 플레이어가 위에 그려지는 것을 캡처했다(`Library/PrototypeValidation/CoreLoopRelayout/OverlapShield.png`, `OverlapHeavy.png`). 그때 렌더러 순서는 적 10~12, 플레이어 먼지 49, 플레이어 50. 콘솔 새 오류 0. 끝난 뒤 Play Mode 종료, runInBackground 복원, 씬 dirty=false.
 
+
+## 2026-11-11 — 아웃게임 (타이틀·휴식 구역 저장·설정·일시정지 5버튼·실패/클리어 화면)
+
+- 열린 Editor에서 Unity CLI `test run`으로 전체 실행: EditMode 138/138, PlayMode 463/464.
+- 새 테스트: EditMode `OutGameRulesTests` 18개(저장 시점 7.2, 설정 항목별 기본값, 파일 저장의 임시 파일 교체·읽기 실패 보존, 15초 화면 복원, 전환 중복·실패, 메뉴 스택·확인창 기본 취소, 키 슬롯·중복, 카탈로그·빌드 목록·프리팹·타이틀 씬). PlayMode `OutGameFlowTests` 15개(타이틀·새 게임 1회 진입·덮어쓰기 취소, 휴식 구역 저장과 재도전·이어하기 재개, 일시정지 재시작·타이틀 확인창, 최종 클리어, 설정 저장·탭별 복원, 진행도 삭제, 읽기 실패 보존, 저장 실패 안내, 키 변경·중복 거부·Esc 취소, 메뉴를 닫은 클릭이 공격이 되지 않음, 연출 0).
+- 고친 기존 테스트: 사망 뒤 자동 재로드를 기다리던 StageFlow 2·RestCycle 1·FinalWaveCutscene 1·Cutscene 1·Pause 1개는 실패 화면의 `재도전`을 누르고 전환이 끝나기를 기다린다. Pause의 메뉴 버튼 검사는 5버튼과 하위 화면 왕복으로 바꿨다.
+- 실패 1개: `CutsceneTests.VirtualKeyboardConfirmsAndSkipsWithoutGameplayInput`(290줄, 가상 Enter 뒤 대사 전체 표시가 안 됨). 클래스 재실행에서도 실패했다. 11-05 기록의 같은 줄 실패와 증상이 같다.
+- Play Mode 캡처(`Library/PrototypeValidation/OutGame/`): 타이틀, 일시정지 5버튼, 일시정지 위 설정, 조작 키 탭, 휴식 구역 1 재개, 실패 화면.
+- 확인하지 못한 것: 스탠드얼론 빌드에서의 화면 모드·해상도 15초 확인, 게임 종료·창 닫기 확인창, 실제 저장 파일로 재실행했을 때의 유지(Editor에서는 파일 저장·읽기만 확인).
+
+## 2026-11-11 — 글자를 SDF 폰트로
+
+- 열린 Editor 전체 실행: EditMode 142/142(새 `TextRenderingTests` 4), PlayMode 464/465(새 `OutGameFlowTests.EveryShownUiTextUsesTheSdfFontAsset` 포함). 실패 1개는 기존 `CutsceneTests.VirtualKeyboard…`(290줄).
+- 실행 중 새 글자가 추가되지 않아 두 폰트 에셋 파일은 테스트·Play Mode 뒤에도 바뀌지 않았다.
+- 캡처(`Library/PrototypeValidation/OutGame/`): `ZoomBefore.png`(카메라 5배 확대, 구형 TextMesh), `ZoomAfter.png`(같은 조건, TMP SDF), `ZoomUiAfter.png`(일시정지 메뉴 4배 확대, UI Toolkit SDF).
+
+## 2026-11-11 — 기획서 대조 후 보완 (저장 실패 뒤 타이틀 안내, 전환·타이틀 글리치)
+
+- 대조 방법: 기획서 장별로 코드를 읽고, 열린 Editor Play Mode에서 메뉴 내비게이션(Navigation 이벤트를 패널에 직접 보냄)과 스테이지 2개 임시 카탈로그 흐름(다음 스테이지·스테이지 선택 잠김/클리어·재플레이·최종 클리어)을 실행해 확인했다. 가상 키보드 입력은 Editor가 포커스를 갖지 않으면 UI까지 오지 않아 실제 키→UI 연결은 확인하지 못했다.
+- 보완 뒤 열린 Editor 전체 실행: EditMode 143/143, PlayMode 464/467. 실패 3개 중 `CutsceneTests.VirtualKeyboard…`는 기존 실패, `RangedEnemyTests`의 `SelfDomainFollowsItsOwner…`·`ShotgunFiresThreeSpreadShots…` 2개는 이 실행에서만 실패했다(전체 668초로 평소보다 느렸음). `RangedEnemyTests` 클래스 재실행 16/16.
+- 새 테스트: EditMode `GlitchBandsFollowTheirStrength…`, 느린 프레임 페이드 검사. PlayMode `ResultScreenTitleAsksAgainAfterAFailedSaveAndCanRetryIt`, `TransitionsAndTheTitleShowGlitchBandsUnlessDistortionIsOff`.
+- 캡처: `Library/PrototypeValidation/OutGame/TransitionGlitch.png`(전환 중 찢김 띠), `StageClearTwoStages.png`(스테이지 2개 구성의 클리어 화면).
+- 전체 실행 전후 두 SDF 폰트 에셋 해시가 같았다(실행 중 글자 추가 없음).
+
+
+## 2026-11-12 — UI 40% 축소, 타이틀로 확인 문구 정리
+
+- 열린 Editor에서 재컴파일 성공(콘솔 오류는 잘못 친 CLI 명령 로그 1개뿐). 관련 클래스만 실행: EditMode `GameManagerEditModeTests` 4/4(패널 Scale 0.6 검사 추가), PlayMode `OutGameFlowTests` 18/18(타이틀로 문구 검사 수정), `PauseTests` 13/13. 전체 실행은 하지 않았다.
+- 두 SDF 폰트 에셋이 이번 작업 전(11-12 12:00:44, 그 뒤 12:03에 Editor 재시작)에 비워져 있어 `TextRenderingTests` 1개가 '치' 누락으로 실패했다(`m_ClearDynamicDataOnBuild: 1`, 원인 미확정). 사용자 결정으로 Git의 411자 상태로 되돌리고 Editor에서 강제 재임포트했다. TMP 에셋은 재임포트 뒤에도 메모리의 글자 조회표가 비워진 상태로 남아 `ReadFontAssetDefinition()`으로 다시 읽혔다. 새 문구의 '후'를 두 에셋에 더해 412자다. 그 뒤 `TextRenderingTests` 4/4, `OutGameFlowTests` 18/18 재실행 전후 두 폰트 에셋 해시 동일.
+- PanelSettings Scale 0.6은 Editor에서 스크립트를 다시 불러올 때마다(재컴파일·`RequestScriptReload`) 메모리에서 1로 돌아가고 dirty가 켜졌다. 강제 재임포트로 디스크와 맞춘 뒤에도 같았고, 기준 해상도·Scale Mode는 그대로였다. 프로젝트·패키지 코드에서 원인을 찾지 못해, 축소를 기준 해상도 2133×1200(Scale 1)으로 옮겼다. 이 값은 리로드 2회 뒤에도 유지되고 dirty가 아니었다. `GameManagerEditModeTests`는 Scale 1·기준 해상도 2133×1200을 검사한다.
+- Play Mode 캡처(2560×1440): `Library/PrototypeValidation/UiScale/`(Title·Hud·Pause·PauseTitleDialog). 캡처 중 진행 저장은 메모리 저장소를 써서 디스크 저장 파일은 건드리지 않았다.
+
+## 2026-11-12 — 도트 폰트 Galmuri11 적용
+
+- 내려받은 두 TTF가 TrueType 서명(00 01 00 00)인지와 크기(5,376,428 / 2,613,660 바이트)를 확인했다. 12px에서 '가'가 11×11·간격 12로 정수 격자임을 FontEngine으로 확인했다.
+- 열린 Editor에서 재컴파일 성공. 관련 클래스만 실행: EditMode `TextRenderingTests` 4/4(경로·Bold 연결·Noto 대체 검사로 수정), `GameManagerEditModeTests` 4/4. PlayMode `PauseTests` 13/13, `OutGameFlowTests` 18/18(확인창 폭·안내문 수정 뒤 재실행 포함), `CutsceneTests` 19/19. 전체 실행은 하지 않았다. 테스트 전후 세 Galmuri 에셋 해시 동일(실행 중 글자 추가 없음).
+- 1920×1080 Play Mode 캡처: `Library/PrototypeValidation/Galmuri/`(Title·Settings·SettingsPresentation·SettingsKeys·Controls·RestHud·PauseDialog, 4배 확대 `SettingsZoom4x.png`). 대부분의 캡처는 메모리 저장소로 돌렸는데, 첫 캡처 때 타이틀에서 설정을 닫으면서 디스크 `settings.json`을 한 번 같은 내용으로 다시 썼다. 사망 실패 화면과 컷신 말풍선은 캡처하지 않았다(컷신은 `CutsceneTests`로만 확인).
+
+## 2026-11-12 — 도트 폰트 정수 배율 (비트맵 + 12의 배수 크기)
+
+- 실험(1920×1080, 설정 화면 글자 하나를 정확히 24px로): SDF 에셋은 세로 위치가 반 픽셀 어긋나 가로획에 회색 줄이 생겼고, 12px RASTER·Point 비트맵 에셋은 폰트 한 픽셀이 화면 2×2픽셀로 고르게 찍혔다(6배 확대 `Library/PrototypeValidation/Galmuri/PxExp*.png`, `PxExp2*.png`). 크기를 맞추지 않은 19.8px 글자는 비트맵도 1~2픽셀로 들쭉날쭉했다.
+- 열린 Editor에서 재컴파일 성공. 관련 클래스만 실행: EditMode `TextRenderingTests` 5/5(새 `PixelTextDrawsWholeMultiplesOfTheNativeSize`), `GameManagerEditModeTests` 4/4. PlayMode `OutGameFlowTests` 18/18(보이는 모든 UI 글자가 12의 배수 픽셀인지 검사 추가), `PauseTests` 13/13, `CutsceneTests` 19/19. 레이아웃 수정 뒤 `OutGameFlowTests`·`PauseTests`·`TextRenderingTests` 재실행 통과. 전체 실행은 하지 않았다. 테스트 전후 Galmuri 에셋 해시 동일.
+- 캡처(메모리 저장소, 1920×1080과 2560×1440): `Library/PrototypeValidation/PixelFont/`(Title·Settings와 연출·조작 키·데이터 탭·Controls·RestHud·Pause·PauseDialog·Failed). 처음 캡처에서 음량 숫자 "100"과 탭 "조작 키"가 두 줄로 넘쳐 칸 폭·여백을 고쳤고 다시 찍어 확인했다. 컷신 말풍선은 캡처하지 않았다.
+- 캡처를 위해 Game 뷰를 잠시 2560×1440으로 바꿨다가 1920×1080·1배로 되돌렸다. Game 뷰 창이 1262×914로 바뀌어 있어 1080p 1배가 창 안에 다 들어가지 않는다(사용자 창 배치).
+
+## 2026-11-12 — 설정 선택 줄 ◀·▶ 방향 클릭
+
+- 재컴파일 성공. PlayMode `OutGameFlowTests` 19/19(새 `ChoiceRowArrowsStepTheWayTheyPoint`: ▶ 다음·◀ 이전·처음에서 ◀는 끝으로·줄의 다른 곳은 다음, PointerUp 이벤트를 화살표에 직접 보냄). 1920×1080 캡처 `Library/PrototypeValidation/PixelFont/SettingsArrows1080.png`로 모양이 예전과 같은 것을 확인했다. 실제 마우스 클릭은 Editor 포커스 문제로 자동 확인하지 못했다.
+
+## 2026-11-12 — 아웃게임 시연 영상, 한국어 줄바꿈, 일시정지 버튼 폭
+
+- 첫 녹화 영상에서 일시정지 "현재 스테이지 재시작" 버튼이 두 줄로 넘치고 재시작 확인창 문장이 음절 중간에서 끊기는 것을 보고 고쳤다(버튼 폭 340, 한국어 줄바꿈 규칙). 1080p 캡처 `Library/PrototypeValidation/PixelFont/WrapPauseCrop.png`·`WrapRestartDialog.png`.
+- 테스트(관련 클래스만): PlayMode `PauseTests` 13/13, `OutGameFlowTests` 19/19, `CutsceneTests` 19/19, EditMode `GameManagerEditModeTests` 4/4.
+- 최종 영상 2080프레임(69.33초), 단계별 대기 시간 초과 0회. 미리보기 브라우저에서 재생되고, 16개 지점으로 이동해 각 장면이 시연 순서와 맞는 것을 확인했다(1초 키프레임 전에는 이동한 위치의 장면이 틀리게 보였다). 녹화 뒤 timeScale 1·captureDeltaTime 0·runInBackground false·씬 dirty 없음·실제 저장 파일 미변경을 확인했다.
+
+## 2026-11-12 — 스테이지 2 (임시)와 스테이지 선택
+
+- Play Mode(메모리 저장소)로 확인: 기록 없음 → 타이틀 `스테이지 선택` 보이지만 사용 불가(이유 표시) / 스테이지 1만 도달 → [입장 가능, 잠김], 잠긴 스테이지 입장 거부 / 스테이지 1 클리어 → STAGE CLEAR, 다음 스테이지·스테이지 선택 보임, 진행 main=stage2·해금 stage1,stage2·클리어 stage1 / 목록 [클리어, 입장 가능] / 스테이지 2 입장(씬 Stage2) / 클리어 → ALL CLEAR, 다음 없음, allCleared / 타이틀 이어하기 막힘, 목록 [클리어, 클리어]. 캡처 `Library/PrototypeValidation/Stage2/`(A~G).
+- 테스트(관련 클래스만): EditMode `OutGameRulesTests` 19/19(카탈로그 2개·빌드 순서 검사, 놓쳤던 GameManager 폰트 검사를 Galmuri로 수정), `GameManagerEditModeTests` 4/4. PlayMode `OutGameFlowTests` 20/20(새 `ClearingStageOneOpensStageTwoAndTheLastClearIsFinal`·`StageSelectShowsLockedOpenAndClearedStages`, 저장 재시도 검사는 stage1 클리어 기록으로), `StageFlowTests` 15/15(재시작 버튼에 포커스를 준 뒤 Submit — 스테이지 2가 생기자 포커스된 `다음 스테이지`가 눌려 실패했었다, 카탈로그를 메모리에서 1개로 되돌리면 통과함을 확인), `RestCycleTests` 20/20, `PauseTests` 13/13, `BossArenaTests` 4/4. `FinalWaveCutsceneTests` 4/5는 단독 실행 시의 기존 fixedDeltaTime 1 tick 문제. 전체 실행은 하지 않았다.
+- `OutGameRulesTests.GameManagerPrefabWiresTheOutGameLayer`는 도트 폰트 교체(`bd85fe75`) 때 이 클래스를 돌리지 않아 Noto를 기대한 채 실패하고 있었다. 이번에 고쳤다.
+- 시연 영상을 스테이지 선택·스테이지 2 포함 88초판(2653프레임, 대기 시간 초과 0)으로 다시 찍었다. 미리보기에서 재생되고 16개 지점이 순서대로 맞으며, 결과 화면 위 스테이지 목록이 겹치지 않는다.
+
+## 2026-11-13 — 카메라 위쪽 여유 (상한 40, 높은 땅 구도, 공중 따라잡기)
+
+- 이 프로젝트 Editor가 닫혀 있어 창 없는 배치 모드(`-batchmode -runTests`, 낮은 우선순위)로 실행했다.
+- 첫 실행(`StageCameraVerticalTests`+`BossArenaTests`): 보스 구역 4/4 통과, 카메라 3개 실패.
+  - 따라잡기·높은 땅 두 실패: 테스트가 플레이어를 공중으로 옮긴 첫 프레임에 접지 값(물리 단계에서만 갱신)이 이전의 '서 있음'으로 남아, 카메라가 공중 높이를 땅으로 기억했다. 같은 일이 실제 순간이동 직후에도 생길 수 있어서, 높이 변화 없이 0.06초 서 있어야 땅으로 인정하도록 고쳤다.
+  - 배경 실패: 배치 모드는 카메라가 그리지 않아 시차 배경이 움직이지 않았다. 검사 직전에 `camera.Render()`를 부르자 실행이 멈춘 뒤 결과 없이 끝났다(종료 코드 127). 그래서 레이어의 위치 계산(`ApplyCameraPosition`)을 테스트가 직접 부르게 바꿨다.
+- 마지막 실행(카메라 클래스만): `StageCameraVerticalTests` 3/3 통과(54초, `Library/PrototypeValidation/CameraRise/PlayMode.xml`). 상한 40(카메라 +40)에서도 세 배경 레이어가 화면 위아래를 덮는다. 보스 구역 테스트는 고친 뒤 다시 돌리지 않았다(바뀐 땅 인정 조건은 아래쪽 경로와 무관).
+- 실제 Play Mode 조작 확인은 하지 않았다. 배치 실행이 지운 ProjectSettings의 `SENTIS_ANALYTICS_ENABLED`는 Git으로 되돌렸다.
+
+
+## 2026-11-19 — 유닛 구조 리팩토링 최종 확인 (배치 모드)
+
+- 범위: 동작 유지 리팩토링(`UnitPhysics2D` 공용 도우미, `PlayerTargeting/PlayerHitter`, `EnemyActionContracts/RangedActionContracts/EnemyBeam`, `EnemyFsmDefinition` partial 분할, `TelegraphUrgency`, `AttackZoneOwner.ShowSegment`) 뒤 전체 EditMode·PlayMode. 계획 Task 0~5·8만 실행(6·7 건너뜀). 이번 확인은 코드 변경 없이 문서와 실행만 했다.
+- 환경: Unity Editor가 닫혀 있고 사용자가 게임 중이라 창 없는 배치 모드(낮은 우선순위)로 래퍼 `.superpowers/sdd/2026-11-19-unit-structure-refactor/tools/unity-test.ps1`를 썼다(`-Name final-edit`·`final-play`, 결과 `results/final-*.xml/.log`). 래퍼가 ProjectSettings를 복원했고 변경 알림은 없었다.
+- 기준선(리팩토링 전, 같은 배치 방식): EditMode 144, PlayMode 471(배치 실패 10개). 최종: EditMode 152/152(+8: `UnitSerializationTests` 2·`EnemyBeamTests` 3·`TelegraphUrgencyTests` 3), PlayMode 497/503(+32: `EnemySharedRuleTests` 15·`PlayerTargetingTests` 10·`UnitPhysics2DTests` 4·`EnemyPatternTests` 3). 총 개수는 예상(152/503)과 같다.
+- PlayMode 실패 6개는 모두 기준선 실패 10개에 들어 있다: `BossPatternTests.ChargeFollowsFixedDirectionAndHitsOnce`, `BossPatternTests.MeleeMultiHitStrikesEachSwingSeparately`, `CutsceneTests.BubbleFollowsAnchor…`, `CutsceneTests.VirtualKeyboard…`, `OutGameFlowTests.NewGameOverExistingProgress…`, `OutGameFlowTests.TitleWithoutSavesOffersNewGame…`. 기준선의 나머지 4개(`PlayerGlitchCombatTests.LateRecoveryInput…`, `RangedEnemyTests.FixedDomain…`, `StageFlowTests.StartsPlayable…`, `UnitCombatFsmTests.DeathAnimation…`)는 이번 실행에서 통과했다(느린 배치에서만 실패하는 타이밍 검사). 기준선 밖 실패가 없어 재실행하지 않았다.
+- 배치로 확인하지 못한 것: `BossPatternTests` 돌진·근접 명중 검사(리팩토링 전 코드에서도 배치에서 실패), `RangedEnemyTests`(간헐 실패), `CutsceneTests` 2개, EnemyTest 씬의 예고(위험구역) 모양(배치에서는 캡처 없음). 동률 테스트(`PatternAndBossTieBreakByInstanceId`)는 타이브레이크를 지워도 통과해(Physics2D가 InstanceID 낮은 쪽을 먼저 돌려줌) 문서 수준 검사다.
+- 남긴 후보 버그: 방패병이 끊는 타격에 맞고 그 타격으로 죽으면 Death → Reacting → Death로 가며 사망 지연·애니메이션이 약 2틱 늦게 다시 시작한다(`EnemyFsmDefinition.Shield.cs` OnInterrupt, 리팩토링 전부터). 같은 날 수정했다(아래 절).
+- 열린 Editor 전체 실행·Play Mode 수동 확인·스탠드얼론 빌드는 하지 않았다.
+
+## 2026-11-19 — 방패병 사망 버그 수정 (배치 모드)
+
+- 증상: 방패병·전면 방패병이 끊는 타격(띄우기·내려찍기·출현·충격파)으로 죽으면 다음 틱에 그 타격의 끊기가 처리돼 Death → Reacting → Death로 가며 사망 지연(0.6초)과 디졸브가 약 2틱 늦게 처음부터 다시 시작했다.
+- 수정: `EnemyFsmDefinition.Shield.cs`의 `OnInterrupt`가 Death 중에는 null을 돌려준다(Reacting 중 무시와 같은 방식). 다른 적 FSM은 이미 Death를 먼저 처리한다.
+- RED: 새 테스트 `EnemyPatternTests.ShieldKilledByInterruptingHitKeepsItsDeathDelay`가 수정 전 코드에서 "Expected: Death But was: Reacting"으로 실패했다.
+- GREEN: `EnemyPatternTests`·`EnemySharedRuleTests`·`AttackZoneTests`·`EnemyHitVisualTests`·`PlayerGlitchCombatTests` 202개 중 201개 통과. 실패 1개(`PlayerGlitchCombatTests.AirAttackHoversAtItsStartPositionThenDescendsAndHits`, 순찰 돼지 대상·방패병 무관)는 클래스 재실행에서 150/150 통과해 배치 모드 간헐 실패로 판단했다.
+- 환경: Editor가 닫혀 있고 사용자가 게임 중이라 창 없는 배치 모드(낮은 우선순위)로 실행했다.
+
+## 2026-11-24 — 조작감 산나비 쪽 조정 (배치 모드)
+
+- 범위: `PlayerTuning.asset` 다섯 값(Air Braking 150→90, Fall Gravity 80→90, Max Fall Speed 32→34, Coyote 0.10→0.12, Input Buffer 0.13→0.15)과 `MovementRulesTests` 공중 정지 예산 4→7단계. 낙하 중력은 거의 모든 플레이 테스트에 영향을 주므로 전체를 돌렸다.
+- 환경: Editor가 닫혀 있어 창 없는 배치 모드(낮은 우선순위, 2코어 남김)로 실행했다. 결과는 `Library/PrototypeValidation/SanabiTuning/EditMode.xml`·`PlayMode.xml`.
+- EditMode 152/152, PlayMode 498/504(약 6분). 실패 6개는 11-19 배치 실행의 실패 6개와 같다: `BossPatternTests` 돌진·근접 2, `CutsceneTests.BubbleFollowsAnchor…`·`VirtualKeyboard…` 2, `OutGameFlowTests.NewGameOverExistingProgress…`·`TitleWithoutSavesOffersNewGame…` 2(모두 이번 변경 전부터 배치에서 실패). 새로 실패한 테스트는 없다.
+- 배치 실행이 지운 ProjectSettings의 `SENTIS_ANALYTICS_ENABLED`와 줄 끝만 바뀐 EditorBuildSettings는 Git으로 되돌렸다.
+- 실제 손으로 해 보는 조작감 확인은 하지 않았다. 자동 검사로는 '산나비 같은 느낌'인지 판단할 수 없다.
+
+## 2026-11-29 — 조작감 튜닝용 씬 TuningLab
+
+- 새 PlayMode 테스트 `TuningLabTests` 2개(돼지 1마리 생성·사망 후 재생성·죽은 개체 제거, 플레이어·돼지 착지).
+- RED(배치, 재생성 코드 없는 상태): 재생성 테스트 실패, 착지 테스트 통과. GREEN(열린 Editor, 재생성 추가 후): 2/2 통과. 전체 테스트는 다시 돌리지 않았다(새 컴포넌트·씬만 추가, 기존 코드 변경 없음).
+- 편집 모드 Game 뷰 캡처 `Library/PrototypeValidation/TuningLab/Layout.png`로 지형 배치를 확인했다. 손으로 하는 플레이 확인은 하지 않았다.
+- 씬은 일회용 편집기 스크립트(BossTest 복사 후 수정)로 만들고 스크립트는 지웠다.
+
+## 2026-11-29 — 사용자 튜닝 값 커밋 전 전체 테스트 (배치 모드)
+
+- 범위: 사용자가 조정한 PlayerTuning(속도 15·점프 6·상승 48·낙하 80/36)·GlitchTuning(거리 12·조준 3.5·중심 0.5), TuningLab, `MovementRulesTests` 단계 예산 갱신(4·7·3, 5·9·9). 결과 `Library/PrototypeValidation/TuningCommit/`.
+- EditMode 152/152. PlayMode 481/506.
+- 실패 25개 중 6개는 11-19·11-24와 같은 기존 배치 실패(BossPattern 2, Cutscene 2, OutGameFlow 2).
+- 나머지 19개는 새 값과 맞지 않는 테스트 가정이다: `PlayerGlitchCombatTests` 18(잠복 진입·글리치 방향에 따른 Slam/Lift 선택·조준 보정·락온 4유닛), `StageFlowTests.AimingAtAnUnusableGlitchTarget…` 1(거리 밖 판정이 거리 8 전제). 같은 코드에 이전 값으로 돌린 11-24 실행에서는 모두 통과했다. 테스트는 아직 고치지 않았다. 새 값에서 실제 게임 동작(잠복 진입, 위쪽 글리치 뒤 내려찍기)이 의도대로인지 손으로 확인해야 한다.
+
+## 2026-11-29 — 튜닝 후 실패 테스트 원인 규명 (배치 모드)
+
+- 대상: 커밋 `a68d5b52` 뒤 새로 실패한 19개(`PlayerGlitchCombatTests` 18, `StageFlowTests` 1). 두 클래스(165개)를 GlitchTuning 값만 바꿔 실행(`Library/PrototypeValidation/TuningCause/`).
+- 17개 원인: `centerRadius` 0.5. 조준점이 대상 중심에서 이 반경 안이면 `GlitchUtility.Direction`이 위·아래 대신 좌우로 정한다. 순찰 돼지(높이 1)는 몸 위 대부분이 반경 안이라 잠복(아래 조준)·위 글리치 내려찍기가 되지 않았고, 락온·영역 즉사 검사도 도착 쪽이 바뀌었다. 코드 결함은 아니고 값이 만든 실제 동작 변화다.
+- 2개 원인: `maxDistance` 12. 테스트가 거리 8.5~10의 대상을 '거리 밖'으로 전제한다(`UnusableTargets…`, `AimingAtAnUnusable…`).
+- `aimAssistRadius` 3.5와 PlayerTuning(속도 15·점프 6)이 원인인 실패는 두 클래스에서 없었다(`MovementRulesTests`는 앞서 예산 갱신).
+- 사용자 요청으로 `centerRadius`를 **0.1**로 되돌렸다. 이 상태(나머지는 튜닝 값) 실행: 162/165. 실패는 위 2개와 `CombatWithoutGlitch…` 1개로, 글리치를 만들지 않는 구성이고 다른 두 실행에서는 통과해 간헐 실패로 판단했다. 모든 GlitchTuning을 이전 값으로 둔 실행은 164/165(다른 간헐 1개, 하강 대기 2초 초과).
+- 같은 날 사용자 요청으로 거리 12 전제 테스트 2개를 고쳤다: `UnusableTargets…`는 테스트 안에서 `maxDistance` 8을 고정하고, `AimingAtAnUnusable…`는 대상을 현재 최대 거리 + 2에 놓는다. 두 클래스 재실행 165/165 통과(`TuningCause/Fixed.xml`). 전체 테스트는 다시 돌리지 않았다.
+
+## 2026-11-29 — 방어막 폭발과 넉백 충돌 처치
+
+- 테스트 먼저(실패 확인) 방식으로 `LaunchImpactTests`(11), `PlayerShieldTests`(돌진 거리 17가지 포함), 표시·키 테스트를 추가했다.
+- 별도 검토에서 결함 3개를 찾아 각각 실패를 재현한 뒤 고쳤다: 휴식 구역 안내가 방어막 키를 표시, 돌진 방패병이 겹친 채 닿으면 앞면이 뚫림(시작 거리 4.95·5.2에서 재현), 일방통행 발판 옆으로 올라가며 들어가면 천장 충돌.
+- 최종 전체 실행(배치 모드, 보통 우선순위): EditMode 152/152, PlayMode 550/556. 실패 6개는 이 기능 전부터의 배치 실패(BossPattern 돌진·근접, Cutscene 2, OutGameFlow 2)와 같다. 결과 `Library/PrototypeValidation/ShieldPlan/final-*.xml`.
+- 낮은 우선순위 전체 실행에서 새로 실패했던 4개(무적 깜빡임 시간, 히트스톱, 원거리 영역 2)는 최종 실행에서 모두 통과해 시간 민감 테스트로 판단했다.
+- 하지 않은 확인: TuningLab에서 손으로 하는 플레이, 설정 '조작 키' 화면 6줄과 조작 안내 화면 캡처(배치는 화면을 그리지 않음), 스탠드얼론 빌드.
+- 남긴 사소한 항목(고치지 않음): 붙어 날아가는 적끼리 바로 충돌 처리돼 한 마리가 죽을 수 있음, 날아가는 드론이 공중에서 예고·발사 가능(기존 강제 이동과 같음), 기존 키 설정이 우클릭을 다른 동작에 쓰면 겹침, 방어막 깜빡임이 연출 설정의 깜빡임 줄이기를 따르지 않음, 폭발 피해를 0으로 두면 방패 앞면 판정을 건너뜀.
+
+## 2026-11-29 — 강타와 추격
+
+- 테스트 먼저 방식으로 `PlayerStrongStrikeTests`(차지·취소·강타·추격)와 표시·안내 테스트를 추가했다.
+- 최종 검토에서 잠복해도 예약된 강타가 나중에 나가는 결함 1개, 위로 조준하면 몸이 뒤집히는 계획 위반, '평타 중에 떼기'를 실제로 확인하지 못하던 테스트를 지적받아 실패를 재현한 뒤 고쳤다.
+- 수정 전 전체 실행: EditMode 152/152, PlayMode 573/579. 수정 후 PlayMode 575/581(`Library/PrototypeValidation/ShieldPlan/cs-fix-full.xml`). 실패 6개는 두 번 모두 기존 배치 실패다.
+- 시간 의존 간헐 실패: `PlayerCourseTests.RunningReversesAndStopsResponsively`(MovementLab 적), `PlayerGlitchCombatTests.BurrowDuringRecovery…`(후딜레이 0.18초) — 재실행에서 통과.
+- 하지 않은 확인: TuningLab에서 손으로 하는 플레이, 화살표 모양, 조작 안내 화면, 빌드.
+- 남긴 항목: 같은 방향으로 함께 날아가는 적끼리(약 1.4유닛 안) 첫 단계에서 서로 부딪혀 하나가 바로 죽는다. 방어막 폭발에도 있는 규칙이며, 바꿀지는 사용자 결정.
+
+## 2026-11-29 — 잡기와 던지기
+
+- 계획 `Docs/superpowers/plans/2026-11-29-grab-and-throw.md`. 테스트 먼저(실패 확인) 방식으로 `GrabTests`(붙잡힌 상태·F 잡기·던지기·놓기·화살표), `RestCycleTests`(던진 벽 처치의 구역 클리어), 표시·키 설정·글꼴 테스트를 추가했다.
+- 별도 검토에서 결함 2개를 찾아 실패를 재현한 뒤 고쳤다: 들고 있는 동안 적이 벽·닫힌 문 속으로 옮겨져, 그때 놓치면 반대편에 남아 방이 끝나지 않을 수 있었음 / 방패병에 앞에서 겹쳐 서면 잡혔음.
+- 최종 전체 실행(배치 모드, 보통 우선순위): EditMode 152/152, PlayMode 609/615. 실패 6개는 이 기능 전부터의 배치 실패(BossPattern 돌진·근접, Cutscene 2, OutGameFlow 2)다. 결과 `Library/PrototypeValidation/ShieldPlan/gt-fix-*.xml`.
+- 글꼴: Galmuri 3종(비트맵·굵게·TMP)에 '잡·던'을 추가했다(411 → 413자). 일회용 편집기 스크립트로 넣고 지웠다.
+- 하지 않은 확인: TuningLab에서 손으로 하는 플레이, 설정 '조작 키' 7줄 화면과 조작 안내 화면, 화살표 모양, 빌드.
+- 남긴 항목(고치지 않음): F를 이미 다른 동작에 저장해 둔 키 설정은 잡기와 겹친다(우클릭 방어막과 같은 문제). 날아가는 드론이 공중에서 예고할 수 있는 기존 동작은 던지기에도 같다.
+
+## 2026-11-30 — 사용자 제공 몬스터 그림 (배치 모드)
+
+- 대상: 훑기 레이저(FL_99), 직선·샷건·큰 탄 탄막병(PK_22), 돌진·전면 방패병(KE-01). 판정·수치·충돌체·씬은 바꾸지 않았다.
+- 테스트 먼저: `MonsterArtAssetTests`(EditMode), 원거리 그림 상태 테스트(`RangedEnemyTests.SweepLaserArtFollowsItsState`·`BarrageArtFollowsItsState`), 방패 그림 테스트(`EnemyPatternTests`, 새 그림·좌우·서서히 사라짐 기준으로 고침)가 바꾸기 전 실패하는 것을 확인한 뒤 구현했다. `EnemyPatternDefinitionTests`의 방패 클립 수는 9 → 10(중복 제외)이다.
+- 전체 실행: EditMode 161/161, PlayMode 615/621. 실패 6개는 이 작업 전부터의 배치 실패(`BossPatternTests` 돌진·근접, `CutsceneTests` 2, `OutGameFlowTests` 2)다. 첫 실패 확인 실행에서 `RangedEnemyTests.MortarTracksAlignsAndItsGroundBlastHurtsOnce`(그림을 바꾸지 않은 투하병, 기존 간헐)가 한 번 실패했고 전체 실행에서는 통과했다. 결과 `Library/PrototypeValidation/MonsterArt/full2-*.xml`.
+- 화면: 임시 테스트로 EnemyTest를 불러 대기·예고·공격·좌우·사망을 캡처해 확인했다. `Library/PrototypeValidation/MonsterArt/overview-barrage.png`·`overview-shield.png`(원본 `Ranged*`·`Shield*`·`laser-*.png`). 방패병 뒤의 청록 표시는 배치 화면의 마우스 위치 때문에 뜬 주인공 순간이동 조준 표시로 판단했다.
+- 가져오기 중 기존 방패병 프리팹의 기본 그림이 옛 Monster3로 남아(기존 Animator가 컨트롤러 교체 때 원래 값을 되돌림) 따로 다시 썼다.
+- 배치 실행이 바꾼 `ProjectSettings.asset`(SENTIS 정의 삭제)과 `EditorBuildSettings.asset`(줄 끝)은 Git으로 되돌렸다. 임시 가져오기·캡처 스크립트는 지웠다.
+- 하지 않은 확인: Editor에서 손으로 하는 플레이, CoreLoopStage 화면, 1080p의 픽셀 모양, 빌드.
+
+## 2026-11-30 — 잡은 채 순간이동
+
+- 계획 `Docs/superpowers/plans/2026-11-29-grab-teleport.md`. 테스트 먼저(실패 확인) 방식으로 `SurfaceTeleportTests`(면 찾기·이동·붙기)를 추가하고, 조작 안내 검사를 늘렸다. `GrabTests`의 '들고 있으면 적 글리치 안 됨' 검사는 바닥 위 적 대신 공중 적을 겨누도록 바꿨다(들고 있으면 Shift가 근처 면 이동이 됨).
+- 구현 중 테스트가 잡은 문제: 바닥에 선 벽의 밑동을 겨누면 발이 바닥 높이에 닿아 '공간 없음' → 면 끝에서도 여유만큼 안쪽에 세움.
+- 별도 검토에서 치명적 결함 1개를 찾아 재현 후 고쳤다: 바닥 밑면을 겨누면 맵 아래에 붙고, 떨어지면 영영 돌아오지 못함(코어루프 전 바닥 해당). 같은 물리 단계의 Space+Shift가 새로 붙은 것을 바로 떼던 것도 고쳤다.
+- 최종 전체 실행(배치 모드): EditMode 161/161, PlayMode 649/655. 실패 6개는 기존 배치 실패(BossPattern 돌진·근접, Cutscene 2, OutGameFlow 2)다. 같은 작업 폴더의 커밋 전 몬스터 애님 변경이 함께 들어간 상태의 결과다. 결과 `Library/PrototypeValidation/ShieldPlan/tp-fix-*.xml`.
+- 하지 않은 확인: TuningLab에서 손으로 하는 플레이, 마커·붙은 자세 화면, 조작 안내 화면, 빌드.
+- 사용자 결정이 필요한 항목: 보스전 중 소환된 적을 들고 Shift하면 보스 구덩이 위(Cliff Block 윗면)로 빠져나갈 수 있다(점프로는 불가). 막을지 여부 미정.
+
+## 2026-11-30 — 방어막 우클릭 조작 임시 해제
+
+- 사용자 요청으로 우클릭 → 방어막 연결만 끊었다(바인딩 path 비움, 키 설정 슬롯·조작 안내 행 제외). 테스트를 먼저 바꿔 실패를 확인한 뒤 적용했다: `PlayerShieldTests.RightClickIsDisconnectedForNow`, `OutGameRulesTests` 키 목록, `OutGameFlowTests` 안내 검사.
+- 실행(배치): EditMode `OutGameRulesTests`·`TextRenderingTests` 24/24. PlayMode `PlayerShieldTests`·`OutGameFlowTests`·`PauseTests`·`GrabTests` 98/101 — 기존 OutGameFlow 2 + `GrabTests.HeldTooLongIsLetGo` 1.
+- `HeldTooLongIsLetGo` 원인: 느린 프레임에서 `WaitForSeconds`가 최대 0.33초 넘쳐, 2.7초 확인이 3초 놓기 시간을 넘겼다(실패 실행 5~7초, 통과 실행 3.4초). 확인 시점을 3초에서 약 0.8초 떨어지게 바꿨고 `SurfaceTeleportTests`의 같은 모양 테스트도 고쳤다. 이후 `GrabTests`·`SurfaceTeleportTests`·`PlayerShieldTests` 102/102. 전체 실행은 다시 하지 않았다.
+
+## 2026-11-30 — 전투 기획서 1·2장 맞추기 (지형 순간이동·좌클릭 떼기)
+
+- 계획 `Docs/superpowers/plans/2026-11-30-blink-and-input-spec.md`의 작업 5개를 테스트 먼저(실패 확인) 방식으로 했다. 작업별 실행: 1 73/73, 2 150/150(옛 전제 `PlayerGlitchCombatTests.PreviewReflects…` 1개를 '사라진 적의 도착 표시는 없어짐'으로 고침), 3 80/80, 4 278/278(`PauseTests`의 '새로 누르면 공격'을 '눌렀다 떼면'으로 고침), 5 80/80.
+- 검토 전 전체 실행: EditMode 161/161, PlayMode 668/674(기존 6).
+- 별도 검토에서 중요 결함 3개를 찾아 재현(실패 7개 확인) 후 고쳤다: 벽·천장에 붙은 동안 공격 후딜레이가 멈추고 이동 잠금 공격 중 Space가 안 먹힘 / 쓸 수 없는 면이 쓸 수 있는 적을 가리고 공중에서 그룹 0 면이 대상이 됨 / 잠복 글리치와 같이 누른 클릭이 출현이 안 됨. 같은 패스에서 지형 미리보기의 HUD 이유 문구 숨김(`GlitchPreview.Terrain`), 지형 누름 때 예약 적 글리치 버림, 면 찾기 목록·조건 위임 재사용도 고쳤다. 수정 후 `SurfaceTeleportTests`·`PlayerStrongStrikeTests`·`GrabTests` 111/111.
+- 최종 전체 실행(배치 모드): EditMode 161/161, PlayMode 673/679. 실패 6개는 기존 배치 실패(BossPattern 돌진·근접, Cutscene 2, OutGameFlow 2)다. 잡은 채 순간이동·방어막 해제·몬스터 그림(커밋 `5205c432`)과 같은 작업 트리의 결과다. 결과 `Library/PrototypeValidation/ShieldPlan/sp-fix-*.xml`.
+- 하지 않은 확인: TuningLab에서 손으로 하는 플레이(색·벽 타기·떼는 순간 베기 감각), 화면 캡처, 빌드.
+
+## 2026-11-30 — 순간이동 장애물 3종 (차단 구역·방해탄병·스팸 메일)
+
+- 계획 `Docs/superpowers/plans/2026-11-30-blink-hazards.md`(새 기능 페이지 수치로 고친 뒤). 테스트 먼저(실패 확인) 방식으로 했다: `GlitchBlockZoneTests`(구역 규칙·적 글리치·잠복 진입·출현·지형 순간이동·안에서 걷기/공격/점프), `BlinkHazardTests`(방해탄 조준·잠금·무적 중 잠금·긴 잠금 유지, 메일 위치 고정·0.6초 한 번 폭발·중심/경계·잔광·발신자 사망), `BlinkHazardAssetTests`(EditMode: 프리팹·정의·FSM·수치·그림·씬 배치), `StageFlowTests.BlockedAndJammedSayWhyEvenForTerrain`.
+- 실패 확인: 차단 구역 10/27, 방해탄·메일 10/11(에셋 검사 4개는 일회용 편집기 스크립트로 에셋을 먼저 만들어 통과 상태로 시작).
+- 수정 전 전체 실행: EditMode 165/165, PlayMode 696/702(기존 배치 실패 6).
+- 별도 검토에서 중요 1개를 재현(실패 3개 확인) 후 고쳤다: 잠복한 뒤 지하로 구역 밑을 지나 반대편으로 출현할 수 있었음 → 실제 몸 → 올라온 몸 직선도 검사, 막힌 출현은 지하에 그대로 남김. 잔광에 반경 1.8 전체 원 표시, 약한 테스트 3개 보강(추적 경계 0.38/0.42초, 마커 직선만 닿는 구역, 느린 프레임 여유). 이후 관련 클래스 210/210.
+- 최종 전체 실행(배치 모드): EditMode 165/165, PlayMode 698/704. 실패 6개는 기존 배치 실패(BossPattern 돌진·근접, Cutscene 2, OutGameFlow 2)다. 잡은 채 순간이동·방어막 해제·계획 A와 같은 작업 트리의 결과다. 결과 `Library/PrototypeValidation/ShieldPlan/hz-final-*.xml`.
+- 배치 실행이 바꾼 `ProjectSettings.asset`·`EditorBuildSettings.asset`은 Git으로 되돌렸다. 일회용 에셋 스크립트(`Assets/TempTools`)는 지웠다.
+- 하지 않은 확인: 화면(빗금·보라 점선·방해탄·봉투·차오르는 원)의 실제 모습 캡처, EnemyTest·TuningLab 손 플레이, 빌드.

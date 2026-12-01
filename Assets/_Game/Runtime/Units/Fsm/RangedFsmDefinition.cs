@@ -44,6 +44,16 @@ namespace ActionPlatformer.Units.Fsm
         [Header("Domain")]
         [SerializeField] private Vector2 domainSize = new Vector2(5.05f, 4.21f);
         [SerializeField, Min(.01f)] private float domainDuration = 2f;
+        [Header("Interference")]
+        [Tooltip("Seconds from the telegraph's start during which the aim follows the player; the rest stays fixed. 0 = fixed at once.")]
+        [SerializeField, Min(0)] private float aimTracking;
+        [Tooltip("How long a jam shot locks the player's teleporting (no health damage).")]
+        [SerializeField, Min(.01f)] private float jamDuration = 1.2f;
+        [Header("Spam mail")]
+        [Tooltip("The dotted circle alone, before the border starts to fill.")]
+        [SerializeField, Min(0)] private float mailFuse = .2f;
+        [Tooltip("The border filling; the blast comes at fuse + fill after the stamp. Blast radius and afterglow use the Mortar values.")]
+        [SerializeField, Min(.01f)] private float mailFill = .4f;
 
         public RangedAttack Attack => attack;
         public float DetectionRange => detectionRange;
@@ -68,14 +78,19 @@ namespace ActionPlatformer.Units.Fsm
         public float LaserWidth => laserWidth;
         public Vector2 DomainSize => domainSize;
         public float DomainDuration => domainDuration;
+        public float AimTracking => aimTracking;
+        public float JamDuration => jamDuration;
+        public float MailFuse => mailFuse;
+        public float MailFill => mailFill;
         public bool IsDomain => attack == RangedAttack.SelfDomain || attack == RangedAttack.FixedDomain;
         public bool IsShooter => attack == RangedAttack.Straight || attack == RangedAttack.Shotgun || attack == RangedAttack.Heavy;
 
         public bool TryValidate(out string error)
         {
             float[] positive = { detectionRange, telegraph, shotSpeed, shotRadius, shotLifetime, trackSpeed, alignDistance, returnSpeed,
-                blastRadius, blastDuration, sweepAngle, sweepDuration, laserLength, laserWidth, domainSize.x, domainSize.y, domainDuration };
-            float[] nonnegative = { recognitionDelay, attackInterval, deathDuration, afterimage, spreadAngle };
+                blastRadius, blastDuration, sweepAngle, sweepDuration, laserLength, laserWidth, domainSize.x, domainSize.y, domainDuration,
+                jamDuration, mailFill };
+            float[] nonnegative = { recognitionDelay, attackInterval, deathDuration, afterimage, spreadAngle, aimTracking, mailFuse };
             foreach (float value in positive) if (!(value > 0f) || float.IsInfinity(value)) { error = "Ranged enemy speeds, sizes and durations must be positive and finite."; return false; }
             foreach (float value in nonnegative) if (!(value >= 0f) || float.IsInfinity(value)) { error = "Ranged enemy delays must be nonnegative and finite."; return false; }
             if (!System.Enum.IsDefined(typeof(RangedAttack), attack) || damage < 0) { error = "Invalid ranged attack or damage."; return false; }
@@ -140,7 +155,8 @@ namespace ActionPlatformer.Units.Fsm
                     case RangedPhase.Idle: c.Stop(); break;
                     case RangedPhase.Preparing:
                         c.Stop(); c.SinceTelegraph = 0f; c.Duration = S.telegraph;
-                        // Fixed here: the aim (straight/shotgun/heavy/laser) and the drop point. Never re-aimed afterwards.
+                        // Fixed here: the aim (straight/shotgun/heavy/laser) and the drop point. Only the interference shooter
+                        // keeps following for its Aim Tracking time.
                         Vector2 target = c.Combat.TargetCenter; c.Face(target);
                         Vector2 delta = target - c.Combat.Center;
                         c.Aim = delta.sqrMagnitude > .00001f ? delta.normalized : Vector2.right * c.Facing;
@@ -177,12 +193,20 @@ namespace ActionPlatformer.Units.Fsm
                     case RangedPhase.Idle: return IdleTick(deltaTime);
                     case RangedPhase.Preparing:
                         if (!c.Combat.Recognizes()) return c.Idle; // cancelled; the attack interval still counts from it
+                        if (S.aimTracking > 0f && c.Elapsed <= S.aimTracking)
+                        {
+                            Vector2 followed = c.Combat.TargetCenter; c.Face(followed);
+                            Vector2 toward = followed - c.Combat.Center;
+                            if (toward.sqrMagnitude > .00001f) c.Aim = toward.normalized;
+                        }
                         if (c.Elapsed < c.Duration) return null;
                         switch (S.attack)
                         {
                             case RangedAttack.Mortar: c.Combat.Drop(c.LandingPoint.y); return c.Idle;
                             case RangedAttack.SweepLaser: return c.Sweep;
                             case RangedAttack.SelfDomain: case RangedAttack.FixedDomain: c.Combat.OpenDomain(); return c.Idle;
+                            // Stamped at the player's body center at this moment; it stays there.
+                            case RangedAttack.SpamMail: c.Combat.StampMail(c.Combat.TargetCenter); return c.Idle;
                             default: c.Combat.FireShots(c.Aim); return c.Idle;
                         }
                     case RangedPhase.Sweeping:
@@ -222,6 +246,9 @@ namespace ActionPlatformer.Units.Fsm
             public void Exit()
             {
                 if (phase == RangedPhase.Sweeping) c.Combat.EndSweep();
+                // Picked up (the FSM is stopped): the attack and any open field end; it starts again from waiting.
+                if ((c.Ground != null && c.Ground.IsHeld) || (c.Flying != null && c.Flying.IsHeld))
+                { c.Combat.CancelAction(); c.Combat.CloseDomain(); c.Phase = RangedPhase.Idle; c.Elapsed = 0f; }
                 if (!c.Owner.isActiveAndEnabled)
                 {
                     c.Combat.CancelAction(); c.Combat.CloseDomain(); c.Stop();

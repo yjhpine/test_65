@@ -3,8 +3,9 @@ using UnityEngine;
 
 namespace ActionPlatformer.Units.Features
 {
-    // Placeholder body plus every telegraph of the barrage, laser and domain enemies. All renderers belong to the
-    // global VFX manager; this only says, once per frame, where the coming attack lands and how close it is.
+    // Body sprite (a placeholder shape, or animated art when an Animator is attached) plus every telegraph of the
+    // barrage, laser and domain enemies. All telegraph renderers belong to the global VFX manager; this only says,
+    // once per frame, where the coming attack lands and how close it is.
     [DisallowMultipleComponent, RequireComponent(typeof(SpriteRenderer))]
     public sealed class RangedVisual2D : MonoBehaviour
     {
@@ -20,8 +21,10 @@ namespace ActionPlatformer.Units.Features
         [SerializeField] private EnemySfxProfile sfxProfile;
         [Tooltip("Shot, blast and pop sprites shared by every barrage enemy (Data/Presentation/EnemyProjectiles).")]
         [SerializeField] private EnemyProjectileProfile projectileLook;
+        [Tooltip("Interference shooter: the purple dotted aim line (Data/Presentation/JamAim) instead of the red zone.")]
+        [SerializeField] private AttackZoneProfile aimLine;
         private readonly AttackZoneOwner[] telegraph = new AttackZoneOwner[TelegraphZones];
-        private readonly AttackZoneOwner field = new AttackZoneOwner(), link = new AttackZoneOwner();
+        private readonly AttackZoneOwner field = new AttackZoneOwner(), link = new AttackZoneOwner(), aim = new AttackZoneOwner();
         private SpriteRenderer spriteRenderer;
         private UnitHealth health;
         private VfxManager effects;
@@ -29,6 +32,11 @@ namespace ActionPlatformer.Units.Features
         private EffectOwnerHandle laserOwner, audioOwner;
         private Color originalColor;
         private uint shotVersion;
+        // Optional: only enemies with supplied art have an Animator; its states are sprite loops with no transitions.
+        private Animator animator;
+        private Rigidbody2D body;
+        private IForcedMovementReceiver movement;
+        private string animationName;
         public Transform TelegraphRoot(int index) => telegraph[index].SessionRoot;
         public Transform FieldRoot => field.SessionRoot;
         public Transform LinkRoot => link.SessionRoot;
@@ -39,6 +47,8 @@ namespace ActionPlatformer.Units.Features
         {
             spriteRenderer = GetComponent<SpriteRenderer>(); originalColor = spriteRenderer.color;
             health = stateSource.GetComponent<UnitHealth>(); shotVersion = stateSource.ShotVersion;
+            animator = GetComponent<Animator>(); body = stateSource.GetComponent<Rigidbody2D>();
+            movement = stateSource.GetComponent<IForcedMovementReceiver>();
             for (int i = 0; i < TelegraphZones; i++) telegraph[i] = new AttackZoneOwner();
             EnemyProjectileView.Use(projectileLook, spriteRenderer);
             EnsureEffects();
@@ -50,6 +60,7 @@ namespace ActionPlatformer.Units.Features
             var owner = stateSource.transform;
             foreach (var zone in telegraph) zone.Ensure(owner, attackZone, spriteRenderer);
             field.Ensure(owner, domainField, spriteRenderer); link.Ensure(owner, domainField, spriteRenderer);
+            aim.Ensure(owner, aimLine, spriteRenderer);
             if (laserLook != null && (effects == null || !effects.IsValid(laserOwner)))
             {
                 effects = EffectsRuntime.Vfx;
@@ -64,7 +75,7 @@ namespace ActionPlatformer.Units.Features
         private void Hide()
         {
             foreach (var zone in telegraph) zone.Hide();
-            field.Hide(); link.Hide();
+            field.Hide(); link.Hide(); aim.Hide();
             effects?.HideEnemy(laserOwner);
         }
         private void LateUpdate()
@@ -80,12 +91,13 @@ namespace ActionPlatformer.Units.Features
             Color color = originalColor;
             if (dead) color.a *= 1f - (settings.DeathDuration <= 0f ? 1f : Mathf.Clamp01(state.Elapsed / settings.DeathDuration));
             spriteRenderer.color = color;
+            Animate(state, dead);
             if (dead) return;
             // An open field stays for its time whatever the owner does (self-centered follows the owner, fixed stays put).
             if (stateSource.DomainActive)
             {
                 field.Show(stateSource.DomainCenterNow, stateSource.DomainSize, 0f, 1f);
-                if (settings.Attack == RangedAttack.FixedDomain) Strip(link, stateSource.Center, stateSource.DomainCenterNow, .08f, 1f);
+                if (settings.Attack == RangedAttack.FixedDomain) link.ShowSegment(stateSource.Center, stateSource.DomainCenterNow, .08f, 1f);
             }
             switch (state.Phase)
             {
@@ -103,6 +115,21 @@ namespace ActionPlatformer.Units.Features
                     break;
             }
         }
+        // Calm face until a player is recognized, angry after. The still angry pose marks the telegraph, a launch or
+        // slam and the fade-out; walking shows only for its own movement, never for being shoved.
+        private void Animate(IRangedActionState state, bool dead)
+        {
+            if (animator == null) return;
+            bool aware = stateSource.Target != null;
+            bool walking = Mathf.Abs(body.linearVelocity.x) > .2f && (movement == null || !movement.IsForcedMoving);
+            string desired = dead || state.Phase == RangedPhase.Preparing || state.Phase == RangedPhase.Reacting ? "AngryPose"
+                : state.Phase == RangedPhase.Sweeping || state.Phase == RangedPhase.Afterimage ? "AngryIdle"
+                : walking ? (aware ? "AngryWalk" : "Walk")
+                : aware ? "AngryIdle" : "Idle";
+            if (desired == animationName) return;
+            animationName = desired;
+            animator.Play(desired, 0, 0f);
+        }
         private void DrawTelegraph(IRangedActionState state, Fsm.RangedFsmDefinition settings, float urgency)
         {
             Vector2 center = stateSource.Center;
@@ -112,7 +139,7 @@ namespace ActionPlatformer.Units.Features
                     for (int i = 0; i < stateSource.ShotCount; i++)
                     {
                         var path = stateSource.ShotPath(stateSource.ShotDirection(state.Aim, i));
-                        Strip(telegraph[i], path.Start, path.End, path.Width, urgency);
+                        telegraph[i].ShowSegment(path.Start, path.End, path.Width, urgency);
                     }
                     break;
                 case RangedAttack.Mortar:
@@ -120,7 +147,7 @@ namespace ActionPlatformer.Units.Features
                     // The drop column and the blast's above-ground half at the fixed landing point.
                     Vector2 land = state.LandingPoint;
                     if (float.IsNaN(land.y)) land = center + Vector2.down * settings.DetectionRange;
-                    Strip(telegraph[0], center, land, settings.ShotRadius * 2f, urgency);
+                    telegraph[0].ShowSegment(center, land, settings.ShotRadius * 2f, urgency);
                     if (!float.IsNaN(state.LandingPoint.y))
                         telegraph[1].Show(land + Vector2.up * settings.BlastRadius * .5f, new Vector2(settings.BlastRadius * 2f, settings.BlastRadius), 0f, urgency);
                     break;
@@ -131,28 +158,33 @@ namespace ActionPlatformer.Units.Features
                     {
                         float angle = Mathf.Lerp(state.SweepFrom, state.SweepTo, i / (float)(TelegraphZones - 1));
                         var beam = stateSource.BeamAt(angle);
-                        Strip(telegraph[i], beam.Start, beam.End, beam.Width * (i == 0 ? 2.5f : 1f), urgency);
+                        telegraph[i].ShowSegment(beam.Start, beam.End, beam.Width * (i == 0 ? 2.5f : 1f), urgency);
                     }
                     break;
+                case RangedAttack.Interference:
+                {
+                    // The purple dotted aim along the jam shot's path (it follows the player, then holds).
+                    var path = stateSource.ShotPath(state.Aim);
+                    if (aimLine != null) aim.ShowSegment(path.Start, path.End, .125f, urgency);
+                    else telegraph[0].ShowSegment(path.Start, path.End, path.Width, urgency);
+                    break;
+                }
+                // The spam mail is its own warning: the dotted circle where it lands.
+                case RangedAttack.SpamMail: break;
                 case RangedAttack.SelfDomain: case RangedAttack.FixedDomain:
                     telegraph[0].Show(stateSource.DomainCenterNow, stateSource.DomainSize, 0f, urgency);
-                    if (settings.Attack == RangedAttack.FixedDomain) Strip(telegraph[1], center, stateSource.DomainCenterNow, .08f, urgency);
+                    if (settings.Attack == RangedAttack.FixedDomain) telegraph[1].ShowSegment(center, stateSource.DomainCenterNow, .08f, urgency);
                     break;
             }
-        }
-        private static void Strip(AttackZoneOwner zone, Vector2 from, Vector2 to, float width, float urgency)
-        {
-            Vector2 delta = to - from;
-            if (delta.sqrMagnitude < .0001f) return;
-            zone.Show((from + to) * .5f, new Vector2(delta.magnitude, width), Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, urgency);
         }
         private void OnDisable()
         {
             Hide();
             foreach (var zone in telegraph) zone?.Release();
-            field.Release(); link.Release();
+            field.Release(); link.Release(); aim.Release();
             effects?.ReleaseOwner(laserOwner); laserOwner = default;
             audio?.ReleaseOwner(audioOwner); audioOwner = default;
+            animationName = null;
             if (spriteRenderer != null) { spriteRenderer.color = originalColor; spriteRenderer.flipX = !spriteFacesRight; }
             if (stateSource != null) shotVersion = stateSource.ShotVersion;
         }

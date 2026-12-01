@@ -4,27 +4,6 @@ using ActionPlatformer.Units.Fsm;
 
 namespace ActionPlatformer.Units.Features
 {
-    public enum EnemyPattern { Shield, Surveillance, Drone }
-    // Shield units: Rush dashes along a path fixed by its telegraph; Strike hits once in front, in place.
-    public enum ShieldAttack { Rush, Strike }
-    // Strike and Reacting are shield-only: the in-place hit, and the launched/slammed state with the shield down.
-    public enum EnemyPhase { Idle, Turning, Preparing, Locked, Dash, Recovery, Death, Strike, Reacting }
-    public interface IEnemyActionState
-    {
-        EnemyPhase Phase { get; }
-        float Elapsed { get; }
-        float Progress { get; }
-        float Facing { get; }
-        Vector2 Aim { get; }
-        bool Vertical { get; }
-    }
-    public readonly struct EnemyBeam
-    {
-        public readonly Vector2 Start, End;
-        public readonly float Width;
-        public EnemyBeam(Vector2 start, Vector2 end, float width) { Start = start; End = end; Width = width; }
-    }
-
     [DisallowMultipleComponent, RequireComponent(typeof(UnitHealth), typeof(Rigidbody2D))]
     public sealed class EnemyCombat2D : MonoBehaviour, IUnitDamageGuard
     {
@@ -39,6 +18,8 @@ namespace ActionPlatformer.Units.Features
         private readonly List<Collider2D> overlaps = new List<Collider2D>(32);
         private readonly List<RaycastHit2D> rays = new List<RaycastHit2D>(16);
         private readonly HashSet<UnitHealth> struck = new HashSet<UnitHealth>();
+        private PlayerTargeting targeting;
+        private PlayerHitter hitter;
         public IEnemyActionState State { get; private set; }
         public EnemyFsmDefinition Settings { get; private set; }
         public UnitHealth Target { get; private set; }
@@ -47,11 +28,18 @@ namespace ActionPlatformer.Units.Features
         public EnemyBeam LastShot { get; private set; }
         public float InitialFacing => initiallyFacesRight ? 1f : -1f;
         public Vector2 Center => body == null ? (Vector2)transform.position : (Vector2)body.bounds.center;
-        public Vector2 AimOrigin => Settings != null && Settings.Pattern == EnemyPattern.Surveillance ?
+        public Vector2 AimOrigin => Settings != null && Settings.FiresFromMuzzle ?
             (Vector2)transform.TransformPoint(aimPivotOffset) : Center;
         public float Facing => State == null ? InitialFacing : State.Facing;
         public bool Alive => health != null && health.IsAlive && health.Owner.isActiveAndEnabled && isActiveAndEnabled;
-        private void Awake() { health = GetComponent<UnitHealth>(); body = GetComponent<Collider2D>(); }
+        private void Awake()
+        {
+            health = GetComponent<UnitHealth>(); body = GetComponent<Collider2D>();
+            targeting = new PlayerTargeting(targetMask, obstacleMask); hitter = new PlayerHitter(obstacleMask);
+        }
+        // Pattern enemies: only a damageable player, seen through one-way platforms; equal distance goes to the lower InstanceID.
+        private static TargetRules Rules(float height, float facing) => new TargetRules
+            { RequireDamageable = true, MaxHeight = height, FacingFilter = facing, TieBreakById = true, Sight = SightRule.IgnoreOneWay };
         public void Bind(EnemyFsmDefinition settings, IEnemyActionState state) { Settings = settings; State = state; }
         public void ClearAttack() { Target = null; struck.Clear(); LastShot = default; }
         // The shield is up except while launched/slammed and recovering from it, and in death.
@@ -60,18 +48,23 @@ namespace ActionPlatformer.Units.Features
         // or directly above/below (the attacker's center over the body column) they pass, whatever the attack kind.
         public bool BlocksDamage(Vector2 sourcePosition)
         {
-            var settings = Settings != null ? Settings : health.Owner.Definition.Fsm as EnemyFsmDefinition;
-            if (settings == null || settings.Pattern != EnemyPattern.Shield || !Alive || !Guarding) return false;
-            if ((sourcePosition.x - Center.x) * Facing <= settings.GuardDirectBand) return false;
+            var settings = RaisedShield();
+            if (settings == null || (sourcePosition.x - Center.x) * Facing <= settings.GuardDirectBand) return false;
             unchecked { BlockVersion++; }
             return true;
+        }
+        // Picking up needs the back side: the band that lets attacks from above through does not apply.
+        public bool BlocksGrab(Vector2 sourcePosition) =>
+            RaisedShield() != null && (sourcePosition.x - Center.x) * Facing >= 0f;
+        private EnemyFsmDefinition RaisedShield()
+        {
+            var settings = Settings != null ? Settings : health.Owner.Definition.Fsm as EnemyFsmDefinition;
+            return settings != null && settings.HasShield && Alive && Guarding ? settings : null;
         }
         // Recognition also needs the unit on the player's screen, when the player reports a view.
         public bool TargetSeesUs()
         {
-            if (Target == null || !Target.TryGetComponent<IUnitViewSource>(out var source) || source.View == null) return true;
-            Vector3 viewport = source.View.WorldToViewportPoint(Center);
-            return viewport.z > 0f && viewport.x >= 0f && viewport.x <= 1f && viewport.y >= 0f && viewport.y <= 1f;
+            return UnitPhysics2D.TargetSeesPoint(Target, Center);
         }
         // The shield attack's reach: the strike box in front of the body, or the rush path ahead of it.
         public void ShieldAttackArea(float facing, out Vector2 center, out Vector2 size)
@@ -88,52 +81,25 @@ namespace ActionPlatformer.Units.Features
             struck.Clear();
             ShieldAttackArea(facing, out var center, out var size);
             Physics2D.OverlapBox(center, size, 0f, UnitPhysics2D.Filter(targetMask), overlaps);
-            foreach (var collider in overlaps) Damage(collider.GetComponentInParent<UnitHealth>(), Settings.Damage, Center);
+            HitOverlaps(Settings.Damage, Center);
         }
-        public bool ValidTarget(UnitHealth candidate, float range, float height = float.PositiveInfinity)
-        {
-            if (!UnitPhysics2D.IsAvailable(candidate) || !candidate.CanReceiveDamage || candidate.Owner.Kind != UnitKind.Player) return false;
-            var collider = UnitPhysics2D.Body(candidate);
-            if (collider == null) return false;
-            Vector2 delta = (Vector2)collider.bounds.center - Center;
-            return delta.sqrMagnitude <= range * range && Mathf.Abs(delta.y) <= height && HasSight(Center, collider.bounds.center);
-        }
+        public bool ValidTarget(UnitHealth candidate, float range, float height = float.PositiveInfinity) =>
+            targeting.IsValid(candidate, Center, range, Rules(height, 0f));
+        // Facing is only an acquisition filter; an acquired target can still be tracked behind us.
         public bool RefreshTarget(float range, float height = float.PositiveInfinity, float facing = 0f)
         {
-            Physics2D.OverlapCircle(Center, range, UnitPhysics2D.Filter(targetMask), overlaps);
-            UnitHealth best = null; float bestDistance = float.PositiveInfinity;
-            foreach (var collider in overlaps)
-            {
-                var candidate = collider.GetComponentInParent<UnitHealth>();
-                if (!ValidTarget(candidate, range, height)) continue;
-                Vector2 delta = (Vector2)UnitPhysics2D.Body(candidate).bounds.center - Center;
-                // Facing is only an acquisition filter; an acquired target can still be tracked behind us.
-                if (facing != 0f && delta.x * facing < 0f) continue;
-                float distance = delta.sqrMagnitude;
-                if (distance < bestDistance || (distance == bestDistance && best != null && candidate.GetInstanceID() < best.GetInstanceID()))
-                { best = candidate; bestDistance = distance; }
-            }
-            Target = best; return best != null;
+            Target = targeting.Find(Center, range, Rules(height, facing)); return Target != null;
         }
         public Vector2 TargetCenter
         {
-            get { var targetBody = UnitPhysics2D.Body(Target); return targetBody == null ? Center : (Vector2)targetBody.bounds.center; }
+            get { return UnitPhysics2D.BodyCenter(Target, Center); }
         }
         public uint TargetReposition => Target != null && Target.TryGetComponent<IUnitRepositionState>(out var state) ? state.RepositionVersion : 0;
-        private static bool IsObstacle(Collider2D collider) => collider != null &&
-            !(collider.usedByEffector && collider.TryGetComponent<PlatformEffector2D>(out var effector) && effector.enabled);
-        public bool HasSight(Vector2 from, Vector2 to)
-        {
-            Physics2D.Linecast(from, to, UnitPhysics2D.Filter(obstacleMask), rays);
-            foreach (var hit in rays) if (IsObstacle(hit.collider)) return false;
-            return true;
-        }
+        public bool HasSight(Vector2 from, Vector2 to) => UnitPhysics2D.HasSolidSight(from, to, obstacleMask, rays);
         private Vector2 BeamEnd(Vector2 origin, Vector2 direction, float range)
         {
             Physics2D.Raycast(origin, direction, UnitPhysics2D.Filter(obstacleMask), rays, range);
-            float nearest = range;
-            foreach (var hit in rays) if (IsObstacle(hit.collider)) nearest = Mathf.Min(nearest, hit.distance);
-            return origin + direction * nearest;
+            return origin + direction * UnitPhysics2D.FirstSolidDistance(rays, range);
         }
         public EnemyBeam CalculateBeam(Vector2 aim, bool vertical)
         {
@@ -141,7 +107,7 @@ namespace ActionPlatformer.Units.Features
             Vector2 origin = Center;
             if (vertical) return new EnemyBeam(BeamEnd(origin, Vector2.up, Settings.BeamLength), BeamEnd(origin, Vector2.down, Settings.BeamLength), width);
             Vector2 direction = aim.sqrMagnitude > .00001f ? aim.normalized : Vector2.right * Facing;
-            if (Settings.Pattern == EnemyPattern.Surveillance)
+            if (Settings.FiresFromMuzzle)
             {
                 origin = AimOrigin + direction * muzzleDistance;
                 // A muzzle protruding through nearby terrain must not shoot through that terrain.
@@ -156,15 +122,9 @@ namespace ActionPlatformer.Units.Features
             struck.Clear();
             Vector2 delta = LastShot.End - LastShot.Start;
             if (delta.sqrMagnitude <= .000001f) return;
-            Physics2D.OverlapBox((LastShot.Start + LastShot.End) * .5f,
-                new Vector2(delta.magnitude, LastShot.Width), Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg,
+            Physics2D.OverlapBox(LastShot.Center, new Vector2(LastShot.Length, LastShot.Width), LastShot.AngleDegrees,
                 UnitPhysics2D.Filter(targetMask), overlaps);
-            foreach (var collider in overlaps)
-            {
-                var target = collider.GetComponentInParent<UnitHealth>();
-                Damage(target, vertical ? Settings.VerticalDamage : Settings.Damage,
-                    Settings.Pattern == EnemyPattern.Surveillance ? LastShot.Start : Center);
-            }
+            HitOverlaps(vertical ? Settings.VerticalDamage : Settings.Damage, Settings.FiresFromMuzzle ? LastShot.Start : Center);
         }
         public void BeginDash() => struck.Clear();
         public void HitDashPath(Vector2 previousCenter)
@@ -174,15 +134,12 @@ namespace ActionPlatformer.Units.Features
             Vector2 size = body.bounds.size;
             size += new Vector2(Mathf.Abs(delta.x), Mathf.Abs(delta.y));
             Physics2D.OverlapBox((Center + previousCenter) * .5f, size, 0f, UnitPhysics2D.Filter(targetMask), overlaps);
-            foreach (var collider in overlaps) Damage(collider.GetComponentInParent<UnitHealth>(), Settings.Damage, Center);
+            HitOverlaps(Settings.Damage, Center);
         }
-        private void Damage(UnitHealth target, int amount, Vector2 origin)
-        {
-            if (!UnitPhysics2D.IsAvailable(target) || !target.CanReceiveDamage || target.Owner.Kind != UnitKind.Player || struck.Contains(target)) return;
-            var collider = UnitPhysics2D.Body(target);
-            if (collider == null || !HasSight(origin, collider.ClosestPoint(origin))) return;
-            struck.Add(target); target.ApplyDirectedDamage(amount, (Vector2)collider.bounds.center - origin);
-        }
+        // Once per attack (struck): needs terrain sight to the body's closest point, and a contact while invulnerable
+        // still uses the hit up. The direction points at the body center.
+        private void HitOverlaps(int amount, Vector2 origin) => hitter.Damage(overlaps, amount, origin, struck,
+            StruckRule.OnContact, HitDirection.FromOriginToBody, requireSight: true, sight: SightRule.IgnoreOneWay);
         private void OnDisable() => ClearAttack();
     }
 }

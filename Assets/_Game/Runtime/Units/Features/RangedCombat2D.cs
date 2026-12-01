@@ -4,24 +4,6 @@ using UnityEngine;
 
 namespace ActionPlatformer.Units.Features
 {
-    // The barrage, laser and domain enemies (design: Docs/superpowers/specs/2026-11-05-ranged-enemy-family-design.md).
-    public enum RangedAttack { Straight, Shotgun, Heavy, Mortar, SweepLaser, SelfDomain, FixedDomain }
-    public enum RangedPhase { Idle, Preparing, Sweeping, Afterimage, Reacting, Death }
-    public interface IRangedActionState
-    {
-        RangedPhase Phase { get; }
-        float Elapsed { get; }
-        float Progress { get; }
-        float Facing { get; }
-        // Fixed at the telegraph's start: the aim direction and, for the mortar, the ground point under it.
-        Vector2 Aim { get; }
-        Vector2 LandingPoint { get; }
-        // The laser's current angle (degrees, world) and the sweep's start and end.
-        float SweepAngle { get; }
-        float SweepFrom { get; }
-        float SweepTo { get; }
-    }
-
     [DisallowMultipleComponent, RequireComponent(typeof(UnitHealth), typeof(Rigidbody2D))]
     public sealed class RangedCombat2D : MonoBehaviour
     {
@@ -35,6 +17,12 @@ namespace ActionPlatformer.Units.Features
         private readonly List<Collider2D> overlaps = new List<Collider2D>(32);
         private readonly List<RaycastHit2D> rays = new List<RaycastHit2D>(16);
         private readonly HashSet<UnitHealth> sweepStruck = new HashSet<UnitHealth>();
+        private PlayerTargeting targeting;
+        private PlayerHitter hitter;
+        // Ranged enemies: a burrowed (undamageable) player is still recognized, one-way platforms are seen through, no height
+        // limit, and on an exactly equal distance the first one found stays.
+        private static readonly TargetRules TargetRule = new TargetRules
+            { RequireDamageable = false, MaxHeight = float.PositiveInfinity, FacingFilter = 0f, TieBreakById = false, Sight = SightRule.IgnoreOneWay };
         private DomainArea area;
         private DomainArea domain => area ?? (area = new DomainArea(this));
         private float sweepAngle;
@@ -60,49 +48,30 @@ namespace ActionPlatformer.Units.Features
         public Vector2 DomainCenterNow => Settings != null && Settings.Attack == RangedAttack.FixedDomain ? domainCenter : Center;
         public Vector2 DomainSize => Settings == null ? Vector2.zero : Settings.DomainSize;
 
-        private void Awake() { health = GetComponent<UnitHealth>(); body = GetComponent<Collider2D>(); }
+        private void Awake()
+        {
+            health = GetComponent<UnitHealth>(); body = GetComponent<Collider2D>();
+            targeting = new PlayerTargeting(targetMask, obstacleMask); hitter = new PlayerHitter(obstacleMask);
+        }
         public void Bind(RangedFsmDefinition settings, IRangedActionState state) { Settings = settings; State = state; }
 
         // Recognition: a living player (burrowed too) within range, with terrain sight. Screen visibility is TargetSeesUs.
-        public bool ValidTarget(UnitHealth candidate, float range)
-        {
-            if (!UnitPhysics2D.IsAvailable(candidate) || candidate.Owner.Kind != UnitKind.Player) return false;
-            var collider = UnitPhysics2D.Body(candidate);
-            if (collider == null) return false;
-            Vector2 delta = (Vector2)collider.bounds.center - Center;
-            return delta.sqrMagnitude <= range * range && HasSight(Center, collider.bounds.center);
-        }
+        public bool ValidTarget(UnitHealth candidate, float range) => targeting.IsValid(candidate, Center, range, TargetRule);
         public bool RefreshTarget(float range)
         {
-            Physics2D.OverlapCircle(Center, range, UnitPhysics2D.Filter(targetMask), overlaps);
-            UnitHealth best = null; float bestDistance = float.PositiveInfinity;
-            foreach (var collider in overlaps)
-            {
-                var candidate = collider.GetComponentInParent<UnitHealth>();
-                if (!ValidTarget(candidate, range)) continue;
-                float distance = ((Vector2)UnitPhysics2D.Body(candidate).bounds.center - Center).sqrMagnitude;
-                if (distance < bestDistance) { best = candidate; bestDistance = distance; }
-            }
-            Target = best; return best != null;
+            Target = targeting.Find(Center, range, TargetRule); return Target != null;
         }
         // The unit must be on the player's screen, when the player reports a view.
         public bool TargetSeesUs()
         {
-            if (Target == null || !Target.TryGetComponent<IUnitViewSource>(out var source) || source.View == null) return true;
-            Vector3 viewport = source.View.WorldToViewportPoint(Center);
-            return viewport.z > 0f && viewport.x >= 0f && viewport.x <= 1f && viewport.y >= 0f && viewport.y <= 1f;
+            return UnitPhysics2D.TargetSeesPoint(Target, Center);
         }
         public bool Recognizes() => Target != null && ValidTarget(Target, Settings.DetectionRange) && TargetSeesUs();
         public Vector2 TargetCenter
         {
-            get { var targetBody = UnitPhysics2D.Body(Target); return targetBody == null ? Center : (Vector2)targetBody.bounds.center; }
+            get { return UnitPhysics2D.BodyCenter(Target, Center); }
         }
-        public bool HasSight(Vector2 from, Vector2 to)
-        {
-            Physics2D.Linecast(from, to, UnitPhysics2D.Filter(obstacleMask), rays);
-            foreach (var hit in rays) if (EnemyProjectiles.IsObstacle(hit.collider)) return false;
-            return true;
-        }
+        public bool HasSight(Vector2 from, Vector2 to) => UnitPhysics2D.HasSolidSight(from, to, obstacleMask, rays);
 
         // ---- Shots ----
         public int ShotCount => Settings.Attack == RangedAttack.Shotgun ? 3 : 1;
@@ -119,21 +88,22 @@ namespace ActionPlatformer.Units.Features
         {
             float range = Settings.DetectionRange, radius = Settings.ShotRadius;
             Physics2D.CircleCast(Center, radius, direction, UnitPhysics2D.Filter(obstacleMask), rays, range);
-            float nearest = range;
-            foreach (var hit in rays) if (EnemyProjectiles.IsObstacle(hit.collider)) nearest = Mathf.Min(nearest, hit.distance);
+            float nearest = UnitPhysics2D.FirstSolidDistance(rays, range);
             return new EnemyBeam(Center, Center + direction * nearest, radius * 2f);
         }
         public void FireShots(Vector2 aim)
         {
             if (!Alive) return;
             unchecked { ShotVersion++; }
-            var kind = Settings.Attack == RangedAttack.Shotgun ? ProjectileKind.Pellet : Settings.Attack == RangedAttack.Heavy ? ProjectileKind.Heavy : ProjectileKind.Bolt;
+            var kind = Settings.Attack == RangedAttack.Shotgun ? ProjectileKind.Pellet : Settings.Attack == RangedAttack.Heavy ? ProjectileKind.Heavy :
+                Settings.Attack == RangedAttack.Interference ? ProjectileKind.Jam : ProjectileKind.Bolt;
             for (int i = 0; i < ShotCount; i++)
                 EnemyProjectiles.Instance.Spawn(OwnerId, new ProjectileSpec
                 {
                     Kind = kind, Origin = Center, Velocity = ShotDirection(aim, i) * Settings.ShotSpeed, Radius = Settings.ShotRadius,
                     Lifetime = Settings.ShotLifetime, Damage = Settings.Damage, Light = Settings.LightHit,
-                    TargetMask = targetMask, ObstacleMask = obstacleMask, LandingY = float.NaN
+                    TargetMask = targetMask, ObstacleMask = obstacleMask, LandingY = float.NaN,
+                    JamSeconds = Settings.Attack == RangedAttack.Interference ? Settings.JamDuration : 0f
                 });
         }
         // The ground straight below: the nearest terrain or platform top. NaN when there is none.
@@ -157,14 +127,27 @@ namespace ActionPlatformer.Units.Features
             });
         }
 
+        // A mail stamped at a point (the player's body center at that moment); it never moves.
+        public void StampMail(Vector2 at)
+        {
+            if (!Alive) return;
+            unchecked { ShotVersion++; }
+            EnemyProjectiles.Instance.Spawn(OwnerId, new ProjectileSpec
+            {
+                Kind = ProjectileKind.Mail, Origin = at, Velocity = Vector2.zero, Radius = Settings.ShotRadius,
+                Lifetime = Settings.MailFuse + Settings.MailFill, FuseDelay = Settings.MailFuse, Damage = Settings.Damage,
+                BlastRadius = Settings.BlastRadius, BlastDuration = Settings.BlastDuration,
+                TargetMask = targetMask, ObstacleMask = obstacleMask, LandingY = float.NaN
+            });
+        }
+
         // ---- Sweep laser ----
         public EnemyBeam BeamAt(float degrees)
         {
             Vector2 direction = new Vector2(Mathf.Cos(degrees * Mathf.Deg2Rad), Mathf.Sin(degrees * Mathf.Deg2Rad));
             float range = Settings.LaserLength;
             Physics2D.Raycast(Center, direction, UnitPhysics2D.Filter(obstacleMask), rays, range);
-            float nearest = range;
-            foreach (var hit in rays) if (EnemyProjectiles.IsObstacle(hit.collider)) nearest = Mathf.Min(nearest, hit.distance);
+            float nearest = UnitPhysics2D.FirstSolidDistance(rays, range);
             return new EnemyBeam(Center, Center + direction * nearest, Settings.LaserWidth);
         }
         public void BeginSweep(float degrees)
@@ -187,15 +170,12 @@ namespace ActionPlatformer.Units.Features
         {
             Vector2 delta = beam.End - beam.Start;
             if (delta.sqrMagnitude <= .000001f) return;
-            Physics2D.OverlapBox((beam.Start + beam.End) * .5f, new Vector2(delta.magnitude, beam.Width),
-                Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, UnitPhysics2D.Filter(targetMask), overlaps);
-            foreach (var collider in overlaps)
-            {
-                var target = collider.GetComponentInParent<UnitHealth>();
-                if (!UnitPhysics2D.IsAvailable(target) || !target.CanReceiveDamage || target.Owner.Kind != UnitKind.Player || sweepStruck.Contains(target)) continue;
-                // One real hit per sweep: contact while invulnerable does not use it.
-                if (target.ApplyDirectedDamage(Settings.Damage, (Vector2)collider.bounds.center - beam.Start) > 0) sweepStruck.Add(target);
-            }
+            Physics2D.OverlapBox(beam.Center, new Vector2(beam.Length, beam.Width), beam.AngleDegrees,
+                UnitPhysics2D.Filter(targetMask), overlaps);
+            // One real hit per sweep: contact while invulnerable does not use it. No sight check; the direction points
+            // at the overlapped collider's center.
+            hitter.Damage(overlaps, Settings.Damage, beam.Start, sweepStruck, StruckRule.OnRealHit, HitDirection.FromOriginToOverlap,
+                requireSight: false, sight: SightRule.IgnoreOneWay);
         }
 
         // ---- Domain ----

@@ -102,6 +102,92 @@ namespace ActionPlatformer.Tests
             }
         }
 
+#if UNITY_EDITOR
+        [UnityTest] public IEnumerator StrongStrikeWallKillCountsTowardTheRoomClear()
+        {
+            var enemies = flow.ActiveEnemies.ToList();
+            var victim = enemies.First(e => e.Owner.Definition.UnitId == "enemy.patrol");
+            foreach (var other in enemies) if (other != victim) other.ApplyDamage(int.MaxValue);
+            yield return null;
+            var exit = Object.FindObjectsByType<StageGate>(FindObjectsSortMode.None)
+                .Where(g => g.EntryX < flow.CurrentRestArea.NextEntry.EntryX).OrderByDescending(g => g.EntryX).First();
+            victim.Owner.Fsm.Stop();
+            var body = victim.GetComponent<Rigidbody2D>();
+            var wall = new GameObject("Strong strike test wall");
+            wall.transform.position = body.position + new Vector2(2f, 2f);
+            wall.AddComponent<BoxCollider2D>().size = new Vector2(.4f, 6f);
+            player.Motor.Teleport(body.position + new Vector2(-1.5f, .3f));
+            Physics2D.SyncTransforms();
+            yield return new WaitForFixedUpdate();
+            var tuning = UnityEditor.AssetDatabase.LoadAssetAtPath<StrongStrikeTuning>("Assets/_Game/Data/StrongStrikeTuning.asset");
+            Assert.That(player.Combat.TryStrongAttack(Vector2.right, tuning, Time.timeAsDouble), Is.True);
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (victim.IsAlive && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(victim.IsAlive, Is.False);
+            yield return Until(EncounterPhase.TransferPending);
+            Assert.That(flow.RemainingEnemies, Is.Zero);
+            Assert.That(exit.IsLocked, Is.False);
+            Object.Destroy(wall);
+        }
+
+        [UnityTest] public IEnumerator BurstWallKillCountsTowardTheRoomClear()
+        {
+            var enemies = flow.ActiveEnemies.ToList();
+            var victim = enemies.First(e => e.Owner.Definition.UnitId == "enemy.patrol");
+            foreach (var other in enemies) if (other != victim) other.ApplyDamage(int.MaxValue);
+            yield return null;
+            Assert.That(flow.RemainingEnemies, Is.EqualTo(1));
+            var exit = Object.FindObjectsByType<StageGate>(FindObjectsSortMode.None)
+                .Where(g => g.EntryX < flow.CurrentRestArea.NextEntry.EntryX).OrderByDescending(g => g.EntryX).First();
+            Assert.That(exit.IsLocked, Is.True);
+            victim.Owner.Fsm.Stop();
+            var body = victim.GetComponent<Rigidbody2D>();
+            var wall = new GameObject("Burst test wall");
+            wall.transform.position = body.position + new Vector2(2f, 2f);
+            wall.AddComponent<BoxCollider2D>().size = new Vector2(.4f, 6f);
+            Physics2D.SyncTransforms();
+            var tuning = UnityEditor.AssetDatabase.LoadAssetAtPath<ShieldTuning>("Assets/_Game/Data/ShieldTuning.asset");
+            Vector2 center = (Vector2)victim.GetComponent<Collider2D>().bounds.center + Vector2.left * 1.2f;
+            Assert.That(ShieldBurst.Execute(player, center, 1f, tuning,
+                new System.Collections.Generic.List<Collider2D>(16), new System.Collections.Generic.List<RaycastHit2D>(16), null), Is.EqualTo(1));
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (victim.IsAlive && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(victim.IsAlive, Is.False);
+            yield return Until(EncounterPhase.TransferPending);
+            Assert.That(flow.RemainingEnemies, Is.Zero);
+            Assert.That(exit.IsLocked, Is.False);
+            Object.Destroy(wall);
+        }
+
+        [UnityTest] public IEnumerator ThrownWallKillCountsTowardTheRoomClear()
+        {
+            var enemies = flow.ActiveEnemies.ToList();
+            var victim = enemies.First(e => e.Owner.Definition.UnitId == "enemy.patrol");
+            foreach (var other in enemies) if (other != victim) other.ApplyDamage(int.MaxValue);
+            yield return null;
+            var exit = Object.FindObjectsByType<StageGate>(FindObjectsSortMode.None)
+                .Where(g => g.EntryX < flow.CurrentRestArea.NextEntry.EntryX).OrderByDescending(g => g.EntryX).First();
+            victim.Owner.Fsm.Stop();
+            var body = victim.GetComponent<Rigidbody2D>();
+            var wall = new GameObject("Throw test wall");
+            wall.transform.position = body.position + new Vector2(2f, 2f);
+            wall.AddComponent<BoxCollider2D>().size = new Vector2(.4f, 6f);
+            player.Motor.Teleport(body.position + new Vector2(-1.2f, .3f));
+            Physics2D.SyncTransforms();
+            yield return new WaitForFixedUpdate();
+            var capsule = player.GetComponent<CapsuleCollider2D>();
+            Assert.That(player.Grab.TryGrab(capsule.bounds.center, 1f, Time.timeAsDouble), Is.True);
+            Assert.That(player.Grab.Throw(capsule.bounds.center, Vector2.right, null), Is.True);
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (victim.IsAlive && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(victim.IsAlive, Is.False);
+            yield return Until(EncounterPhase.TransferPending);
+            Assert.That(flow.RemainingEnemies, Is.Zero);
+            Assert.That(exit.IsLocked, Is.False);
+            Object.Destroy(wall);
+        }
+#endif
+
         // Barrage shots outlive their shooter, but the group's last kill clears whatever they left flying.
         [UnityTest] public IEnumerator ClearingARoomRemovesLeftoverEnemyShots()
         {
@@ -238,6 +324,7 @@ namespace ActionPlatformer.Tests
             int previous = flow.StageVersion; KillRoom(); health.ApplyDamage(int.MaxValue); yield return null; yield return null;
             Assert.That(flow.State, Is.EqualTo(StageState.Dying)); Assert.That(rest.Visited, Is.False);
             Assert.That(health.RestoreToFull(), Is.Zero);
+            yield return OutGameTestSupport.RetryAfterDeath(flow);
             float deadline = Time.realtimeSinceStartup + 6;
             while (flow.StageVersion <= previous && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(flow.StageVersion, Is.GreaterThan(previous)); yield return null;

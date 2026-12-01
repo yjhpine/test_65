@@ -36,8 +36,22 @@ namespace ActionPlatformer.Units.Features
         private Vector2 shotEmitter;
         private bool shotVertical;
         private Quaternion restingRotation;
-        private double droneHitAt = double.NegativeInfinity;
-        private float droneHitLean;
+        private static readonly int ActionTimeHash = Animator.StringToHash("ActionTime");
+        private HitLean hitLean = HitLean.Idle;
+        // The drone's visual recoil after a hit: leans away from the blow and eases back in 0.12 s of unscaled time.
+        private struct HitLean
+        {
+            public static HitLean Idle => new HitLean { at = double.NegativeInfinity };
+            private double at; private float lean;
+            public void Hit(float direction) { at = Time.unscaledTimeAsDouble; lean = direction; }
+            public Quaternion Rotation(Quaternion resting, bool dead)
+            {
+                float recoil = dead ? 0f : Mathf.Clamp01(1f - (float)(Time.unscaledTimeAsDouble - at) / .12f);
+                return resting * Quaternion.Euler(0, 0, lean * 8f * recoil * recoil);
+            }
+        }
+        private float Urgency(IEnemyActionState state, EnemyFsmDefinition settings) =>
+            TelegraphUrgency.Ramp(state.Phase == EnemyPhase.Preparing, state.Elapsed, state.Progress, settings.AimLockDuration, ref preparationSeen);
         private void Awake()
         {
             spriteRenderer = GetComponent<SpriteRenderer>(); animator = GetComponent<Animator>();
@@ -64,21 +78,6 @@ namespace ActionPlatformer.Units.Features
             }
             zone.Ensure(transform,attackZone,spriteRenderer);
         }
-        // One ramp over the whole warning: preparation, then (ranged enemies) the aim lock that follows it.
-        private float Urgency(IEnemyActionState state, EnemyFsmDefinition settings)
-        {
-            float lockTime = settings.Pattern == EnemyPattern.Shield ? 0f : settings.LockDuration;
-            if (state.Phase == EnemyPhase.Preparing)
-            {
-                // The preparation's length is read back from the state (elapsed / progress) so each wind-up uses its own.
-                float preparation = state.Progress > 0f ? state.Elapsed / state.Progress : preparationSeen;
-                if (state.Progress > 0f && state.Progress < 1f) preparationSeen = preparation;
-                return preparation <= 0f ? 0f : Mathf.Clamp01(state.Elapsed / (preparation + lockTime));
-            }
-            // Locked without a seen preparation (bound straight into the lock) starts the second half of the ramp.
-            float before = preparationSeen > 0f ? preparationSeen : lockTime;
-            return before + lockTime <= 0f ? 1f : Mathf.Clamp01((before + state.Elapsed) / (before + lockTime));
-        }
         private void LateUpdate()
         {
             EnsureEffects();
@@ -88,19 +87,12 @@ namespace ActionPlatformer.Units.Features
             if (damageVersion != health.DamageVersion)
             {
                 damageVersion = health.DamageVersion;
-                if (settings.Pattern == EnemyPattern.Drone)
-                {
-                    droneHitAt = Time.unscaledTimeAsDouble;
-                    droneHitLean = health.LastDamage.HasDirection && Mathf.Abs(health.LastDamage.Direction.x) > .01f
-                        ? -Mathf.Sign(health.LastDamage.Direction.x) : -state.Facing;
-                }
+                if (settings.LeansOnHit)
+                    hitLean.Hit(health.LastDamage.HasDirection && Mathf.Abs(health.LastDamage.Direction.x) > .01f
+                        ? -Mathf.Sign(health.LastDamage.Direction.x) : -state.Facing);
             }
-            if (settings.Pattern == EnemyPattern.Drone)
-            {
-                // Visual recoil only: leave the body, FSM and firing animation/timing untouched.
-                float recoil = dead ? 0f : Mathf.Clamp01(1f - (float)(Time.unscaledTimeAsDouble - droneHitAt) / .12f);
-                transform.localRotation = restingRotation * Quaternion.Euler(0, 0, droneHitLean * 8f * recoil * recoil);
-            }
+            // Visual recoil only: leave the body, FSM and firing animation/timing untouched.
+            if (settings.LeansOnHit) transform.localRotation = hitLean.Rotation(restingRotation, dead);
             if (blockVersion != stateSource.BlockVersion) { blockVersion = stateSource.BlockVersion; blockUntil = Time.time + .12f; }
             if (shotVersion != stateSource.ShotVersion)
             {
@@ -108,8 +100,13 @@ namespace ActionPlatformer.Units.Features
                 audio?.PlayShot(audioOwner);
                 shotEmitter = stateSource.Center; shotVertical = state.Vertical;
             }
-            spriteRenderer.flipX = (state.Facing > 0f) != spriteFacesRight;
-            spriteRenderer.color = originalColor; // UnitDamageFlash owns the short, unscaled hit brightness.
+            // Shield art is drawn for each side (the shield shows its back when facing right), so it is never mirrored.
+            spriteRenderer.flipX = shieldVisual == null && (state.Facing > 0f) != spriteFacesRight;
+            Color color = originalColor; // UnitDamageFlash owns the short, unscaled hit brightness.
+            // The shield art has no death frames: its still pose fades out over the death delay.
+            if (shieldVisual != null && state.Phase == EnemyPhase.Death)
+                color.a *= 1f - (settings.DeathDuration <= 0f ? 1f : Mathf.Clamp01(state.Elapsed / settings.DeathDuration));
+            spriteRenderer.color = color;
             string desired = dead ? "Death" : state.Phase == EnemyPhase.Dash || Time.time < shotUntil ? "Attack" :
                 state.Phase == EnemyPhase.Idle && body.linearVelocity.sqrMagnitude > .04f ? "Run" : "Idle";
             float actionTime = dead ? (settings.DeathDuration <= 0f ? 1f : state.Elapsed / settings.DeathDuration) :
@@ -119,15 +116,15 @@ namespace ActionPlatformer.Units.Features
                     stateSource.LastShot.End - stateSource.LastShot.Start);
             else if (shieldVisual != null && settings.Pattern == EnemyPattern.Shield)
                 shieldVisual.Render(state, dead, actionTime, body.linearVelocity.sqrMagnitude > .04f,
-                    health.DamageVersion, stateSource.BlockVersion);
+                    stateSource.Target != null || state.Phase != EnemyPhase.Idle, health.DamageVersion, stateSource.BlockVersion);
             else
             {
                 if (desired != animationName) { animationName = desired; animator.Play(desired, 0, 0f); }
-                animator.SetFloat("ActionTime", Mathf.Clamp01(actionTime));
+                animator.SetFloat(ActionTimeHash, Mathf.Clamp01(actionTime));
             }
             Hide(); if (dead) return;
             Vector2 center = stateSource.Center;
-            if (settings.Pattern == EnemyPattern.Shield)
+            if (settings.HasShield)
             {
                 bool warning = state.Phase == EnemyPhase.Preparing || state.Phase == EnemyPhase.Dash || state.Phase == EnemyPhase.Strike;
                 // No shield bar while it is down (launched/slammed).
@@ -148,21 +145,18 @@ namespace ActionPlatformer.Units.Features
                 if (laserVisual == null || !laserVisual.ShowShot(stateSource.LastShot, shotEmitter, shotVertical, actionTime))
                     DrawBeam(stateSource.LastShot, new Color(1f,.85f,.25f));
             }
-            else if (settings.Pattern != EnemyPattern.Shield && (state.Phase == EnemyPhase.Preparing || state.Phase == EnemyPhase.Locked))
+            else if (!settings.HasShield && (state.Phase == EnemyPhase.Preparing || state.Phase == EnemyPhase.Locked))
             {
                 var preview = stateSource.CalculateBeam(state.Aim, state.Vertical);
                 bool locked = state.Phase == EnemyPhase.Locked;
                 // The danger zone is the beam's own strip (same EnemyBeam the hit uses), so it ends where the beam is clipped.
-                Vector2 delta = preview.End - preview.Start;
-                zone.Show((preview.Start + preview.End) * .5f, new Vector2(delta.magnitude, preview.Width),
-                    Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, Urgency(state, settings));
+                zone.Show(preview.Center, new Vector2(preview.Length, preview.Width), preview.AngleDegrees, Urgency(state, settings));
                 laserVisual?.ShowCharge(preview, stateSource.Center, state.Vertical, locked ? 1 : state.Progress);
             }
         }
         private void DrawBeam(EnemyBeam value, Color color)
         {
-            Vector2 delta = value.End - value.Start;
-            Draw(EnemyEffectShape.Beam, (value.Start + value.End) * .5f, new Vector2(delta.magnitude, value.Width), Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg, color);
+            Draw(EnemyEffectShape.Beam, value.Center, new Vector2(value.Length, value.Width), value.AngleDegrees, color);
         }
         private void Draw(EnemyEffectShape shape,Vector2 position,Vector2 size,float angle,Color color)
             => effects?.SubmitShape(effectOwner,shape,position,size,angle,color);
@@ -170,14 +164,14 @@ namespace ActionPlatformer.Units.Features
         private void OnDisable()
         {
             audio?.ReleaseOwner(audioOwner); audioOwner=default;
-            droneHitAt = double.NegativeInfinity;
+            hitLean = HitLean.Idle;
             transform.localRotation = restingRotation;
             Hide(); effects?.ReleaseOwner(effectOwner); effectOwner=default; blockUntil = shotUntil = 0f; animationName = null;
             zone.Release(); preparationSeen = 0f;
             if (stateSource != null) { blockVersion = stateSource.BlockVersion; shotVersion = stateSource.ShotVersion; }
             if (health != null) damageVersion = health.DamageVersion;
             if (shieldVisual != null) shieldVisual.ResetPresentation(damageVersion, blockVersion);
-            if (spriteRenderer != null) { spriteRenderer.color = originalColor; spriteRenderer.flipX = !spriteFacesRight; }
+            if (spriteRenderer != null) { spriteRenderer.color = originalColor; spriteRenderer.flipX = shieldVisual == null && !spriteFacesRight; }
         }
     }
 }

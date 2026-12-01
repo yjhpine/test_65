@@ -1,0 +1,24 @@
+{
+  "id": "custom/hero-slash-emergence-finisher",
+  "repository": "https://github.com/patch-gg/pixelfx.git",
+  "commit": "a84159688af3ca37a4be05a0d422b94451b2e24e",
+  "sourceSha256": "41a28fe6913bfa71c9bb0166b68d14eb60d87a14f0c30d66257e8558250e7d5d",
+  "seed": 7,
+  "fps": 60,
+  "options": {},
+  "frames": 20,
+  "frameSize": [
+    256,
+    256
+  ],
+  "duration": 0.32,
+  "loop": false,
+  "unityPivot": [
+    0.5,
+    0.46875
+  ],
+  "rgbaSha256": "3a5b5da8758e97a3ab2c05b2d0aac92d4c07bc49bc2104a4ae378727aabc706b",
+  "deterministic": true,
+  "edgePixels": 0,
+  "lastFrameEmpty": true
+}

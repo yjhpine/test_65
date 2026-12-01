@@ -1,10 +1,12 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ActionPlatformer.Units.Features
 {
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Rigidbody2D))]
-    public sealed class GroundMovement2D : MonoBehaviour, IForcedMovementReceiver
+    public sealed class GroundMovement2D : MonoBehaviour, IForcedMovementReceiver, ILaunchable, IHoldable
     {
         [SerializeField] private Collider2D bodyCollider;
         [SerializeField] private LayerMask environmentMask = 1;
@@ -25,13 +27,69 @@ namespace ActionPlatformer.Units.Features
         private float forcedHorizontal;
         private bool knockbackActive;
         private float knockbackDeceleration;
-        public bool IsForcedMoving => forcedRemaining > 0f || knockbackActive;
+        // Unit bodies live on Ignore Raycast.
+        private const int UnitMask = 1 << 2;
+        private readonly List<RaycastHit2D> sweepHits = new List<RaycastHit2D>(8);
+        private readonly List<Collider2D> sweepOverlaps = new List<Collider2D>(8);
+        private Action<LaunchImpact> onImpact;
+        private float launchRemaining;
+        private float launchHorizontal;
+        private bool held;
+        private RigidbodyType2D freeBodyType;
+        public bool IsLaunched => launchRemaining > 0f;
+        public bool IsHeld => held;
+        // Being held counts as forced movement, so nothing that waits for it to end acts meanwhile.
+        public bool IsForcedMoving => held || forcedRemaining > 0f || knockbackActive || IsLaunched;
+
+        public bool Launch(Vector2 velocity, float maxDuration, Action<LaunchImpact> impactHandler)
+        {
+            if (!IsFinite(velocity.x) || !IsFinite(velocity.y) || !IsFinite(maxDuration) || maxDuration <= 0f)
+                throw new ArgumentOutOfRangeException(nameof(maxDuration));
+            if (!CanApplyForcedMovement() || (TryGetComponent<UnitHealth>(out var health) && !health.IsAlive)) return false;
+            knockbackActive = false;
+            hasDestination = false;
+            forcedRemaining = 0f;
+            launchRemaining = maxDuration;
+            launchHorizontal = velocity.x;
+            onImpact = impactHandler;
+            body.linearVelocity = velocity;
+            return true;
+        }
+
+        public bool BeginHeld()
+        {
+            if (!CanApplyForcedMovement() || (TryGetComponent<UnitHealth>(out var health) && !health.IsAlive)) return false;
+            CancelForcedMovement();
+            Stop();
+            held = true;
+            freeBodyType = body.bodyType;
+            body.linearVelocity = Vector2.zero;
+            body.bodyType = RigidbodyType2D.Kinematic;
+            return true;
+        }
+
+        public void SetHeldPosition(Vector2 position)
+        {
+            if (!held) return;
+            body.position = position;
+            body.linearVelocity = Vector2.zero;
+        }
+
+        public void EndHeld()
+        {
+            if (!held) return;
+            held = false;
+            if (body == null) return;
+            body.bodyType = freeBodyType;
+            body.linearVelocity = Vector2.zero;
+        }
 
         public void ApplyForcedMovement(Vector2 velocity, float duration)
         {
             if (!IsFinite(velocity.x) || !IsFinite(velocity.y) || !IsFinite(duration) || duration <= 0f)
                 throw new System.ArgumentOutOfRangeException(nameof(duration));
             if (!CanApplyForcedMovement()) return;
+            EndLaunch();
             knockbackActive = false;
             hasDestination = false;
             forcedRemaining = duration;
@@ -45,6 +103,7 @@ namespace ActionPlatformer.Units.Features
                 !IsFinite(controlLockDuration) || controlLockDuration < 0f)
                 throw new System.ArgumentOutOfRangeException(nameof(deceleration));
             if (ignoreKnockback || !CanApplyForcedMovement()) return;
+            EndLaunch();
             hasDestination = false;
             forcedRemaining = controlLockDuration;
             forcedHorizontal = 0f;
@@ -55,7 +114,7 @@ namespace ActionPlatformer.Units.Features
 
         private bool CanApplyForcedMovement()
         {
-            if (!isActiveAndEnabled || body == null) return false;
+            if (held || !isActiveAndEnabled || body == null) return false;
             return !TryGetComponent<Unit>(out var unit) ||
                 (unit.isActiveAndEnabled && unit.Definition != null && unit.Definition.AllowForcedMovement);
         }
@@ -63,6 +122,7 @@ namespace ActionPlatformer.Units.Features
         public void CancelForcedMovement()
         {
             if (IsForcedMoving && body != null) body.linearVelocity = Vector2.zero;
+            EndLaunch();
             forcedRemaining = 0f;
             knockbackActive = false;
             forcedHorizontal = 0f;
@@ -123,6 +183,16 @@ namespace ActionPlatformer.Units.Features
 
         private void FixedUpdate()
         {
+            if (held)
+            {
+                body.linearVelocity = Vector2.zero;
+                return;
+            }
+            if (IsLaunched)
+            {
+                StepLaunch();
+                return;
+            }
             if (IsForcedMoving)
             {
                 // Vertical motion always belongs to gravity/collisions. Knockback decays the actual
@@ -152,6 +222,35 @@ namespace ActionPlatformer.Units.Features
             SetHorizontalVelocity(IsBlocked ? 0f : direction * step / Time.fixedDeltaTime);
         }
 
+        private void StepLaunch()
+        {
+            float dt = Time.fixedDeltaTime;
+            var velocity = new Vector2(launchHorizontal, body.linearVelocity.y);
+            if (LaunchSweep.Check(bodyCollider, velocity, dt, environmentMask, UnitMask, sweepHits, sweepOverlaps,
+                out var impact, out var landed))
+            {
+                var handler = onImpact;
+                EndLaunch();
+                body.linearVelocity = Vector2.zero;
+                handler?.Invoke(impact);
+                return;
+            }
+            launchRemaining = Mathf.Max(0f, launchRemaining - dt);
+            if (landed || !IsLaunched)
+            {
+                EndLaunch();
+                SetHorizontalVelocity(0f);
+                return;
+            }
+            body.linearVelocity = velocity;
+        }
+
+        private void EndLaunch()
+        {
+            launchRemaining = 0f;
+            onImpact = null;
+        }
+
         private bool IsWallBlocked(float direction, float step)
         {
             int count = bodyCollider.Cast(new Vector2(direction, 0f), environmentFilter, hits, step + Skin);
@@ -179,7 +278,7 @@ namespace ActionPlatformer.Units.Features
             if (body != null) body.linearVelocity = new Vector2(horizontal, body.linearVelocity.y);
         }
 
-        private void OnDisable() { CancelForcedMovement(); Stop(); }
+        private void OnDisable() { EndHeld(); CancelForcedMovement(); Stop(); }
 
         private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }

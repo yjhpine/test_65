@@ -39,6 +39,24 @@ namespace ActionPlatformer.Player
         [SerializeField, Min(0.01f)] private float shockwaveRadius = 2f;
         [SerializeField, Min(0.01f)] private float shockwaveDuration = 0.22f;
         [SerializeField, Min(0.01f)] private float slamTimeout = 3f;
+        [Header("Air attack hover")]
+        [Tooltip("Air swings, and a strong strike begun in the air, hold her still in the air for a moment, then she falls " +
+            "through the rest of the swing (2026-11-30/12-01, user request). How many swings may hold her before she lands " +
+            "again (a glitch renews them too), so clicking cannot keep her up for ever. 0 turns it off.")]
+        [SerializeField, Min(0)] private int airHoverAttacks = 3;
+        [Tooltip("Seconds each such swing holds her, from its start (12-01, user: 0.05초 멈추게). 0 turns the hold off.")]
+        [SerializeField, Min(0f)] private float airHoverDuration = .05f;
+        [Header("Ground attack step (0 distance turns each off)")]
+        [Tooltip("Every ground side swing (each hit of the combo) steps this far forward (2026-12-01, anim session: 11px at " +
+            "24 PPU). It starts fast and eases out, so most of it is covered by the time the swing hits. Walls, living enemies " +
+            "ahead and platform edges stop it. Air swings never step.")]
+        [SerializeField, Min(0f)] private float sideStepDistance = .45f;
+        [Tooltip("Seconds the side swing's step takes. 0 = the swing's windup + active time.")]
+        [SerializeField, Min(0f)] private float sideStepTime;
+        [Tooltip("A strong strike begun on the ground steps this far forward (18px at 24 PPU), the same way.")]
+        [SerializeField, Min(0f)] private float strongStepDistance = .75f;
+        [Tooltip("Seconds the strong strike's step takes. 0 = the strike's windup + active time.")]
+        [SerializeField, Min(0f)] private float strongStepTime;
         [SerializeField, Min(0f)] private float emergenceSpeed = 10f;
         [SerializeField, Min(0.01f)] private float forcedDuration = 0.35f;
         [SerializeField, Min(0f)] private float hitStun = 0.25f;
@@ -53,11 +71,12 @@ namespace ActionPlatformer.Player
         [Tooltip("A light hit (straight/shotgun shot) keeps the attack, combo and movement; only the next glitch waits this long (game time).")]
         [SerializeField, Min(0f)] private float lightHitGlitchDelay = .2f;
         [Header("Attack recoil (a landed basic swing pushes the player back; 0 disables)")]
-        [Tooltip("Starting speed away from the struck side; it falls linearly to zero over the duration.")]
-        [SerializeField, Min(0f)] private float recoilSpeed = 4f;
+        [Tooltip("Starting speed away from the struck side; it falls linearly to zero over the duration. 12-01 (anim session, " +
+            "with the forward step): off for the plain hits, half for the finisher.")]
+        [SerializeField, Min(0f)] private float recoilSpeed;
         [SerializeField, Min(0f)] private float recoilDuration = .1f;
-        [SerializeField, Min(0f)] private float finisherRecoilSpeed = 7f;
-        [SerializeField, Min(0f)] private float finisherRecoilDuration = .12f;
+        [SerializeField, Min(0f)] private float finisherRecoilSpeed = 3.5f;
+        [SerializeField, Min(0f)] private float finisherRecoilDuration = .1f;
         [SerializeField, Range(0f, 1f)] private float airRecoilMultiplier = .6f;
         [Header("Attack input buffer")]
         [SerializeField, Min(0f)] private float attackBufferTime = 0.1f;
@@ -121,6 +140,12 @@ namespace ActionPlatformer.Player
         public float ShockwaveRadius => shockwaveRadius;
         public float ShockwaveDuration => shockwaveDuration;
         public float SlamTimeout => slamTimeout;
+        public int AirHoverAttacks => airHoverAttacks;
+        public float AirHoverDuration => airHoverDuration;
+        public float SideStepDistance => sideStepDistance;
+        public float SideStepTime => sideStepTime;
+        public float StrongStepDistance => strongStepDistance;
+        public float StrongStepTime => strongStepTime;
         public float EmergenceSpeed => emergenceSpeed;
         public float ForcedDuration => forcedDuration;
         public float HitStun => hitStun;
@@ -170,6 +195,7 @@ namespace ActionPlatformer.Player
             Positive(forcedDuration) && NonNegative(hitStun) && NonNegative(attackBufferTime) &&
             NonNegative(damageInvulnerability) && NonNegative(damageKnockbackSpeed) && NonNegative(damageKnockbackDuration) &&
             NonNegative(damageKnockbackLift) && NonNegative(lightHitGlitchDelay) &&
+            NonNegative(sideStepDistance) && NonNegative(sideStepTime) && NonNegative(strongStepDistance) && NonNegative(strongStepTime) &&
             NonNegative(recoilSpeed) && NonNegative(recoilDuration) && NonNegative(finisherRecoilSpeed) &&
             NonNegative(finisherRecoilDuration) && NonNegative(airRecoilMultiplier) && airRecoilMultiplier <= 1f &&
             NonNegative(hitStopDuration) && NonNegative(heavyHitStopDuration) && NonNegative(slamHitStopDuration) &&

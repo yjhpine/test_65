@@ -14,29 +14,72 @@ namespace ActionPlatformer.Tests
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
             var visual = prefab.GetComponentInChildren<PlayerVisual>();
             var data = new SerializedObject(new SerializedObject(visual).FindProperty("vfxProfile").objectReferenceValue);
-            foreach (var pair in new[] { new[] { "basicAttackEffectFrames", "white_slash" }, new[] { "glitchEffectFrames", "white_spark" } })
+            var slash = data.FindProperty("basicAttackEffectFrames"); Assert.That(slash.arraySize, Is.EqualTo(16));
+            for (int i = 0; i < slash.arraySize; i++)
             {
-                var frames = data.FindProperty(pair[0]); Assert.That(frames.arraySize, Is.EqualTo(16));
-                for (int i = 0; i < frames.arraySize; i++)
-                {
-                    var frame = (Sprite)frames.GetArrayElementAtIndex(i).objectReferenceValue;
-                    Assert.That(frame, Is.Not.Null);
-                    Assert.That(frame.name, Is.EqualTo(pair[1] + "_" + i.ToString("D2")));
-                    Assert.That(frame.rect.size, Is.EqualTo(new Vector2(128,128)));
-                    Assert.That(frame.pivot, Is.EqualTo(new Vector2(64,64)));
-                    Assert.That(frame.pixelsPerUnit, Is.EqualTo(128f));
-                    Assert.That(AssetDatabase.GetAssetPath(frame), Does.StartWith("Assets/_Game/Art/Effects/CombatFxFree/"));
-                }
+                var frame = (Sprite)slash.GetArrayElementAtIndex(i).objectReferenceValue;
+                Assert.That(frame, Is.Not.Null);
+                Assert.That(frame.name, Is.EqualTo("white_slash_" + i.ToString("D2")));
+                Assert.That(frame.rect.size, Is.EqualTo(new Vector2(128,128)));
+                Assert.That(frame.pivot, Is.EqualTo(new Vector2(64,64)));
+                Assert.That(frame.pixelsPerUnit, Is.EqualTo(128f));
+                Assert.That(AssetDatabase.GetAssetPath(frame), Does.StartWith("Assets/_Game/Art/Effects/CombatFxFree/"));
+            }
+            // 2026-12-01 (user: 글리치 vfx 새로 만든거로 적용): the glitch endpoint burst is the Codixel one (7 drawings, the last
+            // two held for two 30 fps steps). The game scales it to GlitchEffectSize.
+            var burst = data.FindProperty("glitchEffectFrames");
+            int[] order = { 0, 1, 2, 3, 4, 5, 5, 6, 6 };
+            Assert.That(burst.arraySize, Is.EqualTo(order.Length));
+            for (int i = 0; i < burst.arraySize; i++)
+            {
+                var frame = (Sprite)burst.GetArrayElementAtIndex(i).objectReferenceValue;
+                Assert.That(frame, Is.Not.Null);
+                Assert.That(frame.name, Is.EqualTo("codixel-glitch-burst-" + order[i].ToString("D3")));
+                Assert.That(frame.rect.size, Is.EqualTo(new Vector2(48,48)));
+                Assert.That(frame.pivot, Is.EqualTo(new Vector2(24,24)));
+                Assert.That(frame.pixelsPerUnit, Is.EqualTo(24f));
+                Assert.That(AssetDatabase.GetAssetPath(frame), Does.StartWith("Assets/_Game/Art/Effects/CodixelFx/GlitchBurst/"));
             }
             Assert.That(visual.GetComponentsInChildren<Collider2D>(true), Is.Empty);
             Assert.That(visual.GetComponent<Animator>().applyRootMotion, Is.False);
         }
+        // The slashes traced on the 36 px hero's sword trails (2026-11-30): 20 frames per swing, two art pixels per hero
+        // pixel (48 PPU beside the hero's 24), pivot on the hero's pivot (128, 120 of a 256 px frame).
+        [Test] public void HeroSlashTrailsHaveTwentyFramesOnTheHeroPivot()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var profile = (ActionPlatformer.Presentation.PlayerVfxProfile)new SerializedObject(prefab.GetComponentInChildren<PlayerVisual>())
+                .FindProperty("vfxProfile").objectReferenceValue;
+            var kinds = new[] { (PlayerAttack.Side, "ground", true), (PlayerAttack.Air, "air", true),
+                (PlayerAttack.Lift, "lift", false), (PlayerAttack.Emergence, "emergence", false), (PlayerAttack.Slam, "slam", false) };
+            foreach (var (kind, label, alternates) in kinds)
+            foreach (bool finisher in new[] { false, true })
+            for (int variant = 0; variant <= 1; variant++)
+            {
+                // Combos have an art per alternating swing; the others one art for both.
+                string name = "hero-slash-" + label + (alternates ? (variant + 1).ToString() : "") + (finisher ? "-finisher" : "");
+                var frames = profile.TrailSlashFrames(kind, variant, finisher);
+                Assert.That(frames, Has.Length.EqualTo(20), name);
+                for (int i = 0; i < frames.Length; i++)
+                {
+                    Assert.That(frames[i], Is.Not.Null, name);
+                    Assert.That(frames[i].name, Is.EqualTo(name + "-" + i.ToString("D3")));
+                    Assert.That(frames[i].rect.size, Is.EqualTo(new Vector2(256, 256)), name);
+                    Assert.That(frames[i].pivot, Is.EqualTo(new Vector2(128, 120)), name);
+                    Assert.That(frames[i].pixelsPerUnit, Is.EqualTo(48f), name);
+                    string path = AssetDatabase.GetAssetPath(frames[i]);
+                    Assert.That(path, Does.StartWith("Assets/_Game/Art/Effects/PixelFxHeroSlash/"));
+                    Assert.That(((TextureImporter)AssetImporter.GetAtPath(path)).filterMode, Is.EqualTo(FilterMode.Point));
+                }
+            }
+        }
         [Test] public void PlayerDamageFeedbackUsesTheRequestedSlowShakeAndHurtSound()
         {
             var tuning = AssetDatabase.LoadAssetAtPath<PlayerCombatTuning>("Assets/_Game/Data/PlayerCombatTuning.asset");
-            // User decision 2026-11-05: a full stop for 0.35 s, then 0.1 s back to normal speed.
-            Assert.That(tuning.DamageSlowTimeScale, Is.EqualTo(0f).Within(1e-6f));
-            Assert.That(tuning.DamageSlowDuration, Is.EqualTo(.35f).Within(1e-6f));
+            // User request 2026-12-01 (was a full stop, 11-05): slow motion at 0.25x for 0.2 s, then 0.1 s back to normal
+            // speed, the hit pose playing through it.
+            Assert.That(tuning.DamageSlowTimeScale, Is.EqualTo(.25f).Within(1e-6f));
+            Assert.That(tuning.DamageSlowDuration, Is.EqualTo(.2f).Within(1e-6f));
             Assert.That(tuning.DamageSlowRecovery, Is.EqualTo(.1f).Within(1e-6f));
             Assert.That(tuning.DamageShakeAmplitude, Is.EqualTo(8f).Within(1e-6f));
             Assert.That(tuning.DamageInvulnerability, Is.EqualTo(1.5f).Within(1e-6f));
@@ -60,9 +103,10 @@ namespace ActionPlatformer.Tests
             foreach (var frame in profile.GlitchStreakFrames)
             {
                 string path = AssetDatabase.GetAssetPath(frame);
-                Assert.That(path, Does.StartWith("Assets/_Game/Art/Effects/PixelFxGlitchStreak/"));
+                // 2026-12-01: the Codixel streak, on the 24 PPU hero's pixel grid.
+                Assert.That(path, Does.StartWith("Assets/_Game/Art/Effects/CodixelFx/GlitchStreak/"));
                 Assert.That(frame.rect.size, Is.EqualTo(new Vector2(32, 16)), path);
-                Assert.That(frame.pixelsPerUnit, Is.EqualTo(18f), path);
+                Assert.That(frame.pixelsPerUnit, Is.EqualTo(24f), path);
                 Assert.That(frame.pivot, Is.EqualTo(new Vector2(0, 8)), path + ": left edge = the departure side");
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
                 var settings = new TextureImporterSettings(); importer.ReadTextureSettings(settings);
@@ -96,6 +140,105 @@ namespace ActionPlatformer.Tests
             try { Assert.That(defaults.SlamSpeed, Is.EqualTo(defaults.SlamKnockdownSpeed).Within(1e-6f), "code defaults agree too"); }
             finally { Object.DestroyImmediate(defaults); }
         }
+        // 2026-11-30: wall cling (4 x 250 ms), wall slide (2 x 90 ms) and ceiling hang (4 x 250 ms), looping, on the
+        // hero's sprite grid; played directly while hanging, without transitions or the action timeline.
+        [Test] public void ClingPosesAreLoopingHeroClips()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            var machine = controller.layers[0].stateMachine;
+            foreach (var (name, frames, seconds) in new[] { ("WallCling", 4, 1f), ("WallSlide", 2, .18f), ("CeilingHang", 4, 1f),
+                ("WallSprint", 8, .64f), ("CeilingCrawl", 8, .8f) })
+            {
+                var state = machine.states.Single(s => s.state.name == name).state;
+                Assert.That(state.timeParameterActive, Is.False, name);
+                Assert.That(state.transitions, Is.Empty, name);
+                var clip = (AnimationClip)state.motion;
+                Assert.That(clip, Is.Not.Null, name);
+                Assert.That(clip.isLooping, Is.True, name);
+                Assert.That(clip.length, Is.EqualTo(seconds).Within(.02f), name);
+                var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+                Assert.That(keys, Has.Length.EqualTo(frames), name);
+                foreach (var key in keys)
+                {
+                    var sprite = (Sprite)key.value;
+                    Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(128f, 128f)), name);
+                    Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f), name);
+                    Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)), name);
+                    Assert.That(AssetDatabase.GetAssetPath(sprite), Does.StartWith("Assets/Art/PixelHero/"), name);
+                }
+            }
+        }
+
+        // 2026-11-30: the charged strike has its own pose (windup, then the end pose) read by ActionTime, one long crescent
+        // and the energy gathered while it charges, both on the hero's grid (48 PPU beside her 24, pivot on her pivot),
+        // and the sprite shader can draw the two-tone glitch outline of a full charge.
+        [Test] public void StrongStrikePoseCrescentAndChargeGatherAreOnTheHeroGrid()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var visual = prefab.transform.Find("Visual");
+            var controller = (AnimatorController)visual.GetComponent<Animator>().runtimeAnimatorController;
+            var state = controller.layers[0].stateMachine.states.Single(s => s.state.name == "Strike").state;
+            Assert.That(state.timeParameterActive, Is.True);
+            Assert.That(state.timeParameter, Is.EqualTo("ActionTime"));
+            Assert.That(state.transitions, Is.Empty);
+            var clip = (AnimationClip)state.motion;
+            Assert.That(clip.isLooping, Is.False);
+            var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+            Assert.That(keys.Select(k => k.time), Is.EqualTo(new[] { 0f, .5f }));
+            Assert.That(keys.Select(k => k.value.name), Is.EqualTo(new[] { "hero_strike_01", "hero_strike_02" }));
+            foreach (var key in keys)
+            {
+                var sprite = (Sprite)key.value;
+                Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f));
+                Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)));
+            }
+            var profile = AssetDatabase.LoadAssetAtPath<ActionPlatformer.Presentation.PlayerVfxProfile>("Assets/_Game/Data/Presentation/PlayerVfx.asset");
+            Assert.That(profile.StrongSlashFrames, Has.Length.EqualTo(26));
+            Assert.That(profile.StrongSlashFps, Is.EqualTo(60f));
+            Assert.That(profile.ChargeGatherFrames, Has.Length.EqualTo(19));
+            foreach (var (frames, pivot) in new[] { (profile.StrongSlashFrames, new Vector2(176f, 152f)), (profile.ChargeGatherFrames, new Vector2(96f, 88f)) })
+                foreach (var sprite in frames)
+                {
+                    Assert.That(sprite, Is.Not.Null);
+                    Assert.That(sprite.pixelsPerUnit, Is.EqualTo(48f), sprite.name);
+                    Assert.That(sprite.pivot, Is.EqualTo(pivot), sprite.name);
+                    Assert.That(sprite.texture.filterMode, Is.EqualTo(FilterMode.Point), sprite.name);
+                }
+            var material = visual.GetComponent<SpriteRenderer>().sharedMaterial;
+            Assert.That(material.HasProperty("_OutlineColor2"), Is.True);
+            Assert.That(material.HasProperty("_OutlineSplit"), Is.True);
+            Assert.That(material.GetFloat("_OutlineSplit"), Is.EqualTo(0f), "one color unless the player turns it on");
+        }
+
+        // 2026-12-01 (animation session): bridges between actions, played once by time on the hero's sprite grid.
+        [Test] public void BridgesAreOneShotHeroClips()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            var machine = controller.layers[0].stateMachine;
+            foreach (var (name, frames, seconds) in new[] { ("ReturnIdle1", 4, .28f), ("ReturnIdle2", 4, .28f), ("ReturnStrike", 4, .28f),
+                ("RunStop", 2, .16f), ("LandIdle", 2, .15f),
+                ("RunStart", 1, .06f), ("IdleToAttack", 1, .04f), ("RunToAttack", 1, .04f) })
+            {
+                var state = machine.states.Single(s => s.state.name == name).state;
+                Assert.That(state.timeParameterActive, Is.False, name);
+                Assert.That(state.transitions, Is.Empty, name);
+                var clip = (AnimationClip)state.motion;
+                Assert.That(clip.isLooping, Is.False, name);
+                Assert.That(clip.length, Is.EqualTo(seconds).Within(.005f), name);
+                var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+                Assert.That(keys, Has.Length.EqualTo(frames), name);
+                foreach (var key in keys)
+                {
+                    var sprite = (Sprite)key.value;
+                    Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(128f, 128f)), name);
+                    Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f), name);
+                    Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)), name);
+                }
+            }
+        }
+
         [Test] public void PlayerActionsHaveCompleteSpriteOnlyClipsAndGuardedLocomotion()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
@@ -106,8 +249,9 @@ namespace ActionPlatformer.Tests
             var animator = visual.GetComponent<Animator>();
             Assert.That(animator.applyRootMotion, Is.False);
             var sprite = visual.GetComponent<SpriteRenderer>().sprite;
-            Assert.That(sprite.name, Is.EqualTo("idle_v4_01"));
-            float feetY = visual.localPosition.y + (17f - sprite.pivot.y) / sprite.pixelsPerUnit;
+            // Pixel hero art (2026-11-30): 128 px frames whose soles end 8 px above the bottom edge.
+            Assert.That(sprite.name, Is.EqualTo("hero_idle_01"));
+            float feetY = visual.localPosition.y + (8f - sprite.pivot.y) / sprite.pixelsPerUnit;
             var collider = prefab.GetComponent<CapsuleCollider2D>();
             Assert.That(feetY, Is.EqualTo(collider.offset.y - collider.size.y * .5f).Within(.001f));
             Assert.That(new SerializedObject(visual.GetComponent<PlayerVisual>()).FindProperty("showAttackArea").boolValue, Is.False);
@@ -131,7 +275,7 @@ namespace ActionPlatformer.Tests
                     string path = AssetDatabase.GetAssetPath(key.value);
                     Assert.That(path, Does.StartWith("Assets/Art/"));
                     var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                    Assert.That(importer.spritePixelsPerUnit, Is.EqualTo(18f));
+                    Assert.That(importer.spritePixelsPerUnit, Is.EqualTo(24f));
                     Assert.That(importer.filterMode, Is.EqualTo(FilterMode.Point));
                 }
                 if (!new[]{"Idle","Run","Jump","Fall","SlamFall"}.Contains(name))

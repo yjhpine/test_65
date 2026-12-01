@@ -41,6 +41,9 @@ namespace ActionPlatformer.Player
         private UnitHealth pendingComboTarget, previousComboTarget;
         private PlayerComboStep combo;
         private PlayerAttackSelection selection;
+        private StrongStrikeTuning strong;
+        private Vector2 strongDirection;
+        private bool strongPending;
         private Vector2 shockwaveCenter;
         private double shockwaveStartedAt = double.NegativeInfinity;
         private bool bufferedAttack;
@@ -67,7 +70,7 @@ namespace ActionPlatformer.Player
         // Grounded basic swings hold the player in place; airborne swings keep their momentum.
         // Special attacks retain their authored motion.
         public bool BlocksMovement(bool grounded) => IsAttacking &&
-            (Attack == PlayerAttack.Side ? grounded : Attack != PlayerAttack.Air);
+            (Attack == PlayerAttack.Side || Attack == PlayerAttack.Strong ? grounded : Attack != PlayerAttack.Air);
         public bool CanReposition(double now) => now >= stunnedUntil &&
             (Phase == PlayerAttackPhase.Ready || Phase == PlayerAttackPhase.Recovery);
         public bool CanAttack(double now) => now >= stunnedUntil && Phase == PlayerAttackPhase.Ready;
@@ -117,6 +120,44 @@ namespace ActionPlatformer.Player
         {
             this.owner = owner; this.body = body; this.tuning = tuning;
             this.comboRule = comboRule; this.attackSelector = attackSelector; this.hitReaction = hitReaction;
+        }
+
+        // The charged strike runs its own windup, active and recovery and ends the combo chain. The owner performs
+        // the hit when ConsumeStrong reports it entering Active.
+        public bool TryStrongAttack(Vector2 direction, StrongStrikeTuning strongTuning, double now, bool grounded = true,
+            float currentFacing = 0f)
+        {
+            if (strongTuning == null || !CanAttack(now)) return false;
+            strong = strongTuning;
+            strongDirection = direction.sqrMagnitude > .0001f ? direction.normalized : new Vector2(Facing, 0f);
+            // Straight up or down keeps the way the player is facing now.
+            float facing = Mathf.Abs(strongDirection.x) > .05f ? Mathf.Sign(strongDirection.x)
+                : currentFacing != 0f ? currentFacing : Facing;
+            selection = new PlayerAttackSelection(PlayerAttack.Strong, facing, Vector2.zero, Vector2.zero);
+            combo = PlayerComboStep.Basic;
+            nextStrike = 1;
+            pendingComboTarget = previousComboTarget = null;
+            comboExpiresAt = now;
+            hit.Clear();
+            bufferedAttack = launched = launchPending = strongPending = false;
+            emittedImpactStages = 0;
+            attackVersion++;
+            attackStartedAt = now;
+            airborneAttack = !grounded;
+            Phase = PlayerAttackPhase.Windup;
+            phaseStartedAt = now;
+            phaseEndsAt = now + strong.Windup;
+            return true;
+        }
+
+        public Vector2 StrongDirection => strongDirection;
+
+        public bool ConsumeStrong(out Vector2 direction)
+        {
+            direction = strongDirection;
+            if (!strongPending) return false;
+            strongPending = false;
+            return true;
         }
 
         // Emergence keeps its glitch target. Other attacks keep a supplied target only while it is within reach,
@@ -213,7 +254,14 @@ namespace ActionPlatformer.Player
         public bool Tick(double now)
         {
             bool launch = false;
-            if (Phase == PlayerAttackPhase.Windup && now >= phaseEndsAt)
+            if (Phase == PlayerAttackPhase.Windup && now >= phaseEndsAt && Attack == PlayerAttack.Strong)
+            {
+                Phase = PlayerAttackPhase.Active;
+                phaseStartedAt = now;
+                phaseEndsAt = now + strong.ActiveDuration;
+                strongPending = true;
+            }
+            if (Phase == PlayerAttackPhase.Windup && now >= phaseEndsAt && Attack != PlayerAttack.Strong)
             {
                 Phase = Attack == PlayerAttack.Slam ? PlayerAttackPhase.Descending : PlayerAttackPhase.Active;
                 phaseStartedAt = now;
@@ -232,7 +280,7 @@ namespace ActionPlatformer.Player
                 {
                     BeginRecovery(now);
                 }
-                else if (Attack != PlayerAttack.Slam) HitTargets(false);
+                else if (Attack != PlayerAttack.Slam && Attack != PlayerAttack.Strong) HitTargets(false);
             }
             if (Phase == PlayerAttackPhase.Recovery && now >= phaseEndsAt) Phase = PlayerAttackPhase.Ready;
             if (launchPending) { launchPending = false; launch = true; }
@@ -245,6 +293,9 @@ namespace ActionPlatformer.Player
             phaseStartedAt = now;
             comboExpiresAt = now + tuning.ComboWindow;
             phaseEndsAt = now + tuning.Recovery;
+            if (Attack != PlayerAttack.Strong) return;
+            comboExpiresAt = now;
+            phaseEndsAt = now + strong.Recovery;
         }
 
         private void HitTargets(bool shockwave)
@@ -325,7 +376,7 @@ namespace ActionPlatformer.Player
             pendingComboTarget = previousComboTarget = null;
             comboExpiresAt = stunnedUntil = 0;
             shockwaveStartedAt = double.NegativeInfinity;
-            bufferedAttack = launched = launchPending = hasImpact = hasRecoil = false;
+            bufferedAttack = launched = launchPending = hasImpact = hasRecoil = strongPending = false;
             emittedImpactStages = 0;
             pendingImpact = default;
             presentationHits.Clear();

@@ -27,6 +27,73 @@ namespace ActionPlatformer.Editor
             Debug.Log("Glitch combo VFX imported: three separate strike frame arrays; combat settings unchanged.");
         }
 
+        // Slashes traced on the 36 px hero's sword trails (hero-slash-ground1/2, air1/2, lift, emergence, slam and their
+        // -finisher cuts): two art pixels per hero pixel (48 PPU beside the hero's 24), pivot on the hero's pivot.
+        // A shorter render leaves no stale frames.
+        [MenuItem("Game/Effects/Import Generated Hero Slash Trails")]
+        public static void ImportHeroSlashTrails()
+        {
+            const string root = "Assets/_Game/Art/Effects/PixelFxHeroSlash";
+            var data = new SerializedObject(AssetDatabase.LoadAssetAtPath<PlayerVfxProfile>(ProfilePath));
+            foreach (var (kind, folder) in new[] { ("ground", "Ground"), ("air", "Air") })
+                foreach (bool finisher in new[] { false, true })
+                    for (int swing = 1; swing <= 2; swing++)
+                    {
+                        string name = $"hero-slash-{kind}{swing}" + (finisher ? "-finisher" : ""), id = "custom/" + name;
+                        string destination = $"{root}/{folder}{swing}" + (finisher ? "Finisher" : "");
+                        string manifest = $"Library/PixelFxPipeline/output/{id}/manifest.json", missing = $"Generate {name} with Tools/PixelFx first.";
+                        if (!File.Exists(manifest)) throw new InvalidOperationException(missing);
+                        var pivot = JsonUtility.FromJson<Manifest>(File.ReadAllText(manifest)).unityPivot;
+                        if (Directory.Exists(destination))
+                            foreach (string old in Directory.GetFiles(destination, "*.png")) AssetDatabase.DeleteAsset(old.Replace('\\', '/'));
+                        Assign(data.FindProperty($"{kind}{(finisher ? "Finisher" : "Slash")}{swing}Frames"),
+                            ImportFrames(id, destination, 48, new Vector2(pivot[0], pivot[1]), missing));
+                    }
+            // Lift, emergence and the slam's landing: one sprite each, so one trail each.
+            foreach (var (kind, folder) in new[] { ("lift", "Lift"), ("emergence", "Emergence"), ("slam", "Slam") })
+                foreach (bool finisher in new[] { false, true })
+                {
+                    string name = $"hero-slash-{kind}" + (finisher ? "-finisher" : ""), id = "custom/" + name;
+                    string destination = $"{root}/{folder}" + (finisher ? "Finisher" : "");
+                    string manifest = $"Library/PixelFxPipeline/output/{id}/manifest.json", missing = $"Generate {name} with Tools/PixelFx first.";
+                    if (!File.Exists(manifest)) throw new InvalidOperationException(missing);
+                    var pivot = JsonUtility.FromJson<Manifest>(File.ReadAllText(manifest)).unityPivot;
+                    if (Directory.Exists(destination))
+                        foreach (string old in Directory.GetFiles(destination, "*.png")) AssetDatabase.DeleteAsset(old.Replace('\\', '/'));
+                    Assign(data.FindProperty($"{kind}{(finisher ? "Finisher" : "Slash")}Frames"),
+                        ImportFrames(id, destination, 48, new Vector2(pivot[0], pivot[1]), missing));
+                }
+            data.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+            Debug.Log("Hero slash trails imported into PlayerVfx: ground and air swings 1-2, lift, emergence and slam, with finisher cuts; combat settings unchanged.");
+        }
+
+        // The charged strike (2026-11-30): its long crescent (hero-slash-strong) and the energy drawn in while it charges
+        // (charge-gather). Both on the hero's grid like the trails: two art pixels per hero pixel (48 PPU), pivot on her pivot.
+        [MenuItem("Game/Effects/Import Generated Strong Strike Effects")]
+        public static void ImportStrongStrikeEffects()
+        {
+            var data = new SerializedObject(AssetDatabase.LoadAssetAtPath<PlayerVfxProfile>(ProfilePath));
+            foreach (var (name, destination, field) in new[] {
+                ("hero-slash-strong", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Strong", "strongSlashFrames"),
+                ("charge-gather", "Assets/_Game/Art/Effects/PixelFxChargeGather", "chargeGatherFrames") })
+            {
+                string id = "custom/" + name, missing = $"Generate {name} with Tools/PixelFx first.";
+                string manifest = $"Library/PixelFxPipeline/output/{id}/manifest.json";
+                if (!File.Exists(manifest)) throw new InvalidOperationException(missing);
+                string text = File.ReadAllText(manifest);
+                var pivot = JsonUtility.FromJson<Manifest>(text).unityPivot;
+                // A shorter render must not leave stale frames behind (they would sort into the array).
+                if (Directory.Exists(destination))
+                    foreach (string old in Directory.GetFiles(destination, "*.png")) AssetDatabase.DeleteAsset(old.Replace('\\', '/'));
+                Assign(data.FindProperty(field), ImportFrames(id, destination, 48, new Vector2(pivot[0], pivot[1]), missing));
+                if (field == "strongSlashFrames") data.FindProperty("strongSlashFps").floatValue = JsonUtility.FromJson<LoopManifest>(text).fps;
+            }
+            data.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+            Debug.Log("Strong strike crescent and charge gather imported into PlayerVfx; strike rules unchanged.");
+        }
+
         // Ready and blocked variants of the aiming marker, on the player's 18 px grid, centered on the destination.
         [MenuItem("Game/Effects/Import Generated Glitch Marker")]
         public static void ImportGlitchMarker()

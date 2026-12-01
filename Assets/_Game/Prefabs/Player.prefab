@@ -121,6 +121,9 @@ MonoBehaviour:
     m_Bits: 1
   visual: {fileID: 4686364939294004042}
   glitchTuning: {fileID: 11400000, guid: 02b1c065fba76494e9afafc4082aec86, type: 2}
+  shieldTuning: {fileID: 11400000, guid: bf415eac80274101aea9c52a90c05aa0, type: 2}
+  strongTuning: {fileID: 11400000, guid: 5b117f1af7924e44b9fa1f21aa28b6a7, type: 2}
+  grabTuning: {fileID: 11400000, guid: 5a46d433307049fc9892f00266b6fdd9, type: 2}
   combatTuning: {fileID: 11400000, guid: 61f6a7c237e4f4f4ca4b50e440146d1a, type: 2}
   aimCamera: {fileID: 0}
   damageScreenMaterial: {fileID: 2100000, guid: 2e8f5f35ce01f7946ad2ac545e81a363, type: 2}
@@ -299,7 +302,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 50
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 6aa415561d019094b8e63a221c2d9716, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 0b5bbfe5198144c79e5b2fc0565f2c8e, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0

@@ -14,6 +14,48 @@ namespace ActionPlatformer.Presentation
         public Sprite[] ComboSlash3Frames => comboSlash3Frames;
         public Sprite[] ComboSlashFrames(int strike) => strike == 3 ? comboSlash3Frames :
             strike == 2 ? comboSlash2Frames : comboSlash1Frames;
+        // Glitch slashes traced on the 36 px hero's own sword trails (Tools/PixelFx hero-slash-*): drawn at their own
+        // size with the pivot on the hero's pivot, facing right. The trail follows the sprite, so it is picked like the
+        // sprite: by the alternating swing (variant 0 = Attack1 art, 1 = Attack2 art), with a heavier cut for the finisher.
+        // Lift, emergence and the slam's landing have one art each.
+        [SerializeField] private Sprite[] groundSlash1Frames;
+        [SerializeField] private Sprite[] groundSlash2Frames;
+        [SerializeField] private Sprite[] groundFinisher1Frames;
+        [SerializeField] private Sprite[] groundFinisher2Frames;
+        [SerializeField] private Sprite[] airSlash1Frames;
+        [SerializeField] private Sprite[] airSlash2Frames;
+        [SerializeField] private Sprite[] airFinisher1Frames;
+        [SerializeField] private Sprite[] airFinisher2Frames;
+        [SerializeField] private Sprite[] liftSlashFrames;
+        [SerializeField] private Sprite[] liftFinisherFrames;
+        [SerializeField] private Sprite[] emergenceSlashFrames;
+        [SerializeField] private Sprite[] emergenceFinisherFrames;
+        [SerializeField] private Sprite[] slamSlashFrames;
+        [SerializeField] private Sprite[] slamFinisherFrames;
+        public Sprite[] TrailSlashFrames(ActionPlatformer.Player.PlayerAttack kind, int variant, bool finisher)
+        {
+            switch (kind)
+            {
+                case ActionPlatformer.Player.PlayerAttack.Side:
+                    return finisher ? (variant == 1 ? groundFinisher2Frames : groundFinisher1Frames) : variant == 1 ? groundSlash2Frames : groundSlash1Frames;
+                case ActionPlatformer.Player.PlayerAttack.Air:
+                    return finisher ? (variant == 1 ? airFinisher2Frames : airFinisher1Frames) : variant == 1 ? airSlash2Frames : airSlash1Frames;
+                case ActionPlatformer.Player.PlayerAttack.Lift: return finisher ? liftFinisherFrames : liftSlashFrames;
+                case ActionPlatformer.Player.PlayerAttack.Emergence: return finisher ? emergenceFinisherFrames : emergenceSlashFrames;
+                case ActionPlatformer.Player.PlayerAttack.Slam: return finisher ? slamFinisherFrames : slamSlashFrames;
+                default: return null;
+            }
+        }
+        // The charged strike (2026-11-30, Tools/PixelFx hero-slash-strong): one long crescent drawn at its own size with
+        // the pivot on the hero's pivot, facing right, from the end of the windup on (time-based, it outlasts the attack).
+        [SerializeField] private Sprite[] strongSlashFrames;
+        public Sprite[] StrongSlashFrames => strongSlashFrames;
+        [SerializeField, Min(1f)] private float strongSlashFps = 60f;
+        public float StrongSlashFps => strongSlashFps;
+        // Glitch energy drawn into the hero while the strike charges (Tools/PixelFx charge-gather), on the hero's pixel
+        // grid around her pivot; picked by how far the charge has filled, not by time.
+        [SerializeField] private Sprite[] chargeGatherFrames;
+        public Sprite[] ChargeGatherFrames => chargeGatherFrames;
         [SerializeField] private Sprite[] glitchEffectFrames;
         public Sprite[] GlitchEffectFrames => glitchEffectFrames;
         [SerializeField] private Sprite[] jumpDustFrames;

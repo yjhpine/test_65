@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2e489de2d48cd884fa233a8f886300e6, type: 3}
   m_Name: GlitchTuning
   m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Player.GlitchTuning
-  maxDistance: 8
-  aimAssistRadius: 1.5
+  maxDistance: 12
+  aimAssistRadius: 3.5
   centerRadius: 0.1
   clearance: 0.15
   cooldown: 0
@@ -21,6 +21,7 @@ MonoBehaviour:
   undergroundDepth: 0.6
   undergroundDuration: 2
   undergroundMoveSpeed: 10
+  lockOnBreakDistance: 4
   targetMask:
     serializedVersion: 2
     m_Bits: 4

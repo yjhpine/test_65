@@ -17,7 +17,7 @@ MonoBehaviour:
   enableHitReactions: 1
   comboLength: 3
   retainComboOnTargetChange: 1
-  windup: 0.006
+  windup: 0.04
   activeDuration: 0.1
   recovery: 0.08
   comboWindow: 1
@@ -43,10 +43,10 @@ MonoBehaviour:
   damageKnockbackSpeed: 10
   damageKnockbackDuration: 0.25
   damageKnockbackLift: 7
-  recoilSpeed: 4
+  recoilSpeed: 0
   recoilDuration: 0.1
-  finisherRecoilSpeed: 7
-  finisherRecoilDuration: 0.12
+  finisherRecoilSpeed: 3.5
+  finisherRecoilDuration: 0.1
   airRecoilMultiplier: 0.6
   attackBufferTime: 0.1
   hitStopDuration: 0.035
@@ -62,8 +62,8 @@ MonoBehaviour:
   finalBlowSlowDuration: 0.2
   finalBlowSlowRecovery: 0.15
   finisherGlitchDuration: 0.1
-  damageSlowTimeScale: 0
-  damageSlowDuration: 0.35
+  damageSlowTimeScale: 0.25
+  damageSlowDuration: 0.2
   damageSlowRecovery: 0.1
   damageShakeAmplitude: 8
   damageShakeDuration: 0.12

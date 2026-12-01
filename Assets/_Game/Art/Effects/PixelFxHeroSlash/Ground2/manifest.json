@@ -1,0 +1,24 @@
+{
+  "id": "custom/hero-slash-ground2",
+  "repository": "https://github.com/patch-gg/pixelfx.git",
+  "commit": "a84159688af3ca37a4be05a0d422b94451b2e24e",
+  "sourceSha256": "77c693857e4acb868ed0e2ed19d8257428d6037ebb92d84104dc286e3104d99d",
+  "seed": 7,
+  "fps": 60,
+  "options": {},
+  "frames": 20,
+  "frameSize": [
+    256,
+    256
+  ],
+  "duration": 0.32,
+  "loop": false,
+  "unityPivot": [
+    0.5,
+    0.46875
+  ],
+  "rgbaSha256": "fee01c03754bde1975b487aee1b4101d4d027e9ed387201721a986c06e862fa9",
+  "deterministic": true,
+  "edgePixels": 0,
+  "lastFrameEmpty": true
+}

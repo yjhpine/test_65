@@ -18,6 +18,13 @@ namespace ActionPlatformer.Presentation
         {
             if (effects != null) effects.ShowAttackZone(handle, center, size, angle, urgency);
         }
+        // A strip between two points; segments shorter than 0.01 show nothing.
+        public void ShowSegment(Vector2 from, Vector2 to, float width, float urgency)
+        {
+            Vector2 delta = to - from;
+            if (delta.sqrMagnitude < .0001f) return;
+            Show((from + to) * .5f, new Vector2(delta.magnitude, width), Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, urgency);
+        }
         public void Hide() { if (effects != null) effects.HideAttackZone(handle); }
         public void Release()
         {

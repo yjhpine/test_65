@@ -1,0 +1,23 @@
+{
+  "comment": "Animations made from a character turnaround. Names and frame counts follow the project folders under Assets/Art (read only, for comparison). keys are pose names from poses.json; a loop gets its first key appended automatically.",
+  "anims": [
+    {"name": "Idle", "project_dir": "Idle", "frames": 8, "loop": true, "keys": ["stand", "stand_inhale"],
+     "segment_frames": 9, "motion": "the character stands in place breathing calmly, chest and shoulders gently rising and falling"},
+    {"name": "Walk", "project_dir": "Walk", "frames": 10, "loop": true, "keys": ["walk_a", "walk_b"],
+     "segment_frames": 9, "motion": "the character walks in place in a side view walking cycle, legs stepping and arms swinging"},
+    {"name": "JumpUP", "project_dir": "Jump/JumpUP", "frames": 8, "loop": false, "keys": ["jump_crouch", "jump_apex"],
+     "segment_frames": 17, "motion": "the character springs up from a crouch into a jump, legs pushing off and tucking up"},
+    {"name": "JumpDown", "project_dir": "Jump/JumpDown", "frames": 8, "loop": false, "keys": ["jump_apex", "land_crouch"],
+     "segment_frames": 17, "motion": "the character falls from the top of a jump and lands in a crouch, legs reaching down"},
+    {"name": "AttackWaiting", "project_dir": "Attack/AttackWaiting", "frames": 8, "loop": true, "keys": ["guard", "guard_bob"],
+     "segment_frames": 9, "motion": "the character bounces lightly in a fighting stance with fists raised"},
+    {"name": "AttackNomerl", "project_dir": "Attack/AttackNomerl", "frames": 8, "loop": true, "keys": ["guard", "punch"],
+     "segment_frames": 9, "motion": "the character throws a quick straight punch forward and pulls the fist back to the guard"},
+    {"name": "AttackUP", "project_dir": "Attack/AttackUP", "frames": 8, "loop": true, "keys": ["guard", "uppercut"],
+     "segment_frames": 9, "motion": "the character throws a rising uppercut straight up and returns to the guard"},
+    {"name": "AttackDown", "project_dir": "Attack/AttackDown", "frames": 8, "loop": true, "keys": ["guard", "stomp_raise", "stomp"],
+     "segment_frames": 9, "motion": "the character lifts a knee high and stomps down hard, then returns to the guard"},
+    {"name": "EnemyHit", "project_dir": "EnemyHit", "frames": 8, "loop": false, "keys": ["hurt", "stand"],
+     "segment_frames": 17, "motion": "the character recoils from a hit and recovers to stand upright"}
+  ]
+}

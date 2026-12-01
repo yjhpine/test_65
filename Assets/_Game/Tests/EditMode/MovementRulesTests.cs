@@ -6,8 +6,9 @@ namespace ActionPlatformer.Tests
 {
     public sealed class MovementRulesTests
     {
-        [TestCase(true, 3, 5, 2)]
-        [TestCase(false, 4, 7, 4)]
+        // Step counts for the authored tuning (run 15, ground 240/300, air 180/90 since 11-29).
+        [TestCase(true, 4, 7, 3)]
+        [TestCase(false, 5, 9, 9)]
         public void AuthoredMovementReachesReversesAndStopsWithinResponsiveBudget(
             bool grounded, int startSteps, int reverseSteps, int stopSteps)
         {

@@ -1,0 +1,24 @@
+{
+  "id": "custom/hero-slash-air1",
+  "repository": "https://github.com/patch-gg/pixelfx.git",
+  "commit": "a84159688af3ca37a4be05a0d422b94451b2e24e",
+  "sourceSha256": "54df0284ee0e32f5a7d51bd38adcf4c5be05aa7683e6db4d9a76660973f261fc",
+  "seed": 7,
+  "fps": 60,
+  "options": {},
+  "frames": 20,
+  "frameSize": [
+    256,
+    256
+  ],
+  "duration": 0.32,
+  "loop": false,
+  "unityPivot": [
+    0.5,
+    0.46875
+  ],
+  "rgbaSha256": "81cc640132c1992df0cc46cca3693ab0196957579d29131492ab1cf03f8f614e",
+  "deterministic": true,
+  "edgePixels": 0,
+  "lastFrameEmpty": true
+}

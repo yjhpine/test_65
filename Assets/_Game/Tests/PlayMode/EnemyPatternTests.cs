@@ -65,25 +65,62 @@ namespace ActionPlatformer.Tests
             animator.Update(0f);
             Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName(stateName), Is.True, stateName);
             var sprite = visual.GetComponent<SpriteRenderer>().sprite;
-            StringAssert.Contains("/Monster3/" + artFolder + "/", AssetDatabase.GetAssetPath(sprite));
+            StringAssert.Contains("/KE_01/" + artFolder + "/", AssetDatabase.GetAssetPath(sprite));
             return sprite;
+        }
+
+        [UnityTest] public IEnumerator ShieldBlocksBeforeFsmStarts()
+        {
+            // Instantiated and hit in the same frame: no Bind, no Start yet, so the settings come from the definition.
+            Block(new Vector2(0,50),new Vector2(60,1));
+            var instance=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/ShieldSoldier.prefab"),new Vector3(0,51.31f),Quaternion.identity);created.Add(instance);
+            var combat=instance.GetComponent<EnemyCombat2D>(); var health=instance.GetComponent<UnitHealth>();
+            Assert.That(combat.Settings,Is.Null,"Not bound before the FSM starts.");
+            uint before=health.GuardBlockVersion;
+            int dealt=health.ApplyDamage(10,combat.Center+Vector2.right*combat.Facing*2f);
+            Assert.That(dealt,Is.EqualTo(0));
+            Assert.That(health.GuardBlockVersion,Is.EqualTo(before+1));
+            yield return null;
         }
 
         [UnityTest] public IEnumerator ShieldWaitsOutRecognitionThenTelegraphsAndDashes()
         {
             yield return Spawn("ShieldSoldier", Vector2.left);
-            SampleShield("Idle", "Idle");
+            SampleShield("AngryIdle", "angry/idle/left");
             Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Idle), "Recognized, still within the recognition delay.");
-            Tick(.2f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing)); SampleShield("GuardEnter", "GuardEnter");
-            Tick(.2f); SampleShield("GuardHold", "GuardHold");
-            Tick(.13f); SampleShield("GuardExit", "GuardExit");
+            Tick(.2f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing)); SampleShield("GuardEnter", "angry/pose/left");
+            Tick(.2f); SampleShield("GuardHold", "angry/pose/left");
+            Tick(.13f); SampleShield("GuardExit", "angry/pose/left");
             Assert.That(Combat.State.Elapsed, Is.EqualTo(.33f).Within(.001f));
-            Tick(.08f); SampleShield("Attack", "AttackSlash");
+            Tick(.08f); SampleShield("Attack", "angry/walk/left");
             Assert.That(Phase, Is.EqualTo(EnemyPhase.Dash), "The telegraph lasts 0.4 s.");
-            Tick(.07f); var middle = SampleShield("Attack", "AttackSlash");
-            Assert.That(middle.name, Is.Not.EqualTo("01"));
-            Tick(.5f); SampleShield("Idle", "Idle");
+            Tick(.5f); SampleShield("AngryIdle", "angry/idle/left");
             Assert.That(Phase, Is.EqualTo(EnemyPhase.Recovery));
+        }
+
+        // Calm until it recognizes someone; each side has its own drawing, so it is never mirrored.
+        [UnityTest] public IEnumerator ShieldArtIsCalmUntilItSeesSomeoneAndDrawnForEachSide()
+        {
+            yield return Spawn("ShieldSoldier", Vector2.left * 30f);
+            var renderer = enemy.GetComponentInChildren<SpriteRenderer>();
+            var body = enemy.GetComponent<Rigidbody2D>();
+            SampleShield("Idle", "neutral/idle/left");
+            body.linearVelocity = new Vector2(1, 0); SampleShield("Run", "neutral/walk/left");
+            body.linearVelocity = Vector2.zero; SampleShield("Idle", "neutral/idle/left");
+            MoveTarget(Combat.Center + Vector2.right * 2f);
+            Tick(); SampleShield("AngryIdle", "angry/idle/left");
+            Tick(.2f); Assert.That(Combat.Facing, Is.EqualTo(1), "turns as the telegraph starts");
+            SampleShield("GuardEnter", "angry/pose/right");
+            Assert.That(renderer.flipX, Is.False);
+            Tick(.4f); SampleShield("Attack", "angry/walk/right");
+        }
+
+        [UnityTest] public IEnumerator ShieldFrontStrikeHoldsTheAngryPose()
+        {
+            yield return Spawn("ShieldFront", Vector2.left * 2f);
+            Tick(); Tick(.2f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing));
+            Tick(.41f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Strike));
+            SampleShield("Strike", "angry/pose/left");
         }
 
         [UnityTest] public IEnumerator InterruptingHitKnocksTheShieldOutButOrdinaryHitsDoNot()
@@ -106,34 +143,53 @@ namespace ActionPlatformer.Tests
             yield return Spawn("ShieldSoldier", Vector2.left);
             Tick(); Tick(.2f); Tick(.3f);
             Assert.That(Health.ApplyDamage(10, Combat.Center + Vector2.left), Is.Zero);
-            SampleShield("Block", "Block");
+            SampleShield("Block", "angry/pose/left");
             Assert.That(Health.CurrentHealth, Is.EqualTo(75));
             Assert.That(Health.ApplyDamage(1, Combat.Center + Vector2.right), Is.EqualTo(1));
-            SampleShield("Hit", "Hit");
+            SampleShield("Hit", "angry/pose/left");
             Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing));
             Assert.That(Combat.State.Elapsed, Is.EqualTo(.3f).Within(.001f));
             yield return new WaitForSeconds(.12f);
             Health.ApplyDamage(1, Combat.Center + Vector2.right);
-            Assert.That(SampleShield("Hit", "Hit").name, Is.EqualTo("01"));
+            SampleShield("Hit", "angry/pose/left");
             enemy.gameObject.SetActive(false); enemy.gameObject.SetActive(true);
             MoveTarget(Combat.Center + Vector2.left * 20f);
             yield return null;
-            SampleShield("Idle", "Idle");
+            SampleShield("Idle", "neutral/idle/left");
             Assert.That(Health.CurrentHealth, Is.EqualTo(73));
         }
 
-        [UnityTest] public IEnumerator ShieldDissolveOverridesReactionAndUsesExistingDeathDelay()
+        // No death drawings: the still pose fades out over the existing death delay.
+        [UnityTest] public IEnumerator ShieldFadeOverridesReactionAndUsesExistingDeathDelay()
         {
             yield return Spawn("ShieldSoldier", Vector2.right);
             Tick(); Tick(.2f);
             Assert.That(Combat.Facing, Is.EqualTo(1), "Faces the player once its telegraph starts.");
+            var renderer = enemy.GetComponentInChildren<SpriteRenderer>();
             Health.ApplyDamage(1000, Combat.Center + Vector2.left, true);
-            Tick(); SampleShield("Death", "DeathDissolve");
-            Assert.That(enemy.GetComponentInChildren<SpriteRenderer>().flipX, Is.True);
-            Tick(.3f); Assert.That(SampleShield("Death", "DeathDissolve").name, Is.EqualTo("06"));
-            Tick(.29f); Assert.That(SampleShield("Death", "DeathDissolve").name, Is.EqualTo("10"));
+            Tick(); SampleShield("Death", "angry/pose/right");
+            Assert.That(renderer.flipX, Is.False);
+            Assert.That(renderer.color.a, Is.EqualTo(1f).Within(.02f));
+            Tick(.3f); SampleShield("Death", "angry/pose/right"); Assert.That(renderer.color.a, Is.EqualTo(.5f).Within(.03f));
+            Tick(.29f); SampleShield("Death", "angry/pose/right"); Assert.That(renderer.color.a, Is.LessThan(.05f));
             Assert.That(enemy.gameObject.activeSelf, Is.True);
             Tick(.02f); Assert.That(enemy.gameObject.activeSelf, Is.False);
+        }
+
+        // A killing blow that also interrupts (launch/slam/emerge/shockwave) must not pull the unit back out of Death
+        // into Reacting, which would restart the death delay and its fade.
+        [UnityTest] public IEnumerator ShieldKilledByInterruptingHitKeepsItsDeathDelay()
+        {
+            yield return Spawn("ShieldSoldier", Vector2.right);
+            Tick(); Tick(.2f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing));
+            Health.ApplyDamage(1000, Combat.Center + Vector2.left, true, true);
+            Assert.That(Health.IsAlive, Is.False);
+            Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Death));
+            Tick(.3f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Death), "The killing blow's interrupt is ignored once dead.");
+            SampleShield("Death", "angry/pose/right");
+            Assert.That(enemy.GetComponentInChildren<SpriteRenderer>().color.a, Is.EqualTo(.5f).Within(.03f), "The fade keeps running from the start.");
+            Tick(.29f); Assert.That(enemy.gameObject.activeSelf, Is.True);
+            Tick(.02f); Assert.That(enemy.gameObject.activeSelf, Is.False, "Deactivated on the original 0.6 s death delay.");
         }
 
         [UnityTest] public IEnumerator ShieldBlocksTheWholeFrontButNotBehindOrDirectlyAboveOrBelow()
@@ -181,6 +237,19 @@ namespace ActionPlatformer.Tests
             Tick(.3f);Tick(.3f);Tick(4.2f);Tick(.1f);
             Assert.That(Phase,Is.EqualTo(EnemyPhase.Idle),"The interval counts from the cancelled telegraph's start.");
             Tick(.1f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));
+        }
+        [UnityTest] public IEnumerator InterruptedShieldTelegraphStillCountsInterval()
+        {
+            yield return Spawn("ShieldSoldier",Vector2.left);
+            Tick();Tick(.2f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));
+            // One tick longer than the telegraph: the interrupt is checked before the telegraph's own clock runs out,
+            // and the interval clock counts this tick too.
+            Health.ApplyDamage(1,Combat.Center+Vector2.right,true,true);
+            Tick(1f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Reacting),"Interrupted before the 0.4 s telegraph could end.");
+            Tick(1f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Idle),"Not moved, so it is back on guard at once.");
+            Tick(2.9f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Idle),"4.9 s after the interrupted telegraph began.");
+            Tick(.05f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Idle),"4.95 s: still inside the attack interval.");
+            Tick(.1f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing),"5.05 s: the interval counts from the interrupted telegraph's start.");
         }
         [UnityTest] public IEnumerator ShieldRushRunsItsWholeFixedPathAndHitsThePlayerOnce()
         {
@@ -479,6 +548,27 @@ namespace ActionPlatformer.Tests
             yield return Spawn("FlyingDrone",Vector2.left*3);Tick();Tick(.81f);Flying.ApplyForcedMovement(Vector2.up*10,.35f);
             enemy.gameObject.SetActive(false);Assert.That(Flying.IsForcedMoving,Is.False);Assert.That(Combat.Target,Is.Null);
             enemy.gameObject.SetActive(true);Tick();Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));Tick(.76f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));Assert.That(Combat.ShotVersion,Is.Zero);
+        }
+        [UnityTest] public IEnumerator BeamEnemyInterruptDuringTelegraphGoesToRecovery()
+        {
+            // Turret and drone share one interrupt rule: a launch or slam during preparation or the lock drops the attack.
+            foreach (var (name, toLock, recovery) in new[] { ("SurveillanceTurret", 1.01f, 1.51f), ("FlyingDrone", .81f, 1.21f) })
+            {
+                yield return Spawn(name, Vector2.left * 3);
+                Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing), name);
+                Health.ApplyDamage(1, Combat.Center + Vector2.left); Tick();
+                Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing), name + ": an ordinary hit keeps the telegraph.");
+                Health.ApplyDamage(1, Combat.Center + Vector2.left, true, true); Tick();
+                Assert.That(Phase, Is.EqualTo(EnemyPhase.Recovery), name + ": an interrupting hit in preparation goes to recovery.");
+                Assert.That(Combat.Target, Is.Null, name + ": the attack is cleared.");
+                Tick(recovery); Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing), name + ": a new telegraph after recovery.");
+                Tick(toLock); Assert.That(Phase, Is.EqualTo(EnemyPhase.Locked), name);
+                Health.ApplyDamage(1, Combat.Center + Vector2.left, true, true); Tick();
+                Assert.That(Phase, Is.EqualTo(EnemyPhase.Recovery), name + ": an interrupting hit while locked goes to recovery.");
+                Assert.That(Combat.Target, Is.Null, name + ": the attack is cleared.");
+                Tick(.41f); Assert.That(Combat.ShotVersion, Is.Zero, name + ": the locked shot is never fired.");
+                Cleanup();
+            }
         }
     }
 }

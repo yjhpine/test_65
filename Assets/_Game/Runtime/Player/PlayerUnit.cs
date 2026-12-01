@@ -1,3 +1,4 @@
+using ActionPlatformer.Environment;
 using ActionPlatformer.Units;
 using ActionPlatformer.Units.Features;
 using UnityEngine;
@@ -6,12 +7,16 @@ using UnityEngine.InputSystem;
 namespace ActionPlatformer.Player
 {
     [RequireComponent(typeof(PlayerInput), typeof(Rigidbody2D), typeof(CapsuleCollider2D))]
-    public sealed class PlayerUnit : Unit, IPlayerActionState, IUnitRepositionState, IUnitViewSource, ICharacterMotionState
+    public sealed class PlayerUnit : Unit, IPlayerActionState, IUnitRepositionState, IUnitViewSource, ICharacterMotionState, IUnitHitAbsorber,
+        IGlitchJammable
     {
         [SerializeField] private PlayerTuning tuning;
         [SerializeField] private LayerMask groundMask = 1;
         [SerializeField] private PlayerVisual visual;
         [SerializeField] private GlitchTuning glitchTuning;
+        [SerializeField] private ShieldTuning shieldTuning;
+        [SerializeField] private StrongStrikeTuning strongTuning;
+        [SerializeField] private GrabTuning grabTuning;
         [SerializeField] private PlayerCombatTuning combatTuning;
         [SerializeField] private Camera aimCamera;
         [Tooltip("Optional camera overlay material for player damage flashes and vignette.")]
@@ -21,6 +26,8 @@ namespace ActionPlatformer.Player
         private readonly System.Collections.Generic.Queue<UnitDamageResult> pendingDamageFeedback =
             new System.Collections.Generic.Queue<UnitDamageResult>();
         private double hitVisualStartedAt = double.NegativeInfinity;
+        // The hit pose's length in game time; inside the damage slow motion it lasts about 0.3 s on screen.
+        private const float HitVisualDuration = .12f;
         private UnitDamageResult visualDamage;
         [Tooltip("Time to display Die before deactivating the player. UnitHealth Deactivate On Death must be off.")]
         [SerializeField, Min(0f)] private float deathDuration = 0.7f;
@@ -28,7 +35,7 @@ namespace ActionPlatformer.Player
         private PlayerInputReader inputReader;
         private IPlayerInputSource input;
         private readonly InputBuffer jumpBuffer = new InputBuffer();
-        private float horizontalInput;
+        private float horizontalInput, verticalInput;
         private bool jumpHeld;
         private double lastGroundedAt = double.NegativeInfinity;
         private bool jumpGraceAvailable;
@@ -42,7 +49,21 @@ namespace ActionPlatformer.Player
         // Real-time protection after a hit; see PlayerCombatTuning.DamageInvulnerability.
         private float invulnerableRemaining;
         private bool pendingJumpRelease;
-        private bool pendingGlitch, pendingAttack, pendingCancel;
+        private bool pendingGlitch, pendingAttack, pendingCancel, pendingShield, pendingGrab, pendingThrow;
+        private Vector2 throwAim, holdAim;
+        // A Shift press while holding: the cursor point a surface is searched around.
+        private bool pendingSurface;
+        private Vector2 surfaceCursor;
+        // Space while hanging on a surface.
+        private bool pendingDrop;
+        // Set while the world is stopped (pause, not a hit stop): a button let go meanwhile ends the charge.
+        private bool chargeSuspended;
+        // A charged release waits for the first step that allows a new attack.
+        private bool strongBuffered;
+        private Vector2 strongAim;
+        private Vector2 chargeAim;
+        private uint strongCount;
+        private readonly System.Collections.Generic.List<UnitHealth> struckByStrong = new System.Collections.Generic.List<UnitHealth>(8);
         private GlitchRequest glitchRequest;
         // A Shift press while a swing cannot be left yet (windup, active, slam descent): the latest one is kept,
         // with the target and direction aimed at the press, and runs once the attack allows repositioning.
@@ -111,7 +132,8 @@ namespace ActionPlatformer.Player
                 if (owner == null) return;
                 owner.controlLocks--;
                 owner.ClearJumpState();
-                owner.pendingGlitch = owner.pendingAttack = owner.pendingCancel = owner.bufferedGlitch = false;
+                owner.pendingGlitch = owner.pendingAttack = owner.pendingCancel = owner.bufferedGlitch = owner.pendingGrab = false;
+                owner.pendingThrow = owner.pendingSurface = owner.pendingDrop = false;
                 owner = null;
             }
         }
@@ -121,6 +143,12 @@ namespace ActionPlatformer.Player
         public Vector2 Velocity => Motor == null ? Vector2.zero : Motor.Velocity;
         public bool IsGrounded => Motor != null && Motor.IsGrounded;
         public PlayerGlitch Glitch { get; private set; }
+        public PlayerShield Shield { get; private set; }
+        public PlayerCharge Charge { get; private set; }
+        public PlayerGrab Grab { get; private set; }
+        private bool IsHoldingEnemy => Grab != null && Grab.IsHolding;
+        public PlayerCling Cling { get; private set; }
+        private bool IsClinging => Cling != null && Cling.IsClinging;
         public PlayerCombat Combat { get; private set; }
         public PlayerImpactFeedback Feedback { get; private set; }
         public GlitchPreview GlitchPreview { get; private set; }
@@ -139,6 +167,18 @@ namespace ActionPlatformer.Player
         public float GlitchMaxDistance => glitchTuning != null ? glitchTuning.MaxDistance : 0f;
         // Shared combo progress for the HUD: executed strikes in the live chain and the strike count of a full combo.
         public int ComboCount => Combat == null ? 0 : Combat.ComboCount(Time.timeAsDouble);
+        // A jam shot: teleporting (enemy, terrain, burrow, chase) locked for a while; walking, jumping and attacking stay.
+        public bool IsJammed => Time.timeAsDouble < jammedUntil;
+        public ClingPresentation ClingPresentation => IsClinging
+            ? new ClingPresentation { Clinging = true, Normal = Cling.Normal, Motion = Cling.LastMove } : default;
+        public void Jam(float seconds)
+        {
+            if (!(seconds > 0f) || float.IsInfinity(seconds) || Glitch == null) return;
+            double now = Time.timeAsDouble;
+            jammedUntil = System.Math.Max(jammedUntil, now + seconds);
+            Glitch.BlockFor(now, seconds);
+        }
+        private double jammedUntil = double.NegativeInfinity;
         public int ComboLength => Combat == null ? 0 : Combat.ComboLength;
         // Called by the stage when a kill clears the current enemy group.
         public void PresentFinalBlow() { if (isActiveAndEnabled) Feedback?.PlayFinalBlow(Time.unscaledTimeAsDouble); }
@@ -155,9 +195,9 @@ namespace ActionPlatformer.Player
                 if (!isActiveAndEnabled || health == null) return default;
                 bool dying = !health.IsAlive;
                 bool invulnerable = !dying && invulnerableRemaining > 0f;
-                float duration = dying ? Mathf.Max(0f, deathDuration) : .12f;
+                float duration = dying ? Mathf.Max(0f, deathDuration) : HitVisualDuration;
                 double started = dying ? deathStartedAt : hitVisualStartedAt;
-                double elapsed = (dying ? Time.timeAsDouble : Time.unscaledTimeAsDouble) - started;
+                double elapsed = Time.timeAsDouble - started;
                 if (!dying && (duration <= 0f || elapsed >= duration)) return new PlayerReactionPresentation { Invulnerable = invulnerable };
                 return new PlayerReactionPresentation { Kind = dying ? PlayerReaction.Die : PlayerReaction.Hit,
                     Version = health.DamageVersion, HasDirection = visualDamage.HasDirection, Direction = visualDamage.Direction,
@@ -166,10 +206,236 @@ namespace ActionPlatformer.Player
             }
         }
 
+        private readonly System.Collections.Generic.List<Collider2D> burstOverlaps = new System.Collections.Generic.List<Collider2D>(16);
+        private readonly System.Collections.Generic.List<RaycastHit2D> burstRays = new System.Collections.Generic.List<RaycastHit2D>(16);
+
+        // A hit the raised shield takes: no damage, the same protection a hit grants, and a burst next physics step.
+        bool IUnitHitAbsorber.TryAbsorb(Vector2 direction)
+        {
+            if (Shield == null || !isActiveAndEnabled || !Shield.Absorb(Time.timeAsDouble)) return false;
+            if (combatTuning != null && combatTuning.DamageInvulnerability > 0f)
+            {
+                invulnerableRemaining = combatTuning.DamageInvulnerability;
+                health.SetInvulnerable(true);
+            }
+            return true;
+        }
+
+        private void UpdateCharge(PlayerCommand command)
+        {
+            if (Charge == null) return;
+            if (Time.timeScale <= 0f && (Feedback == null || !Feedback.IsHitStopped))
+            {
+                chargeSuspended = true;
+                return;
+            }
+            if (chargeSuspended && !command.AttackHeld) Charge.Cancel();
+            chargeSuspended = false;
+            if (IsControlLocked || IsUnderground)
+            {
+                Charge.Cancel();
+                return;
+            }
+            double now = Time.timeAsDouble;
+            if (command.AttackPressed) Charge.Press(now);
+            Charge.Hold(command.AttackHeld, now);
+            if (Charge.IsCharging(now)) chargeAim = AimDirection(command);
+            switch (Charge.ConsumeRelease())
+            {
+                // A short press is the slash, started (or kept as the follow-up) when it is let go.
+                case ChargeRelease.Slash:
+                    if (!pendingAttack && Combat != null) { pendingAttack = true; Combat.BufferAttack(now); }
+                    break;
+                case ChargeRelease.Strong:
+                    strongBuffered = true;
+                    strongAim = AimDirection(command);
+                    break;
+            }
+        }
+
+        public ChargePresentation ChargePresentation
+        {
+            get
+            {
+                double now = Time.timeAsDouble;
+                if (Charge == null || !Charge.IsCharging(now)) return default;
+                return new ChargePresentation { Active = true, Ready = Charge.IsReady(now), Progress = Charge.Progress(now),
+                    Direction = chargeAim, Gather = Charge.Gather(now) };
+            }
+        }
+
+        public Vector2 StrongDirection => Combat != null ? Combat.StrongDirection : default;
+
+        public HoldPresentation HoldPresentation =>
+            IsHoldingEnemy ? new HoldPresentation { Holding = true, Direction = holdAim } : default;
+
+        // From the body center toward the cursor; without a cursor, straight ahead.
+        private Vector2 AimDirection(PlayerCommand command)
+        {
+            var ahead = new Vector2(Facing, 0f);
+            if (!command.HasAim || aimCamera == null) return ahead;
+            Ray ray = Feedback != null ? Feedback.ScreenPointToRay(command.AimScreenPosition) :
+                aimCamera.ScreenPointToRay(command.AimScreenPosition);
+            var plane = new Plane(Vector3.forward, new Vector3(0f, 0f, transform.position.z));
+            if (!plane.Raycast(ray, out float distance)) return ahead;
+            Vector2 offset = (Vector2)ray.GetPoint(distance) - BodyCenter;
+            return offset.sqrMagnitude > .01f ? offset.normalized : ahead;
+        }
+
+        // F picks up an enemy, or puts down the held one; attack throws it.
+        private void StepGrab(double now)
+        {
+            bool press = pendingGrab, throwPress = pendingThrow;
+            pendingGrab = pendingThrow = false;
+            if (Grab == null) return;
+            if (Grab.IsHolding)
+            {
+                if (throwPress)
+                {
+                    if (Mathf.Abs(throwAim.x) > .05f) facing = Mathf.Sign(throwAim.x);
+                    Grab.Throw(BodyCenter, throwAim, PresentBurstHit);
+                }
+                else if (press) Grab.PutDown();
+                return;
+            }
+            if (!press) return;
+            // Not while attacking, underground, or with the shield up.
+            if (IsUnderground || IsControlLocked || (Combat != null && Combat.IsAttacking) ||
+                (Shield != null && Shield.Phase == ShieldPhase.Active)) return;
+            if (!Grab.TryGrab(BodyCenter, facing, now)) return;
+            // Only walking and jumping while holding: drop anything queued.
+            lockOnTarget = null;
+            Charge?.Cancel();
+            strongBuffered = false;
+            Combat?.ClearBufferedAttack();
+            pendingAttack = pendingGlitch = bufferedGlitch = false;
+        }
+
+        // A held enemy goes along to a floor, wall or ceiling near the cursor. True when the player moved.
+        private bool StepSurfaceTeleport(double now)
+        {
+            if (!pendingSurface) return false;
+            pendingSurface = false;
+            if (Glitch == null || grabTuning == null || !StandsOnTerrain || IsUnderground || !CanReposition(now) ||
+                !Glitch.PreviewSurface(surfaceCursor, grabTuning.SurfaceAimRadius, StandingGroup, now, out _).CanExecute) return false;
+            // Active domains are checked at the start (no movement) and at the arrival, as for enemy glitches.
+            if (GlitchHazards.Count > 0 && GlitchHazards.Contains(BodyCenter)) { DieInGlitchHazard(); return false; }
+            if (!Glitch.TryExecuteSurface(surfaceCursor, grabTuning.SurfaceAimRadius, StandingGroup, now, out var aim)) return false;
+            Cling.End();
+            pendingDrop = false;   // a Space pressed for the old hang does not drop from the new one
+            lockOnTarget = null;
+            // A wall or ceiling is hung on, facing out from a wall; a floor is just stood on.
+            if (aim.Normal != Vector2.up)
+            {
+                if (aim.Normal.x != 0f) facing = Mathf.Sign(aim.Normal.x);
+                Cling.Begin(aim);
+                // A follow-up or strong strike kept from before the hang would fire on letting go: drop them.
+                Combat?.ClearBufferedAttack();
+                strongBuffered = false;
+            }
+            unchecked { RepositionVersion++; }
+            Combat?.ExtendCombo(now);
+            ClearRecoil();
+            ClearJumpState();
+            Grab.Refresh(now);
+            if (GlitchHazards.Count > 0 && GlitchHazards.Contains(Glitch.Presentation.To)) DieInGlitchHazard();
+            return true;
+        }
+
+        // The held enemy goes where the player will be after this physics step.
+        private void CarryHeld()
+        {
+            if (IsUnderground) Grab?.Release();
+            if (Grab == null || Motor == null || ReferenceEquals(Grab.Held, null)) return;
+            Grab.Carry(BodyCenter, facing, Time.timeAsDouble, Motor.Velocity * Time.fixedDeltaTime,
+                IsClinging && Cling.Normal == Vector2.down);
+        }
+
+        // Up and down on a wall, left and right on a ceiling (turning that way).
+        private void CrawlAlongSurface()
+        {
+            if (grabTuning == null || glitchTuning == null) return;
+            bool ceiling = Cling.Normal == Vector2.down;
+            float input = ceiling ? horizontalInput : verticalInput;
+            if (ceiling && Mathf.Abs(horizontalInput) > .01f) facing = Mathf.Sign(horizontalInput);
+            Cling.Crawl(input, grabTuning.SurfaceCrawlSpeed, glitchTuning.Clearance, Time.fixedDeltaTime,
+                GetComponent<CapsuleCollider2D>(), glitchTuning.ObstacleMask);
+        }
+
+        // Lets go of the surface; a jump pressed while hanging never carries into a jump.
+        private void LetGoOfSurface()
+        {
+            if (!IsClinging) return;
+            Cling.End();
+            ClearJumpState();
+        }
+
+        private void PerformStrongStrike(Vector2 direction)
+        {
+            unchecked { strongCount++; }
+            float speed = strongTuning.LaunchSpeed;
+            // Unless aimed down, a little lift so ground enemies fly.
+            var velocity = new Vector2(direction.x * speed,
+                direction.y > -.3f ? Mathf.Max(direction.y * speed, strongTuning.LaunchLift) : direction.y * speed);
+            // Everything in the radius, and in front everything the long crescent sweeps over.
+            Vector2 center = BodyCenter;
+            float side = Combat.Facing < 0f ? -1f : 1f;
+            PlayerLaunchStrike.CrescentReach? crescent = strongTuning.HasCrescent
+                ? new PlayerLaunchStrike.CrescentReach
+                {
+                    Center = center + new Vector2(strongTuning.CrescentCenter.x * side, strongTuning.CrescentCenter.y),
+                    Radii = strongTuning.CrescentRadii, From = strongTuning.CrescentFrom, To = strongTuning.CrescentTo, Facing = side
+                }
+                : (PlayerLaunchStrike.CrescentReach?)null;
+            int hits = PlayerLaunchStrike.Execute(this, center, strongTuning.Radius, strongTuning.Damage,
+                strongTuning.TargetMask, strongTuning.ObstacleMask, _ => velocity, strongTuning.LaunchMaxDuration,
+                0x40000000u | strongCount, Combat.Facing, burstOverlaps, burstRays, PresentBurstHit, struckByStrong, crescent);
+            if (hits > 0) Feedback?.Play(new PlayerImpact(direction, PlayerImpactStrength.Heavy), Time.unscaledTimeAsDouble, false);
+            // A short chase: glitches to the struck enemies ignore the distance limit.
+            if (struckByStrong.Count > 0) Glitch?.ExemptRange(struckByStrong, Time.timeAsDouble + strongTuning.ChaseWindow);
+        }
+
+        private void StepShield(double now)
+        {
+            bool pressed = pendingShield;
+            pendingShield = false;
+            if (Shield == null) return;
+            if (pressed) Shield.TryPress(now, health.IsAlive && !IsControlLocked && !IsUnderground);
+            Shield.Tick(now);
+            if (Shield.ConsumeBurst()) Burst();
+        }
+
+        private uint executedBursts;
+        private Vector2 lastBurstCenter;
+
+        public ShieldPresentation ShieldPresentation => Shield == null ? default : new ShieldPresentation
+        {
+            Active = Shield.Phase == ShieldPhase.Active, Remaining01 = Shield.Remaining01(Time.timeAsDouble),
+            BurstVersion = executedBursts, BurstCenter = lastBurstCenter, BurstRadius = shieldTuning.BurstRadius
+        };
+
+        private void Burst()
+        {
+            lastBurstCenter = BodyCenter;
+            unchecked { executedBursts++; }
+            int hits = ShieldBurst.Execute(this, BodyCenter, facing, shieldTuning, burstOverlaps, burstRays, PresentBurstHit);
+            if (hits > 0) Feedback?.Play(new PlayerImpact(Vector2.up, PlayerImpactStrength.Heavy), Time.unscaledTimeAsDouble, false);
+        }
+
+        // Burst hits and wall kills reuse the attack hit effects; a kill adds its own hit stop.
+        private void PresentBurstHit(PlayerHitPresentation hit)
+        {
+            if (!this || !isActiveAndEnabled) return;
+            visual?.PresentHit(hit);
+            Feedback?.PlayHit(hit, Time.unscaledTimeAsDouble);
+            if (hit.Killed) Feedback?.Play(new PlayerImpact(hit.Direction, PlayerImpactStrength.Heavy, true), Time.unscaledTimeAsDouble, false);
+        }
+
         protected override bool TryInitializeUnit()
         {
             if (tuning == null) { Debug.LogError("Player tuning is missing.", this); return false; }
             Motor = new CharacterMotor2D(GetComponent<Rigidbody2D>(), GetComponent<CapsuleCollider2D>(), tuning, groundMask);
+            Cling = new PlayerCling(Motor);
             inputReader = new PlayerInputReader(GetComponent<PlayerInput>());
             input = inputReader;
             TryGetComponent(out health);
@@ -186,6 +452,21 @@ namespace ActionPlatformer.Player
                         combatTuning.EnableCombo ? new SequentialComboRule(combatTuning.ComboLength, combatTuning.RetainComboOnTargetChange) : null,
                         combatTuning.EnablePositionAttacks ? new PositionAttackSelector(combatTuning) : null,
                         combatTuning.EnableHitReactions ? new GroundHitReaction(combatTuning) : null);
+            }
+            if (shieldTuning != null)
+            {
+                if (health == null || !shieldTuning.TryValidate()) { Debug.LogError("The shield needs valid tuning and UnitHealth.", this); return false; }
+                Shield = new PlayerShield(shieldTuning);
+            }
+            if (grabTuning != null)
+            {
+                if (health == null || !grabTuning.TryValidate()) { Debug.LogError("Grabbing needs valid tuning and UnitHealth.", this); return false; }
+                Grab = new PlayerGrab(this, GetComponent<CapsuleCollider2D>(), grabTuning);
+            }
+            if (strongTuning != null && Combat != null)
+            {
+                if (!strongTuning.TryValidate()) { Debug.LogError("The strong strike needs valid tuning.", this); return false; }
+                Charge = new PlayerCharge(strongTuning);
             }
             if (combatTuning != null) Feedback = new PlayerImpactFeedback(combatTuning, aimCamera, damageScreenMaterial);
             if (health != null) health.DamageApplied += OnDamageApplied;
@@ -256,7 +537,9 @@ namespace ActionPlatformer.Player
                     visual?.NotifyDamage();
                     continue;
                 }
-                hitVisualStartedAt = Time.unscaledTimeAsDouble;
+                // On game time (12-01, user: 히트 애니메이션이 슬로우모션으로 나온 다음 풀리게): the hit pose plays through the
+                // damage slow motion at its pace.
+                hitVisualStartedAt = Time.timeAsDouble;
                 Feedback?.PlayDamage(visualDamage.Direction, Time.unscaledTimeAsDouble);
                 visual?.NotifyDamage();
             }
@@ -273,10 +556,11 @@ namespace ActionPlatformer.Player
             if (command.GlitchPressed) GlitchPressed?.Invoke();
             GlitchPreview = default;
             SetMovementInput(command.Move.x, command.JumpHeld);
+            verticalInput = command.Move.y;
             hasAim = command.HasAim;
             aimScreenPosition = command.AimScreenPosition;
             // Locomotion owns idle facing; the cursor is consulted only when an attack can start.
-            if ((Combat == null || !Combat.IsAttacking) && Mathf.Abs(command.Move.x) > 0.01f)
+            if (!IsClinging && (Combat == null || !Combat.IsAttacking) && Mathf.Abs(command.Move.x) > 0.01f)
                 facing = Mathf.Sign(command.Move.x);
             // A glitch lock-on wins over movement and the cursor: the player keeps facing the target (backpedaling).
             ApplyLockOn();
@@ -286,24 +570,33 @@ namespace ActionPlatformer.Player
             }
             else
             {
-                if (Combat == null || !Combat.BlocksMovement(Motor.IsGrounded))
-                {
-                    if (command.JumpPressed) RequestJump();
-                }
+                // Space always lets go of a hang, even during an attack that locks movement.
+                if (IsClinging) { if (command.JumpPressed) pendingDrop = true; }
+                else if (command.JumpPressed && (Combat == null || !Combat.BlocksMovement(Motor.IsGrounded))) RequestJump();
                 // Releasing an existing jump still cuts its height during an air swing.
                 if (command.JumpReleased && (Combat == null || !Combat.BlocksMovement(Motor.IsGrounded)))
                     RequestJumpRelease();
-                if ((command.HasAim || command.GlitchPressed) && Glitch != null && aimCamera != null)
+                if ((command.HasAim || command.GlitchPressed) && Glitch != null && aimCamera != null && !IsHoldingEnemy &&
+                    TryCursor(command, out Vector2 cursor))
                 {
-                    Ray ray = Feedback != null ? Feedback.ScreenPointToRay(command.AimScreenPosition) :
-                        aimCamera.ScreenPointToRay(command.AimScreenPosition);
-                    var plane = new Plane(Vector3.forward, new Vector3(0f, 0f, transform.position.z));
-                    if (plane.Raycast(ray, out float distance))
+                    var selection = pendingGlitch ? glitchRequest : Glitch.Select(cursor);
+                    // Enemies win where they are aimed at (their arrival zone). Elsewhere a terrain face of the
+                    // standing colour near the cursor is the target when it is usable, or when the aim-assisted
+                    // enemy is missing or unusable too; otherwise the enemy.
+                    bool terrain = false;
+                    if (!pendingGlitch && (selection.Target == null || !Glitch.InArrivalZone(selection.Target, cursor)))
                     {
-                        var selection = pendingGlitch ? glitchRequest : Glitch.Select(ray.GetPoint(distance));
+                        var surface = RawSurfacePreview(cursor);
+                        terrain = surface.Visible && (surface.CanExecute || selection.Target == null ||
+                            !Glitch.Preview(selection, Time.timeAsDouble).CanExecute);
+                        if (terrain) TakeSurface(command, cursor, surface);
+                    }
+                    if (!terrain)
+                    {
                         var preview = Glitch.Preview(selection, Time.timeAsDouble);
                         if (preview.CanExecute && (!CanReposition(Time.timeAsDouble) || health.DamageVersion != observedDamage))
                         { preview.CanExecute = false; preview.Reason = GlitchBlockReason.Busy; }
+                        if (preview.Reason == GlitchBlockReason.Cooldown && IsJammed) preview.Reason = GlitchBlockReason.Jammed;
                         // Not a barrier: a usable glitch out of or into an active domain is marked lethal and still runs.
                         if (preview.CanExecute && GlitchHazards.Count > 0)
                             preview.Lethal = GlitchHazards.Contains(BodyCenter) || GlitchHazards.Contains(preview.Bounds.center);
@@ -324,8 +617,28 @@ namespace ActionPlatformer.Player
                     }
                 }
             }
+            // While holding, Shift aims at a floor, wall or ceiling only.
+            if (IsHoldingEnemy && !IsUnderground && (command.HasAim || command.GlitchPressed) && Glitch != null && aimCamera != null &&
+                TryCursor(command, out Vector2 heldCursor))
+            {
+                var surface = RawSurfacePreview(heldCursor);
+                if (surface.Visible) TakeSurface(command, heldCursor, surface);
+            }
+            if (command.GrabPressed) pendingGrab = true;
+            // While holding an enemy only walking, jumping and throwing work.
+            if (IsHoldingEnemy)
+            {
+                Charge?.Cancel();
+                holdAim = AimDirection(command);
+                if (command.AttackPressed) { pendingThrow = true; throwAim = holdAim; }
+                return;
+            }
+            if (command.ShieldPressed) pendingShield = true;
+            UpdateCharge(command);
             // A glitch in this physics step changes the attack's position. Validate the attack after it executes.
-            if (command.AttackPressed && !pendingAttack && (Combat != null || IsUnderground))
+            // With the strong strike, a press only starts the count (UpdateCharge decides on release); underground it
+            // is the emergence at once.
+            if (command.AttackPressed && !pendingAttack && (Combat != null || IsUnderground) && (Charge == null || IsUnderground))
             {
                 pendingAttack = true;
                 // A press during a swing is its single follow-up; underground it becomes the emergence.
@@ -333,7 +646,56 @@ namespace ActionPlatformer.Player
             }
         }
 
+        private bool TryCursor(PlayerCommand command, out Vector2 cursor)
+        {
+            cursor = default;
+            Ray ray = Feedback != null ? Feedback.ScreenPointToRay(command.AimScreenPosition) :
+                aimCamera.ScreenPointToRay(command.AimScreenPosition);
+            var plane = new Plane(Vector3.forward, new Vector3(0f, 0f, transform.position.z));
+            if (!plane.Raycast(ray, out float distance)) return false;
+            cursor = ray.GetPoint(distance);
+            return true;
+        }
+
+        // A terrain teleport needs the feet on terrain (or a hang on a wall or ceiling).
+        private bool StandsOnTerrain => (Motor != null && Motor.IsGrounded) || IsClinging;
+
+        // The face near the cursor as the glitch rules see it (range, view, gate, space, cooldown), before this
+        // player's own state (busy, hurt). Not visible when no face of the standing colour is near.
+        private GlitchPreview RawSurfacePreview(Vector2 cursor) => grabTuning == null ? default :
+            Glitch.PreviewSurface(cursor, grabTuning.SurfaceAimRadius, StandingGroup, Time.timeAsDouble, out _);
+
+        private void TakeSurface(PlayerCommand command, Vector2 cursor, GlitchPreview preview)
+        {
+            if (preview.CanExecute && (!StandsOnTerrain || !CanReposition(Time.timeAsDouble) || health.DamageVersion != observedDamage))
+            { preview.CanExecute = false; preview.Reason = GlitchBlockReason.Busy; }
+            if (preview.Reason == GlitchBlockReason.Cooldown && IsJammed) preview.Reason = GlitchBlockReason.Jammed;
+            if (preview.CanExecute && GlitchHazards.Count > 0)
+                preview.Lethal = GlitchHazards.Contains(BodyCenter) || GlitchHazards.Contains(preview.Bounds.center);
+            preview.Terrain = true;
+            GlitchPreview = preview;
+            if (!command.GlitchPressed) return;
+            pendingSurface = true;
+            surfaceCursor = cursor;
+            bufferedGlitch = false;   // the newer press replaces a kept enemy glitch
+        }
+
         private bool CanReposition(double now) => Combat == null || Combat.CanReposition(now);
+        // The colour under the feet, or of the wall or ceiling hung on; -1 (no face matches) in the air.
+        private int StandingGroup => IsClinging ? Cling.Group : Motor != null && Motor.Ground != null ? GroundGroup() : -1;
+
+        // The type under the feet: the ground collider's, or on a tilemap the tile under the middle of the feet
+        // (else under either edge, when the middle is over a gap).
+        private int GroundGroup()
+        {
+            var ground = Motor.Ground;
+            Bounds feet = GetComponent<CapsuleCollider2D>().bounds;
+            float y = feet.min.y - .05f;
+            int group = TerrainLink.GroupAt(ground, new Vector2(feet.center.x, y));
+            if (group < 0) group = TerrainLink.GroupAt(ground, new Vector2(feet.min.x + .05f, y));
+            if (group < 0) group = TerrainLink.GroupAt(ground, new Vector2(feet.max.x - .05f, y));
+            return group;
+        }
         private Vector2 BodyCenter => GetComponent<CapsuleCollider2D>().bounds.center;
 
         // A glitch started or ended inside an active domain kills outright; invulnerability and remaining health do not matter.
@@ -390,10 +752,19 @@ namespace ActionPlatformer.Player
 
         private void FixedUpdate()
         {
+            StepPhysics();
+            CarryHeld();
+        }
+
+        private void StepPhysics()
+        {
             if (Motor == null || tuning == null) return;
             double now = Time.timeAsDouble;
             if (!UpdateReactions(now))
             {
+                Shield?.Cancel(now);
+                Charge?.Cancel();
+                pendingShield = false;
                 ClearRecoil();
                 if (isActiveAndEnabled)
                 {
@@ -404,9 +775,20 @@ namespace ActionPlatformer.Player
                 return;
             }
             if (IsScriptedTransferring) return;
+            StepShield(now);
+            StepGrab(now);
+            Cling?.Check();
+            bool teleported = StepSurfaceTeleport(now);
+            if (health != null && !health.IsAlive) return;
+            if (pendingDrop) { pendingDrop = false; LetGoOfSurface(); }
+            // With empty hands, attacking or a usable enemy glitch lets go first.
+            if (IsClinging && !IsHoldingEnemy && (pendingAttack || strongBuffered ||
+                (pendingGlitch && Glitch != null && CanReposition(now) && Glitch.Preview(glitchRequest, now).CanExecute)))
+                LetGoOfSurface();
             if (recoilQueued)
             {
                 recoilQueued = false;
+                stepping = false;   // the hit's push back takes over from the forward step
                 recoilIsKnockback = false;
                 recoilVelocity = queuedRecoilVelocity;
                 recoilDuration = recoilRemaining = queuedRecoilDuration;
@@ -417,10 +799,10 @@ namespace ActionPlatformer.Player
                 // Leaving the ground first keeps the push from being cut at the edge it starts beside.
                 if (combatTuning.DamageKnockbackLift > 0f) Motor.SetVerticalVelocity(combatTuning.DamageKnockbackLift);
             }
-            if (!IsUnderground) Motor.RefreshContacts();
+            if (!IsUnderground && !IsClinging) Motor.RefreshContacts();
             bool wasUnderground = IsUnderground;
             Glitch?.Tick(now);
-            bool relocated = false;
+            bool relocated = teleported;
             if (wasUnderground)
             {
                 if (pendingCancel) Glitch.CancelUnderground();
@@ -482,6 +864,7 @@ namespace ActionPlatformer.Player
                     unchecked { RepositionVersion++; }
                     Combat?.ExtendCombo(now);
                     relocated = true;
+                    airHovers = 0;   // a glitch renews the air swings that hold her
                     ClearRecoil();
                     ClearJumpState();
                     FaceArrival();
@@ -494,16 +877,35 @@ namespace ActionPlatformer.Player
                     Combat?.TryAttack(Glitch?.ArrivalTarget, facing, false, now, Motor.IsGrounded);
                 }
             }
-            // A press that arrived with a burrowing glitch is the next step's emergence request.
+            // A press that arrived with a burrowing glitch is the next step's emergence request; so is a click still
+            // held short of the strong strike (it would have been the slash).
+            if (!wasUnderground && IsUnderground && Charge != null && Charge.IsCounting && !Charge.IsReady(now)) pendingAttack = true;
             pendingAttack = pendingAttack && !wasUnderground && IsUnderground;
             pendingGlitch = pendingCancel = false;
             glitchRequest = default;
-            if (IsUnderground) return;
+            // Burrowing drops a charge or a released strike; nothing fires after coming back up.
+            if (IsUnderground) { strongBuffered = false; Charge?.Cancel(); return; }
+            // Hanging: no locomotion, jumping or recoil until it lets go.
+            if (IsClinging)
+            {
+                // A swing begun before the hang still runs to Ready (no launch or recoil while hanging).
+                if (Combat != null) { Combat.Tick(now); Combat.ConsumeRecoil(out _, out _); }
+                airHovers = 0;
+                ApplyImpactFeedback();
+                CrawlAlongSurface(); ClearJumpState(); ClearRecoil(); return;
+            }
             bool wasDescending = Combat != null && Combat.IsDescending;
             if (Combat != null && Combat.Tick(now))
             {
                 Motor.SetVerticalVelocity(Combat.LaunchSpeed);
                 relocated = true;
+            }
+            if (Combat != null && Combat.ConsumeStrong(out var strikeDirection)) PerformStrongStrike(strikeDirection);
+            if (strongBuffered && Combat != null && Combat.CanAttack(now))
+            {
+                strongBuffered = false;
+                Motor.RefreshContacts();
+                if (Combat.TryStrongAttack(strongAim, strongTuning, now, Motor.IsGrounded, facing)) facing = Combat.Facing;
             }
             if (Combat != null && Combat.ConsumeBufferedAttack(now))
             {
@@ -518,6 +920,7 @@ namespace ActionPlatformer.Player
                 queuedRecoilVelocity = recoil;
                 queuedRecoilDuration = recoilTime;
             }
+            BeginStep(now);
             bool movementLocked = Combat != null && Combat.BlocksMovement(Motor.IsGrounded);
             if (movementLocked)
             {
@@ -550,11 +953,23 @@ namespace ActionPlatformer.Player
             if (wasDescending) Motor.StopSlam();
             if (relocated) { Motor.RefreshContacts(); return; }
             Motor.RefreshContacts();
+            if (Motor.IsGrounded) airHovers = 0;
+            // An air swing holds her still until it ends, then she falls (a hit's knockback still wins).
+            if (!recoilIsKnockback && HoldsInAir(now))
+            {
+                ClearJumpState();
+                ClearRecoil();
+                Motor.Hover();
+                return;
+            }
             if (recoilRemaining > 0f && ApplyRecoil()) return;
             if (movementLocked)
             {
-                // Keep gravity and attack-owned vertical motion, but suppress locomotion throughout Recovery.
-                Motor.Simulate(0f, jumpHeld, Time.fixedDeltaTime);
+                // Keep gravity and attack-owned vertical motion, but suppress locomotion throughout Recovery;
+                // only the swing's own forward step moves her.
+                float step = StepVelocity(now);
+                if (step != 0f) Motor.SimulateRecoil(step, false, Time.fixedDeltaTime);
+                else Motor.Simulate(0f, jumpHeld, Time.fixedDeltaTime);
                 return;
             }
             if (Motor.IsGrounded) { lastGroundedAt = now; jumpGraceAvailable = true; }
@@ -609,6 +1024,11 @@ namespace ActionPlatformer.Player
             if (observedDamage != health.DamageVersion)
             {
                 observedDamage = health.DamageVersion;
+                // Any hit, light ones included, drops a held enemy.
+                Grab?.Release();
+                pendingThrow = pendingSurface = false;
+                // Any hit, light ones included, drops off a surface (before any knockback).
+                LetGoOfSurface();
                 // A light hit (straight/shotgun shot) keeps the attack, combo, walking and jumping; only the next glitch waits.
                 if (health.LastDamage.Light)
                 {
@@ -618,6 +1038,8 @@ namespace ActionPlatformer.Player
                 }
                 if (Combat != null && (Combat.IsDescending || Combat.IsPreparingSlam)) Motor.StopSlam();
                 Combat?.Interrupt(now);
+                Charge?.Cancel();
+                strongBuffered = false;
                 Feedback?.Reset();
                 PresentDamage();
                 Glitch?.CancelUnderground();
@@ -647,14 +1069,19 @@ namespace ActionPlatformer.Player
             Feedback?.Reset();
             GlitchPreview = default;
             if (preserveGlitchCooldown) Glitch?.CancelUnderground();
-            else Glitch?.Reset();
+            else { Glitch?.Reset(); jammedUntil = double.NegativeInfinity; }
             if (Combat != null && (Combat.IsDescending || Combat.IsPreparingSlam)) Motor?.StopSlam();
             Combat?.Reset();
-            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = false;
+            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = pendingShield = pendingGrab = pendingThrow = pendingSurface = pendingDrop = false;
+            Cling?.End();
+            Grab?.Release();
             glitchRequest = bufferedGlitchRequest = default;
+            Shield?.Cancel(Time.timeAsDouble);
+            Charge?.Cancel();
+            strongBuffered = false;
             ClearJumpState();
             ClearRecoil();
-            horizontalInput = 0f;
+            horizontalInput = verticalInput = 0f;
             jumpHeld = false;
             hasAim = false;
             aimScreenPosition = Vector2.zero;
@@ -685,6 +1112,115 @@ namespace ActionPlatformer.Player
             if (Motor.IsGrounded && !Motor.HasGroundAhead(velocity, Mathf.Abs(velocity) * step)) { ClearRecoil(); return false; }
             Motor.SimulateRecoil(velocity, !recoilIsKnockback && jumpHeld, step);
             return true;
+        }
+
+        // Air attack hover (2026-11-30, user: 공중에서 공격할때 잠깐 멈추게; 12-01: 0.05초 멈추게): an air swing, or a strong
+        // strike begun in the air, holds her still for AirHoverDuration from its start, then she falls through the rest of
+        // it. Each new swing takes one of the hovers she has until she lands (or glitches); past them, the swing falls.
+        private int airHovers;
+        private uint hoverAttackVersion;
+        private bool hoverAllowed;
+
+        private bool HoldsInAir(double now)
+        {
+            if (Combat == null || combatTuning == null || !Combat.IsAttacking || Motor.IsGrounded) return false;
+            var attack = Combat.GetPresentation(now);
+            if (attack.Kind != PlayerAttack.Air && !(attack.Kind == PlayerAttack.Strong && attack.Airborne)) return false;
+            if (attack.Version != hoverAttackVersion)
+            {
+                hoverAttackVersion = attack.Version;
+                hoverAllowed = airHovers < combatTuning.AirHoverAttacks && combatTuning.AirHoverDuration > 0f;
+                if (hoverAllowed) airHovers++;
+            }
+            return hoverAllowed && now - attack.StartedAt < combatTuning.AirHoverDuration - 1e-6;
+        }
+
+        // Ground attack step (2026-12-01, anim session: 지상 공격에 앞으로 내딛기): each ground side swing, and a strong
+        // strike begun on the ground, steps forward over its windup + active time, fast at first and easing out so most of
+        // it is covered by the time the swing hits. Walls stop it physically; a living enemy ahead and a platform edge end
+        // it. Air attacks never step.
+        private const float StepEasePower = 4f;
+        private uint stepAttackVersion;
+        private bool stepping;
+        private double stepStartedAt;
+        private float stepDuration, stepDistance, stepDirection, stepCovered;
+        private readonly System.Collections.Generic.List<Collider2D> stepHits = new System.Collections.Generic.List<Collider2D>(16);
+
+        private void BeginStep(double now)
+        {
+            if (Combat == null || combatTuning == null || !Combat.IsAttacking) { stepping = false; return; }
+            var attack = Combat.GetPresentation(now);
+            if (attack.Version == stepAttackVersion) return;
+            stepAttackVersion = attack.Version;
+            stepping = false;
+            if (attack.Airborne || !Motor.IsGrounded) return;
+            float distance, time;
+            if (attack.Kind == PlayerAttack.Side)
+            {
+                distance = combatTuning.SideStepDistance;
+                time = combatTuning.SideStepTime > 0f ? combatTuning.SideStepTime : combatTuning.Windup + combatTuning.ActiveDuration;
+            }
+            else if (attack.Kind == PlayerAttack.Strong && strongTuning != null)
+            {
+                distance = combatTuning.StrongStepDistance;
+                time = combatTuning.StrongStepTime > 0f ? combatTuning.StrongStepTime : strongTuning.Windup + strongTuning.ActiveDuration;
+            }
+            else return;
+            if (distance <= 0f) return;
+            stepping = true;
+            stepStartedAt = attack.StartedAt;
+            stepDuration = time;
+            stepDistance = distance;
+            stepDirection = Combat.Facing;
+            stepCovered = 0f;
+        }
+
+        // This physics step's share of the eased step, as a horizontal speed (0 when nothing is left or it is blocked).
+        private float StepVelocity(double now)
+        {
+            if (!stepping) return 0f;
+            if (Combat == null || !Combat.IsAttacking || Combat.GetPresentation(now).Version != stepAttackVersion || !Motor.IsGrounded)
+            {
+                stepping = false;
+                return 0f;
+            }
+            float dt = Time.fixedDeltaTime;
+            float u = stepDuration > 0f ? Mathf.Clamp01((float)((now + dt - stepStartedAt) / stepDuration)) : 1f;
+            float covered = 1f - Mathf.Pow(1f - u, StepEasePower);
+            float delta = (covered - stepCovered) * stepDistance;
+            stepCovered = covered;
+            if (u >= 1f) stepping = false;
+            if (delta <= 0f) return 0f;
+            float room = StepRoom(delta);
+            if (room < delta) { stepping = false; delta = room; }
+            if (delta <= 0f || !Motor.HasGroundAhead(stepDirection, delta)) { stepping = false; return 0f; }
+            return stepDirection * delta / dt;
+        }
+
+        // How far she can step before touching a living enemy ahead; one she already overlaps from behind stops it at once.
+        private float StepRoom(float distance)
+        {
+            var bounds = GetComponent<CapsuleCollider2D>().bounds;
+            var area = new Vector2(bounds.size.x + distance, bounds.size.y * .9f);
+            var center = new Vector2(bounds.center.x + stepDirection * distance * .5f, bounds.center.y);
+            Physics2D.OverlapBox(center, area, 0f, UnitPhysics2D.Filter(combatTuning.TargetMask), stepHits);
+            float room = distance;
+            for (int i = 0; i < stepHits.Count; i++)
+            {
+                var other = stepHits[i];
+                if (other.isTrigger) continue;
+                var target = other.GetComponentInParent<UnitHealth>();
+                if (target == null || target.Owner == this || !target.IsAlive || target.Owner.Kind != UnitKind.Monster) continue;
+                var enemy = other.bounds;
+                float gap = stepDirection > 0f ? enemy.min.x - bounds.max.x : bounds.min.x - enemy.max.x;
+                if (gap < 0f)
+                {
+                    if ((enemy.center.x - bounds.center.x) * stepDirection > 0f) return 0f;
+                    continue;
+                }
+                room = Mathf.Min(room, gap);
+            }
+            return room;
         }
 
         private void ClearRecoil()

@@ -56,6 +56,22 @@ namespace ActionPlatformer.Player
         private Sprite previewDiscSprite, previewRingSprite, rangeRingSprite;
         private Texture2D previewDiscTexture, previewRingTexture, rangeRingTexture;
         private SpriteRenderer glitchRange;
+        private SpriteRenderer shieldRing, burstRing;
+        private SpriteRenderer throwArrow, throwArrowHead;
+        // The strong strike's charge (2026-11-30): glitch energy drawn into her, then a two-tone glitch outline that glows
+        // once releasing would strike (a short white pop and a 2 px rim at the moment it fills).
+        private SpriteRenderer chargeGather;
+        private bool chargeGlowing;
+        private double chargeReadyAt = double.NegativeInfinity;
+        private Color defaultOutlineColor = new Color(1f, .12f, .25f, 1f);
+        private static readonly Color GlitchTeal = new Color(.196f, .906f, .855f, 1f);   // #32e7da, the strong slash's teal
+        private static readonly Color GlitchRed = new Color(1f, .212f, .361f, 1f);       // #ff365c, its red
+        private const float ChargeReadyPop = .12f;
+        private uint observedBurst;
+        private double burstShownAt = double.NegativeInfinity;
+        private Vector2 burstCenter;
+        private float burstRadius;
+        private const float BurstShowDuration = .2f;
         private Sprite shapeSprite;
         private static readonly int Moving = Animator.StringToHash("Moving");
         private static readonly int Grounded = Animator.StringToHash("Grounded");
@@ -73,6 +89,41 @@ namespace ActionPlatformer.Player
         private static readonly int SlamLand = Animator.StringToHash("Base Layer.SlamLand");
         private static readonly int Hit = Animator.StringToHash("Base Layer.Hit");
         private static readonly int Die = Animator.StringToHash("Base Layer.Die");
+        // Hanging on a wall or ceiling (39 px set, 2026-11-30).
+        private static readonly int WallCling = Animator.StringToHash("Base Layer.WallCling");
+        private static readonly int WallSlide = Animator.StringToHash("Base Layer.WallSlide");
+        private static readonly int CeilingHang = Animator.StringToHash("Base Layer.CeilingHang");
+        // Sprinting up a wall (8 x 80 ms): the planted foot slides down about 5 sprite px a frame, so it stays put at
+        // 2.6 units/s; the clip is sped up or slowed to the real climb so her feet never skate.
+        private static readonly int WallSprint = Animator.StringToHash("Base Layer.WallSprint");
+        private const float WallSprintNativeSpeed = 2.6f;
+        // Crawling along a ceiling hand over hand (8 frames, 110/90 ms, drawn moving right): the gripping hand slides back
+        // about 20 sprite px a step, so it holds still at 2.1 units/s; sped up or slowed to the real crawl the same way.
+        private static readonly int CeilingCrawl = Animator.StringToHash("Base Layer.CeilingCrawl");
+        private const float CeilingCrawlNativeSpeed = 2.1f;
+        // The charged strike (39 px set, 2026-11-30): the windup pose, then the end pose held through active and recovery.
+        private static readonly int Strike = Animator.StringToHash("Base Layer.Strike");
+        // Bridges between actions (39 px set, 2026-12-01, animation session): played once by time, each cut short the
+        // moment she moves, jumps, attacks or is hit. Settling: a ground attack's end into idle (the sword lowers and
+        // breaks up), a stop from running, a landing; starting: idle into the run. Entering: idle or run into the first
+        // swing of a fresh combo, only within that swing's windup (its first 40 ms), so no attack timing changes.
+        // The return after a ground attack, per swing (12-01): legs gather from the lunge, the sword lowers, it breaks up.
+        // The second swing's art has its own, the strong strike its own; every other swing uses the first swing's.
+        private static readonly int ReturnIdle1 = Animator.StringToHash("Base Layer.ReturnIdle1");
+        private static readonly int ReturnIdle2 = Animator.StringToHash("Base Layer.ReturnIdle2");
+        private static readonly int ReturnStrike = Animator.StringToHash("Base Layer.ReturnStrike");
+        private static readonly int RunStop = Animator.StringToHash("Base Layer.RunStop");
+        private static readonly int LandIdle = Animator.StringToHash("Base Layer.LandIdle");
+        private static readonly int RunStart = Animator.StringToHash("Base Layer.RunStart");
+        private static readonly int IdleToAttack = Animator.StringToHash("Base Layer.IdleToAttack");
+        private static readonly int RunToAttack = Animator.StringToHash("Base Layer.RunToAttack");
+        private const float EntryBridgeTime = .04f;
+        private readonly System.Collections.Generic.Dictionary<int, float> clipLengths = new System.Collections.Generic.Dictionary<int, float>();
+        private int bridge;
+        private double bridgeUntil;
+        private bool wasGrounded = true, wasMoving, locomotionRestarted;
+        private uint entryAttackVersion;
+        private int entryBridge;
         private uint previousReactionVersion;
         private int currentAction;
         private uint previousAttackVersion;
@@ -94,6 +145,8 @@ namespace ActionPlatformer.Player
             originalPosition = transform.localPosition;
             originalRotation = transform.localRotation;
             originalColor = spriteRenderer.color;
+            var material = spriteRenderer.sharedMaterial;
+            if (material != null && material.HasProperty("_OutlineColor")) defaultOutlineColor = material.GetColor("_OutlineColor");
             foreach (var parameter in animator.parameters)
                 hasActionAnimations |= parameter.nameHash == ActionOverride && parameter.type == AnimatorControllerParameterType.Bool;
             if (animator.runtimeAnimatorController == null)
@@ -101,6 +154,9 @@ namespace ActionPlatformer.Player
                 Debug.LogError("Player visual needs an Animator Controller.", this);
                 enabled = false;
             }
+            else
+                foreach (var clip in animator.runtimeAnimatorController.animationClips)
+                    clipLengths[Animator.StringToHash("Base Layer." + clip.name)] = clip.length;
         }
 
         private void Start()
@@ -134,6 +190,13 @@ namespace ActionPlatformer.Player
                 rangeRingSprite = CreatePreviewCircle(true, out rangeRingTexture, 256, 3f);
                 glitchRange = CreateShape("Glitch range", new Color(0.15f, 1f, 1f, 0.35f));
                 glitchRange.sprite = rangeRingSprite;
+                shieldRing = CreateShape("Shield ring", Color.white);
+                shieldRing.sprite = rangeRingSprite;
+                burstRing = CreateShape("Shield burst", Color.white);
+                burstRing.sprite = rangeRingSprite;
+                throwArrow = CreateShape("Throw arrow", Color.white);
+                throwArrowHead = CreateShape("Throw arrow head", Color.white);
+                chargeGather = CreateShape("Charge gather", Color.white);
             }
         }
 
@@ -161,30 +224,67 @@ namespace ActionPlatformer.Player
             else transform.localPosition = originalPosition;
             Vector2 velocity = motionState.Velocity;
             bool moving = Mathf.Abs(velocity.x) > 0.1f;
-            if (actions != null) spriteRenderer.flipX = actions.Facing < 0f;
+            var cling = actions?.ClingPresentation ?? default;
+            // The wall poses are drawn with the wall on the left: flip exactly when the wall is on the right, even
+            // if a lock-on has turned the facing.
+            if (cling.Clinging && cling.Normal.x != 0f) spriteRenderer.flipX = cling.Normal.x < 0f;
+            // The ceiling crawl is drawn moving right: mirrored exactly when she crawls left.
+            else if (cling.Clinging && Mathf.Abs(cling.Motion) > 1e-4f) spriteRenderer.flipX = cling.Motion < 0f;
+            else if (actions != null) spriteRenderer.flipX = actions.Facing < 0f;
             else if (moving) spriteRenderer.flipX = velocity.x < 0f;
             animator.SetBool(Moving, moving && !underground);
             animator.SetBool(Grounded, motionState.IsGrounded);
             animator.SetBool(Rising, velocity.y > 0.1f);
             UpdateAttackAnimation(underground, moving, velocity.y > 0.1f);
+            wasGrounded = motionState.IsGrounded || underground;   // coming up from underground is not a landing
+            wasMoving = moving;
             // Apply the selected sprite in this display frame, including during a global hit stop.
-            if (hasActionAnimations && animator.GetBool(ActionOverride)) animator.Update(0f);
+            // Also the frame an action or bridge hands back to locomotion, so a cut-short bridge never lingers a frame.
+            if (hasActionAnimations && (animator.GetBool(ActionOverride) || locomotionRestarted)) animator.Update(0f);
+            locomotionRestarted = false;
             spriteRenderer.color = originalColor;
             // Protection after a hit blinks on real time, keeping its rhythm through the hit's slow motion.
             // Reduced motion holds a steady dim instead of flickering. The death pose never blinks.
             if (reaction.Invulnerable && reaction.Kind != PlayerReaction.Die)
             {
-                bool dim = reducedMotion || (int)(Time.unscaledTime / damageBlinkInterval) % 2 == 1;
+                // The flash setting narrows the blink toward that steady dim; at 0 it holds still like reduced motion.
+                float depth = reducedMotion ? 0f : ActionPlatformer.Presentation.PresentationSettings.Flash;
+                float steady = Mathf.Lerp(damageBlinkAlpha, 1f, .5f);
+                bool dim = (int)(Time.unscaledTime / damageBlinkInterval) % 2 == 1;
                 var faded = originalColor;
-                faded.a *= reducedMotion ? Mathf.Lerp(damageBlinkAlpha, 1f, .5f) : dim ? damageBlinkAlpha : 1f;
+                faded.a *= Mathf.Lerp(steady, dim ? damageBlinkAlpha : 1f, depth);
                 spriteRenderer.color = faded;
             }
             bool hurt = reaction.Kind == PlayerReaction.Hit;
             bool newAttack = actions != null && actions.AttackPhase != PlayerAttackPhase.Ready && attack.Version != reactionAttackVersion;
             transform.localRotation = originalRotation;
             spriteRenderer.GetPropertyBlock(reactionProperties);
-            reactionProperties.SetFloat("_HitFlash", hurt ? Mathf.Clamp01(1 - reaction.Progress * 2) : 0);
-            reactionProperties.SetFloat("_OutlineWidth", hurt ? 1f : 0);
+            float hitFlash = hurt ? Mathf.Clamp01(1 - reaction.Progress * 2) : 0;
+            float outlineWidth = hurt ? 1f : 0;
+            Color outlineColor = defaultOutlineColor;
+            float split = 0f;
+            // Full charge: the glitch outline (teal left rim, red right rim, torn bands top and bottom), opened by a short
+            // white pop and a 2 px rim, then pulsing. A hit cancels the charge, so its red outline never competes.
+            var charge = actions?.ChargePresentation ?? default;
+            bool glow = !hurt && !underground && charge.Active && charge.Ready;
+            if (glow && !chargeGlowing) chargeReadyAt = Time.unscaledTimeAsDouble;
+            chargeGlowing = glow;
+            if (glow)
+            {
+                float since = (float)(Time.unscaledTimeAsDouble - chargeReadyAt);
+                float pop = Mathf.Clamp01(1f - since / ChargeReadyPop);
+                float flash = reducedMotion ? 0f : ActionPlatformer.Presentation.PresentationSettings.Flash;
+                hitFlash = Mathf.Max(hitFlash, pop * .75f * flash);
+                outlineWidth = pop > 0f ? 2f : 1f;
+                float pulse = reducedMotion ? 1f : .8f + .2f * Mathf.Cos(Mathf.PI * 2f * 4f * since);
+                outlineColor = new Color(GlitchTeal.r, GlitchTeal.g, GlitchTeal.b, pulse);
+                split = 1f;
+            }
+            reactionProperties.SetFloat("_HitFlash", hitFlash);
+            reactionProperties.SetFloat("_OutlineWidth", outlineWidth);
+            reactionProperties.SetColor("_OutlineColor", outlineColor);
+            reactionProperties.SetColor("_OutlineColor2", new Color(GlitchRed.r, GlitchRed.g, GlitchRed.b, outlineColor.a));
+            reactionProperties.SetFloat("_OutlineSplit", split);
             spriteRenderer.SetPropertyBlock(reactionProperties);
             if (attackShape != null)
             {
@@ -208,6 +308,9 @@ namespace ActionPlatformer.Player
             }
             UpdateGlitchPreview(underground);
             UpdateLockOn(underground);
+            UpdateShield(underground);
+            UpdateThrowArrow(underground);
+            UpdateChargeGather(underground);
             if (glitchRange != null)
             {
                 float range = actions.GlitchMaxDistance;
@@ -254,11 +357,13 @@ namespace ActionPlatformer.Player
         private void UpdateAttackAnimation(bool underground, bool moving, bool rising)
         {
             if (!hasActionAnimations) return;
+            animator.speed = 1f;
             var reaction = actions?.ReactionPresentation ?? default;
             bool newAttack = actions != null && actions.AttackPhase != PlayerAttackPhase.Ready &&
                 actions.AttackPresentation.Version != reactionAttackVersion;
             if (reaction.Kind == PlayerReaction.Die || (reaction.Kind == PlayerReaction.Hit && !newAttack && reaction.HasDirection))
             {
+                bridge = 0;
                 int reactionState = reaction.Kind == PlayerReaction.Die ? Die : Hit;
                 animator.SetBool(ActionOverride, true);
                 animator.SetFloat(ActionTime, Mathf.Min(reaction.Progress, 0.999f));
@@ -277,13 +382,71 @@ namespace ActionPlatformer.Player
             animator.SetBool(ActionOverride, active);
             if (!active)
             {
+                int cling = ClingState();
+                if (cling != 0)
+                {
+                    bridge = 0;
+                    animator.SetBool(ActionOverride, true);
+                    if (currentAction != cling) animator.Play(cling, 0, 0f);
+                    currentAction = cling;
+                    if (cling == WallSprint || cling == CeilingCrawl)
+                    {
+                        float speed = Mathf.Abs(actions?.ClingPresentation.Motion ?? 0f) / Mathf.Max(Time.fixedDeltaTime, 1e-4f);
+                        float native = cling == WallSprint ? WallSprintNativeSpeed : CeilingCrawlNativeSpeed;
+                        animator.speed = Mathf.Clamp(speed / native, .25f, 4f);
+                    }
+                    return;
+                }
+                int settle = LocomotionBridge(moving, motionState.IsGrounded && !underground, IsAttackState(currentAction) ? currentAction : 0);
+                if (settle != 0)
+                {
+                    animator.SetBool(ActionOverride, true);
+                    if (currentAction != settle) animator.Play(settle, 0, 0f);
+                    currentAction = settle;
+                    return;
+                }
+                animator.SetBool(ActionOverride, false);
                 if (currentAction != 0)
+                {
                     animator.Play(motionState.IsGrounded ? (moving ? "Run" : "Idle") : (rising ? "Jump" : "Fall"), 0, 0f);
+                    locomotionRestarted = true;
+                }
                 currentAction = 0;
                 return;
             }
+            bridge = 0;
+            // A fresh combo's first ground swing from idle or the run opens with its entry bridge, inside the windup.
+            if (attack.Version != entryAttackVersion)
+            {
+                entryAttackVersion = attack.Version;
+                bool fromRest = (currentAction == 0 || IsSettleBridge(currentAction)) && motionState.IsGrounded;
+                entryBridge = attack.Kind == PlayerAttack.Side && !attack.Airborne && attack.Strike == 1 && fromRest
+                    ? (wasMoving ? RunToAttack : IdleToAttack) : 0;
+                if (entryBridge != 0 && !animator.HasState(0, entryBridge)) entryBridge = 0;
+            }
+            if (entryBridge != 0 && phase == PlayerAttackPhase.Windup && Time.timeAsDouble - attack.StartedAt < EntryBridgeTime)
+            {
+                if (currentAction != entryBridge) animator.Play(entryBridge, 0, 0f);
+                currentAction = entryBridge;
+                previousAttackVersion = attack.Version;
+                return;
+            }
             int strike = alternation.Variant;
-            int state = attack.Kind == PlayerAttack.Slam
+            // The strong strike has its own pose (windup, then the end pose held), whichever way it throws. Without that
+            // state it reuses the side swing, or the lift when thrown upward.
+            if (attack.Kind == PlayerAttack.Strong && animator.HasState(0, Strike))
+            {
+                animator.SetFloat(ActionTime, phase == PlayerAttackPhase.Windup
+                    ? Mathf.Lerp(0f, .49f, attack.PhaseProgress)
+                    : phase == PlayerAttackPhase.Active ? .5f : Mathf.Lerp(.5f, .999f, attack.PhaseProgress));
+                if (currentAction != Strike || attack.Version != previousAttackVersion) animator.Play(Strike, 0, 0f);
+                currentAction = Strike;
+                previousAttackVersion = attack.Version;
+                return;
+            }
+            bool upwardStrong = attack.Kind == PlayerAttack.Strong && (actions?.StrongDirection.y ?? 0f) > .7f;
+            int state = attack.Kind == PlayerAttack.Strong ? (upwardStrong ? Lift : attack.Airborne ? AirAttacks[0] : GroundAttacks[0])
+                : attack.Kind == PlayerAttack.Slam
                 ? (phase == PlayerAttackPhase.Windup ? SlamHover : phase == PlayerAttackPhase.Descending ? SlamFall : SlamLand)
                 : attack.Kind == PlayerAttack.Lift ? Lift : attack.Kind == PlayerAttack.Emergence ? Emergence
                 : attack.Kind == PlayerAttack.Air ? AirAttacks[strike] : GroundAttacks[strike];
@@ -298,6 +461,55 @@ namespace ActionPlatformer.Player
                 animator.Play(state, 0, 0f);
             currentAction = state;
             previousAttackVersion = attack.Version;
+        }
+
+        // The settling or starting bridge to show this frame (0 = plain locomotion). A new one begins when a ground attack
+        // ends standing still (endedAttack = the swing's state: its own return), on landing standing still, on stopping
+        // from a run and on starting to run from idle; any jump or fall ends it, moving ends a settling one, stopping ends
+        // the start.
+        private int LocomotionBridge(bool moving, bool grounded, int endedAttack)
+        {
+            double now = Time.timeAsDouble;
+            int next = 0;
+            if (!grounded) bridge = 0;
+            else if (endedAttack != 0)
+            {
+                bridge = 0;
+                if (!moving) next = endedAttack == Strike ? ReturnStrike : endedAttack == GroundAttacks[1] ? ReturnIdle2 : ReturnIdle1;
+            }
+            else if (!wasGrounded) { bridge = 0; if (!moving) next = LandIdle; }
+            else if (bridge == RunStart) { if (!moving) bridge = 0; }
+            else if (bridge != 0) { if (moving) bridge = 0; }
+            else if (currentAction == 0 && moving && !wasMoving) next = RunStart;
+            else if (currentAction == 0 && !moving && wasMoving) next = RunStop;
+            if (next != 0 && animator.HasState(0, next) && clipLengths.TryGetValue(next, out float length))
+            {
+                bridge = next;
+                bridgeUntil = now + length;
+            }
+            if (bridge != 0 && now >= bridgeUntil) bridge = 0;
+            return bridge;
+        }
+
+        private bool IsSettleBridge(int state) => state == ReturnIdle1 || state == ReturnIdle2 || state == ReturnStrike ||
+            state == RunStop || state == LandIdle || state == RunStart;
+
+        // Any swing's pose (including its entry bridge), as opposed to locomotion, hanging, bridges and reactions.
+        private bool IsAttackState(int state) => state != 0 && (state == Strike || state == Lift || state == Emergence ||
+            state == SlamHover || state == SlamFall || state == SlamLand || state == IdleToAttack || state == RunToAttack ||
+            System.Array.IndexOf(GroundAttacks, state) >= 0 || System.Array.IndexOf(AirAttacks, state) >= 0);
+
+        // The hanging pose: on a wall still, sliding down or sprinting up, on a ceiling still or crawling along it.
+        // 0 = no pose of its own.
+        private int ClingState()
+        {
+            var cling = actions?.ClingPresentation ?? default;
+            if (!cling.Clinging) return 0;
+            const float still = 1e-4f;
+            int state = cling.Normal.x != 0f
+                ? (cling.Motion < -still ? WallSlide : cling.Motion > still ? WallSprint : WallCling)
+                : Mathf.Abs(cling.Motion) > still ? CeilingCrawl : CeilingHang;
+            return state != 0 && animator.HasState(0, state) ? state : 0;
         }
 
         // Reticle round the locked monster: native pixel size, scaled up only so it still encloses a big body.
@@ -344,6 +556,70 @@ namespace ActionPlatformer.Player
             Vector2 size = Vector2.one * .8f;
             SetPreviewShape(glitchFill, center, size, new Color(color.r, color.g, color.b, 0.12f));
             SetPreviewShape(glitchRing, center, size, color);
+        }
+
+        // A cyan ring while the shield is up (fading, blinking for the last 0.4 s) and an expanding ring per burst.
+        private void UpdateShield(bool underground)
+        {
+            if (shieldRing == null || actions == null) return;
+            var shield = actions.ShieldPresentation;
+            shieldRing.enabled = shield.Active && !underground;
+            if (shieldRing.enabled)
+            {
+                float alpha = Mathf.Lerp(.35f, .9f, shield.Remaining01);
+                if (shield.Remaining01 < .2f && Mathf.Repeat(Time.unscaledTime, .12f) < .06f) alpha = .1f;
+                SetPreviewShape(shieldRing, transform.position, Vector2.one * 2.2f, new Color(.35f, .95f, 1f, alpha));
+            }
+            if (shield.BurstVersion != observedBurst)
+            {
+                observedBurst = shield.BurstVersion;
+                burstShownAt = Time.unscaledTimeAsDouble;
+                burstCenter = shield.BurstCenter;
+                burstRadius = shield.BurstRadius;
+            }
+            float progress = (float)(Time.unscaledTimeAsDouble - burstShownAt) / BurstShowDuration;
+            burstRing.enabled = progress >= 0f && progress < 1f;
+            if (burstRing.enabled)
+                SetPreviewShape(burstRing, burstCenter, Vector2.one * Mathf.Lerp(.8f, burstRadius * 2f, progress),
+                    new Color(.7f, 1f, 1f, 1f - progress));
+        }
+
+        // While carrying an enemy: a gold arrow toward where a click throws. (The strong strike's charge arrow was replaced
+        // by the gather effect and the outline glow, 2026-11-30.)
+        private void UpdateThrowArrow(bool underground)
+        {
+            if (throwArrow == null || actions == null) return;
+            var hold = actions.HoldPresentation;
+            bool show = !underground && hold.Holding && hold.Direction.sqrMagnitude > .01f;
+            throwArrow.enabled = throwArrowHead.enabled = show;
+            if (!show) return;
+            Vector2 direction = hold.Direction.normalized;
+            const float length = 1.2f;
+            var color = new Color(.95f, .76f, .31f, .95f);
+            Vector2 start = (Vector2)transform.position + direction * .6f;
+            PlaceArrow(throwArrow, start + direction * (length * .5f), direction, new Vector2(length, .08f), color, 0f);
+            PlaceArrow(throwArrowHead, start + direction * length, direction, Vector2.one * .22f, color, 45f);
+        }
+
+        // Glitch energy drawn into her while the strike charges, by how far it has filled; gone once it is ready (the
+        // outline takes over). Native pixel size on her pivot, mirrored with her facing.
+        private void UpdateChargeGather(bool underground)
+        {
+            if (chargeGather == null || actions == null) return;
+            var frames = vfxProfile == null ? null : vfxProfile.ChargeGatherFrames;
+            var charge = actions.ChargePresentation;
+            bool show = !underground && charge.Active && !charge.Ready && frames != null && frames.Length > 0;
+            chargeGather.enabled = show;
+            if (!show) return;
+            chargeGather.sprite = frames[Mathf.Clamp((int)(charge.Gather * frames.Length), 0, frames.Length - 1)];
+            chargeGather.flipX = actions.Facing < 0f;
+            SetPreviewShape(chargeGather, transform.position, Vector2.one, Color.white);
+        }
+
+        private void PlaceArrow(SpriteRenderer shape, Vector2 center, Vector2 direction, Vector2 size, Color color, float turn)
+        {
+            SetPreviewShape(shape, center, size, color);
+            shape.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + turn);
         }
 
         private static Sprite CreatePreviewCircle(bool ring, out Texture2D texture, int resolution = 64, float band = 4f)
@@ -405,12 +681,14 @@ namespace ActionPlatformer.Player
             audioEffects?.Reset(actions);
             spriteRenderer.GetPropertyBlock(reactionProperties);
             reactionProperties.SetFloat("_HitFlash", 0); reactionProperties.SetFloat("_OutlineWidth", 0);
+            reactionProperties.SetColor("_OutlineColor", defaultOutlineColor); reactionProperties.SetFloat("_OutlineSplit", 0);
             spriteRenderer.SetPropertyBlock(reactionProperties);
             effects?.ResetOwner(effectOwner,actions?.GlitchPresentation.Version ?? 0);
             if (hasActionAnimations)
             {
                 animator.SetBool(ActionOverride, false);
                 animator.SetFloat(ActionTime, 0f);
+                animator.speed = 1f;
                 if (animator.isActiveAndEnabled) animator.Play("Idle", 0, 0f);
             }
             if (attackShape != null) attackShape.enabled = false;
@@ -418,6 +696,15 @@ namespace ActionPlatformer.Player
             if (glitchFill != null) glitchFill.enabled = false;
             if (glitchRing != null) glitchRing.enabled = false;
             if (lockOnMarker != null) lockOnMarker.enabled = false;
+            if (shieldRing != null) shieldRing.enabled = false;
+            if (burstRing != null) burstRing.enabled = false;
+            if (throwArrow != null) throwArrow.enabled = throwArrowHead.enabled = false;
+            if (chargeGather != null) chargeGather.enabled = false;
+            chargeGlowing = false;
+            bridge = entryBridge = 0;
+            wasGrounded = true; wasMoving = false;
+            observedBurst = actions?.ShieldPresentation.BurstVersion ?? 0;
+            burstShownAt = double.NegativeInfinity;
         }
 
         private void OnDisable()

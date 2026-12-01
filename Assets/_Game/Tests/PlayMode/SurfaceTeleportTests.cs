@@ -1,0 +1,826 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Collections.Generic;
+using ActionPlatformer.Environment;
+using ActionPlatformer.Flow;
+using ActionPlatformer.Player;
+using ActionPlatformer.Units;
+using ActionPlatformer.Units.Features;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace ActionPlatformer.Tests
+{
+    // Teleporting a held enemy onto floors, walls and ceilings.
+    public sealed class SurfaceTeleportTests
+    {
+        private const float Gap = .05f, Radius = 1.5f;
+        private const int Terrain = 1;
+        private readonly List<Object> created = new List<Object>();
+        private readonly List<Collider2D> overlaps = new List<Collider2D>(16);
+        private PlayerUnit player;
+        private UnitHealth health;
+        private Driver input;
+        private Camera camera;
+        private IGlitchHazard hazard;
+        private float timeScale, fixedStep;
+        private static readonly WaitForFixedUpdate Step = new WaitForFixedUpdate();
+        private const float FloorTop = 220.5f;
+
+        private sealed class Driver : IPlayerInputSource
+        {
+            public PlayerCommand Command;
+            public PlayerCommand Sample()
+            {
+                var result = Command;
+                Command.AttackPressed = Command.GlitchPressed = Command.JumpPressed = Command.ShieldPressed = Command.GrabPressed = false;
+                return result;
+            }
+        }
+
+        private sealed class Field : IGlitchHazard
+        {
+            public Rect Area;
+            public bool ContainsPoint(Vector2 point) => Area.Contains(point);
+        }
+
+        private sealed class Barrier : MonoBehaviour, IGlitchBarrier
+        {
+            public bool BlocksGlitch(Collider2D collider) => true;
+        }
+
+        [SetUp] public void Save()
+        {
+            timeScale = Time.timeScale; fixedStep = Time.fixedDeltaTime;
+            player = null;
+        }
+
+        [TearDown] public void Cleanup()
+        {
+            if (hazard != null) { GlitchHazards.Remove(hazard); hazard = null; }
+            var manager = GameManager.Existing; if (manager != null && manager.IsPaused) manager.Resume();
+            for (int i = created.Count - 1; i >= 0; i--) if (created[i] != null) Object.DestroyImmediate(created[i]);
+            created.Clear();
+            Time.timeScale = timeScale; Time.fixedDeltaTime = fixedStep;
+        }
+
+        private GameObject Block(Vector2 position, Vector2 size, bool oneWay = false)
+        {
+            var go = new GameObject("Surface test terrain");
+            created.Add(go);
+            go.transform.position = position;
+            var box = go.AddComponent<BoxCollider2D>();
+            box.size = size;
+            if (oneWay) { go.AddComponent<PlatformEffector2D>(); box.usedByEffector = true; }
+            Physics2D.SyncTransforms();
+            return go;
+        }
+
+        private PlayerUnit Spawn(Vector2 position)
+        {
+            var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab"),
+                position, Quaternion.identity);
+            created.Add(go);
+            Physics2D.SyncTransforms();
+            return go.GetComponent<PlayerUnit>();
+        }
+
+        // A floor with the player at x 0 and a ledge whose top is 4 above it at x 4..8.
+        private IEnumerator Arena(bool ledge = true)
+        {
+            Block(new Vector2(0f, 220f), new Vector2(60f, 1f));
+            if (ledge) Block(new Vector2(6f, 224f), new Vector2(4f, 1f));
+            var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab"),
+                new Vector3(0f, FloorTop + .82f, 0f), Quaternion.identity);
+            created.Add(go);
+            player = go.GetComponent<PlayerUnit>();
+            health = go.GetComponent<UnitHealth>();
+            input = new Driver();
+            player.SetInputSource(input);
+            var cameraGo = new GameObject("Surface test camera"); created.Add(cameraGo);
+            camera = cameraGo.AddComponent<Camera>(); camera.orthographic = true; camera.orthographicSize = 8;
+            camera.transform.position = new Vector3(0f, FloorTop + .5f, -10f); camera.enabled = false;
+            player.SetAimCamera(camera);
+            yield return null;
+            for (int i = 0; i < 5; i++) yield return Step;
+        }
+
+        private const float LedgeTop = 224.5f;
+        private float Clearance => AssetDatabase.LoadAssetAtPath<GlitchTuning>("Assets/_Game/Data/GlitchTuning.asset").Clearance;
+        private Vector2 PlayerCenter => player.GetComponent<CapsuleCollider2D>().bounds.center;
+        private double Now => Time.timeAsDouble;
+
+        // A monster without its FSM, standing at x.
+        private Unit Patrol(float x, string name = "PatrolEnemy", float height = .51f)
+        {
+            var definition = Object.Instantiate(AssetDatabase.LoadAssetAtPath<UnitDefinition>("Assets/_Game/Data/Units/" + name + "Definition.asset"));
+            created.Add(definition);
+            var so = new SerializedObject(definition);
+            so.FindProperty("fsm").objectReferenceValue = null;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var parent = new GameObject("Surface test unit");
+            parent.SetActive(false);
+            created.Add(parent);
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/" + name + ".prefab"),
+                new Vector2(x, FloorTop + height), Quaternion.identity, parent.transform);
+            var unit = instance.GetComponent<Unit>();
+            var link = new SerializedObject(unit);
+            link.FindProperty("definition").objectReferenceValue = definition;
+            link.ApplyModifiedPropertiesWithoutUndo();
+            parent.SetActive(true);
+            Physics2D.SyncTransforms();
+            return unit;
+        }
+
+        private Unit held;
+        private IEnumerator Settle(int steps = 5) { for (int i = 0; i < steps; i++) yield return Step; }
+
+        private IEnumerator ArenaHolding(bool ledge = true)
+        {
+            yield return Arena(ledge);
+            held = Patrol(1.2f);
+            yield return Settle();
+            input.Command.GrabPressed = true;
+            yield return null; yield return Step; yield return null;
+            Assert.That(player.Grab.IsHolding, Is.True);
+        }
+
+        private IEnumerator Aim(Vector2 world)
+        {
+            input.Command.HasAim = true;
+            input.Command.AimScreenPosition = camera.WorldToScreenPoint(world);
+            yield return null;
+        }
+
+        private IEnumerator Shift(Vector2 world)
+        {
+            input.Command.HasAim = true;
+            input.Command.AimScreenPosition = camera.WorldToScreenPoint(world);
+            input.Command.GlitchPressed = true;
+            yield return null; yield return Step;
+        }
+
+        private Vector2 CarriedAt => (Vector2)held.GetComponent<Collider2D>().bounds.center;
+
+        private static GameObject TerrainAt(Vector2 point) => Physics2D.OverlapPoint(point, Terrain).gameObject;
+
+        [UnityTest] public IEnumerator MotorRecordsTheGroundCollider()
+        {
+            yield return Arena(false);
+            Assert.That(player.Motor.Ground, Is.SameAs(TerrainAt(new Vector2(0f, 220f)).GetComponent<Collider2D>()));
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            yield return null; yield return Settle(5);
+            Assert.That(player.Motor.Ground, Is.Null, "in the air");
+        }
+
+        [UnityTest] public IEnumerator TheTeleportOnlyReachesTheStandingColour()
+        {
+            yield return ArenaHolding();
+            Link(TerrainAt(new Vector2(0f, 220f)), 1);
+            var ledge = TerrainAt(new Vector2(6f, 224f));
+            Link(ledge, 2);
+            yield return Aim(new Vector2(6f, 225f));
+            Assert.That(player.GlitchPreview.Visible, Is.False, "another colour");
+            Link(ledge, 1);
+            yield return Aim(new Vector2(6.1f, 225f));
+            Assert.That(player.GlitchPreview.Visible, Is.True, "the same colour");
+        }
+
+        // ── Task 2: moving while holding ───────────────────────────────────
+
+        [UnityTest] public IEnumerator ShiftWhileHoldingMovesBothToTheAimedFloor()
+        {
+            yield return ArenaHolding();
+            uint moved = player.RepositionVersion;
+            yield return Shift(new Vector2(6f, 225f));
+            yield return Step;
+            Assert.That(player.RepositionVersion, Is.EqualTo(moved + 1));
+            Assert.That(PlayerCenter.x, Is.EqualTo(6f).Within(.1f));
+            Assert.That(PlayerCenter.y, Is.GreaterThan(LedgeTop).And.LessThan(LedgeTop + 1.6f));
+            yield return Settle(10);
+            Assert.That(player.IsGrounded, Is.True, "a floor arrival just stands");
+            Assert.That(player.Cling.IsClinging, Is.False);
+            Assert.That(player.Grab.IsHolding, Is.True);
+            Assert.That(Vector2.Distance(CarriedAt, PlayerCenter + new Vector2(player.Facing * .7f, .9f)), Is.LessThan(.2f));
+        }
+
+        [UnityTest] public IEnumerator SurfaceMarkerShowsTheArrivalWhileHolding()
+        {
+            yield return ArenaHolding();
+            yield return Aim(new Vector2(6f, 225f));
+            Assert.That(player.GlitchPreview.Visible, Is.True);
+            Assert.That(player.GlitchPreview.CanExecute, Is.True);
+            Assert.That(player.GlitchPreview.Terrain, Is.True, "terrain targets show the marker without HUD text");
+            Assert.That(player.GlitchPreview.Bounds.center.x, Is.EqualTo(6f).Within(.05f));
+            Assert.That(player.GlitchPreview.Bounds.min.y, Is.EqualTo(LedgeTop + Clearance).Within(.05f));
+            yield return Aim(new Vector2(0f, 230f));
+            Assert.That(player.GlitchPreview.Visible, Is.False, "nothing near the cursor");
+        }
+
+        [UnityTest] public IEnumerator SurfaceRefusalsExplainWhy()
+        {
+            yield return ArenaHolding();
+            yield return Aim(new Vector2(13f, 220.6f));
+            Assert.That(player.GlitchPreview.Reason, Is.EqualTo(GlitchBlockReason.OutOfRange));
+            Block(new Vector2(0f, 231f), new Vector2(3f, .5f));
+            yield return Aim(new Vector2(0f, 231.6f));
+            Assert.That(player.GlitchPreview.Reason, Is.EqualTo(GlitchBlockReason.OffScreen));
+            var gate = Block(new Vector2(3f, FloorTop + 3f), new Vector2(.3f, 6f));
+            gate.AddComponent<Barrier>();
+            yield return Aim(new Vector2(6f, 225f));
+            Assert.That(player.GlitchPreview.Reason, Is.EqualTo(GlitchBlockReason.GateClosed));
+            Object.DestroyImmediate(gate);
+            Block(new Vector2(6f, 222.5f), new Vector2(4f, 2f));     // fill under the ledge
+            Block(new Vector2(6f, 225.5f), new Vector2(4f, 1.5f));   // leaves .25 above it
+            yield return Aim(new Vector2(6f, 224.6f));
+            Assert.That(player.GlitchPreview.Reason, Is.EqualTo(GlitchBlockReason.NoSpace));
+            yield return Shift(new Vector2(6f, 224.6f));
+            Assert.That(PlayerCenter.x, Is.EqualTo(0f).Within(.1f), "nothing happens");
+            Assert.That(player.Grab.IsHolding, Is.True);
+        }
+
+        // Under a floor with nothing below there is no way back up, so it is never an arrival.
+        [UnityTest] public IEnumerator NothingBelowMeansNoArrival()
+        {
+            yield return ArenaHolding(false);
+            yield return Aim(new Vector2(2f, 219.6f));   // nearer the underside than the top
+            Assert.That(player.GlitchPreview.CanExecute, Is.True);
+            Assert.That(player.GlitchPreview.Bounds.center.y, Is.GreaterThan(FloorTop), "the top instead");
+            yield return Aim(new Vector2(2f, 218.6f));   // only the underside is near
+            Assert.That(player.GlitchPreview.Reason, Is.EqualTo(GlitchBlockReason.NoSpace));
+            yield return Shift(new Vector2(2f, 218.6f));
+            yield return Settle(10);
+            Assert.That(PlayerCenter.y, Is.GreaterThan(FloorTop));
+        }
+
+        [UnityTest] public IEnumerator SurfaceGlitchUsesTheGlitchCooldown()
+        {
+            yield return ArenaHolding();
+            player.Glitch.BlockFor(Now, 1f);
+            yield return Aim(new Vector2(6f, 225f));
+            Assert.That(player.GlitchPreview.Reason, Is.EqualTo(GlitchBlockReason.Cooldown));
+        }
+
+        [UnityTest] public IEnumerator HoldTimeStartsOverAfterTheTeleport()
+        {
+            yield return ArenaHolding();
+            // Waits overshoot by up to one slow frame (0.33 s): checks stay ~0.8 s away from either deadline.
+            yield return new WaitForSeconds(2.2f);
+            yield return Shift(new Vector2(6f, 225f));
+            yield return new WaitForSeconds(1.6f);   // past the first grab's 3 s
+            Assert.That(player.Grab.IsHolding, Is.True);
+            yield return new WaitForSeconds(1.8f);   // past 3 s from the teleport
+            Assert.That(player.Grab.IsHolding, Is.False);
+        }
+
+        // ── Spec 2026-11-30: terrain teleport with empty hands, only while standing, enemies first ──
+
+        [UnityTest] public IEnumerator EmptyHandsShiftMovesOntoTheAimedFloor()
+        {
+            yield return Arena();
+            yield return Aim(new Vector2(6f, 225f));
+            Assert.That(player.GlitchPreview.CanExecute, Is.True);
+            yield return Shift(new Vector2(6f, 225f));
+            yield return Settle(10);
+            Assert.That(PlayerCenter.x, Is.EqualTo(6f).Within(.1f));
+            Assert.That(PlayerCenter.y, Is.GreaterThan(LedgeTop));
+            Assert.That(player.Glitch.ArrivalTarget, Is.Null);
+        }
+
+        [UnityTest] public IEnumerator AirborneShowsNoTerrainTarget()
+        {
+            yield return Arena();
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            yield return null; yield return Settle(4);
+            Assert.That(player.IsGrounded, Is.False);
+            yield return Aim(new Vector2(6f, 225f));
+            Assert.That(player.GlitchPreview.Visible, Is.False, "no terrain target in the air");
+            yield return Shift(new Vector2(6f, 225f));
+            Assert.That(PlayerCenter.x, Is.EqualTo(0f).Within(.3f), "no teleport in the air");
+        }
+
+        [UnityTest] public IEnumerator InTheAirAimAssistStillReachesTheEnemy()
+        {
+            yield return Arena(false);
+            var target = Patrol(3f);
+            yield return Settle();
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            yield return null; yield return Settle(4);
+            Assert.That(player.IsGrounded, Is.False);
+            yield return Shift(new Vector2(1.5f, FloorTop + .5f));   // beside the pig, near the floor, outside its arrival zone
+            Assert.That(player.Glitch.ArrivalTarget, Is.SameAs(target.GetComponent<UnitHealth>()));
+        }
+
+        [UnityTest] public IEnumerator AnUnusableFaceDoesNotHideAUsableEnemy()
+        {
+            yield return Arena(false);
+            camera.aspect = 2f;
+            var target = Patrol(10f);
+            yield return Settle();
+            yield return Aim(new Vector2(12.2f, FloorTop + .5f));   // the floor there is past the reach; the pig is not
+            Assert.That(player.GlitchPreview.CanExecute, Is.True, "the pig, not the out-of-range floor");
+            yield return Shift(new Vector2(12.2f, FloorTop + .5f));
+            Assert.That(player.Glitch.ArrivalTarget, Is.SameAs(target.GetComponent<UnitHealth>()));
+        }
+
+        private IEnumerator ClingEmptyToWall()
+        {
+            yield return Arena(false);
+            Block(new Vector2(6f, 223f), new Vector2(1f, 5f));
+            Block(new Vector2(-4f, 226f), new Vector2(4f, .5f));
+            yield return Shift(new Vector2(WallX - .3f, 223f));
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True);
+        }
+
+        [UnityTest] public IEnumerator AnAttackKeepsRunningWhileHanging()
+        {
+            yield return ClingEmptyToWall();
+            Assert.That(player.Combat.TryAttack(null, 1f, false, Now, false), Is.True);
+            yield return new WaitForSeconds(1f);
+            Assert.That(player.AttackPhase, Is.EqualTo(PlayerAttackPhase.Ready), "the swing ends even on a wall");
+            Assert.That(player.Cling.IsClinging, Is.True);
+        }
+
+        [UnityTest] public IEnumerator SpaceDropsEvenDuringAnAttackThatLocksMovement()
+        {
+            yield return ClingEmptyToWall();
+            Assert.That(player.Combat.TryAttack(null, 1f, true, Now, true), Is.True);
+            Assert.That(player.Combat.BlocksMovement(false), Is.True);
+            input.Command.JumpPressed = true;
+            yield return null; yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.False);
+        }
+
+        [UnityTest] public IEnumerator FromAWallTheWallIsTheGround()
+        {
+            yield return ClingToWall();
+            yield return PressF();
+            yield return Settle(5);
+            Link(TerrainAt(new Vector2(6f, 223f)), 3);        // the wall
+            Link(TerrainAt(new Vector2(-4f, 226f)), 3);       // the ceiling
+            yield return Shift(new Vector2(-4f, CeilingY - .35f));
+            yield return Settle(5);
+            Assert.That(player.Cling.IsClinging, Is.True);
+            Assert.That(player.Cling.Normal, Is.EqualTo(Vector2.down));
+        }
+
+        [UnityTest] public IEnumerator EnemyArrivalZoneWinsOverTerrain()
+        {
+            yield return Arena(false);
+            var target = Patrol(4f);
+            yield return Settle();
+            uint moved = player.RepositionVersion;
+            yield return Shift(new Vector2(3.1f, FloorTop + .4f));   // just left of it, near the floor
+            Assert.That(player.RepositionVersion, Is.EqualTo(moved + 1));
+            Assert.That(player.Glitch.ArrivalTarget, Is.SameAs(target.GetComponent<UnitHealth>()));
+        }
+
+        [UnityTest] public IEnumerator AimingAwayFromTheEnemyPicksTheFloor()
+        {
+            yield return Arena(false);
+            Patrol(4f);
+            yield return Settle();
+            yield return Shift(new Vector2(1.5f, FloorTop + .3f));
+            yield return Settle(5);
+            Assert.That(player.Glitch.ArrivalTarget, Is.Null);
+            Assert.That(PlayerCenter.x, Is.EqualTo(1.5f).Within(.1f));
+        }
+
+        [UnityTest] public IEnumerator EmptyHandsShiftStillTargetsEnemies()
+        {
+            yield return Arena();
+            var target = Patrol(4f);
+            yield return Settle();
+            uint moved = player.RepositionVersion;
+            yield return Shift((Vector2)target.GetComponent<Collider2D>().bounds.center);
+            Assert.That(player.RepositionVersion, Is.EqualTo(moved + 1));
+            Assert.That(player.Glitch.ArrivalTarget, Is.SameAs(target.GetComponent<UnitHealth>()));
+        }
+
+        [UnityTest] public IEnumerator ArrivingInADomainKills()
+        {
+            yield return ArenaHolding();
+            hazard = new Field { Area = new Rect(4f, LedgeTop, 4f, 3f) };
+            GlitchHazards.Add(hazard);
+            yield return Aim(new Vector2(6f, 225f));
+            Assert.That(player.GlitchPreview.Lethal, Is.True);
+            yield return Shift(new Vector2(6f, 225f));
+            yield return Step;
+            Assert.That(health.IsAlive, Is.False);
+        }
+
+        // ── Task 3: hanging on walls and ceilings ──────────────────────────
+
+        private const float WallX = 5.5f, CeilingY = 225.75f;
+        private Rigidbody2D PlayerBody => player.GetComponent<Rigidbody2D>();
+
+        // A wall rising from the floor at x 5.5 and a ceiling block over x -6..-2.
+        private IEnumerator ClingArena()
+        {
+            yield return ArenaHolding(false);
+            Block(new Vector2(6f, 223f), new Vector2(1f, 5f));
+            Block(new Vector2(-4f, 226f), new Vector2(4f, .5f));
+        }
+
+        private IEnumerator ClingToWall(float y = 223f)
+        {
+            yield return ClingArena();
+            yield return Shift(new Vector2(WallX - .3f, y));
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True);
+        }
+
+        private void AssertReleased()
+        {
+            Assert.That(player.Cling.IsClinging, Is.False);
+            Assert.That(PlayerBody.bodyType, Is.EqualTo(RigidbodyType2D.Dynamic));
+        }
+
+        private IEnumerator PressF()
+        {
+            input.Command.GrabPressed = true;
+            yield return null; yield return Step; yield return null;
+        }
+
+        // ── Spec 2026-11-30: moving along the wall or ceiling ──────────────
+
+        private float HalfHeight => player.GetComponent<CapsuleCollider2D>().bounds.extents.y;
+        private float HalfWidth => player.GetComponent<CapsuleCollider2D>().bounds.extents.x;
+
+        private IEnumerator Hold(Vector2 move, float seconds)
+        {
+            input.Command.Move = move;
+            yield return new WaitForSeconds(seconds);
+            input.Command.Move = Vector2.zero;
+            yield return Step;
+        }
+
+        [UnityTest] public IEnumerator WallClimbsWithUpAndDown()
+        {
+            yield return ClingToWall();
+            float start = PlayerCenter.y, x = PlayerCenter.x;
+            yield return Hold(Vector2.up, .15f);
+            Assert.That(PlayerCenter.y, Is.GreaterThan(start + .5f));
+            float high = PlayerCenter.y;
+            yield return Hold(Vector2.down, .1f);
+            Assert.That(PlayerCenter.y, Is.LessThan(high - .3f));
+            yield return Hold(Vector2.right, .2f);
+            Assert.That(PlayerCenter.x, Is.EqualTo(x).Within(.01f), "sideways input does nothing on a wall");
+            Assert.That(player.Cling.IsClinging, Is.True);
+        }
+
+        [UnityTest] public IEnumerator CeilingSlidesWithLeftAndRight()
+        {
+            yield return ClingArena();
+            yield return Shift(new Vector2(-4f, CeilingY - .35f));
+            yield return Settle(3);
+            float start = PlayerCenter.x;
+            yield return Hold(Vector2.right, .1f);
+            Assert.That(PlayerCenter.x, Is.GreaterThan(start + .3f));
+            Assert.That(player.Facing, Is.EqualTo(1f));
+            float right = PlayerCenter.x;
+            yield return Hold(Vector2.left, .1f);
+            Assert.That(PlayerCenter.x, Is.LessThan(right - .3f));
+            Assert.That(player.Facing, Is.EqualTo(-1f));
+        }
+
+        [UnityTest] public IEnumerator CrawlStopsAtTheFaceEnd()
+        {
+            yield return ClingToWall();
+            yield return Hold(Vector2.up, 1f);
+            Assert.That(PlayerCenter.y, Is.EqualTo(225.5f - HalfHeight - Clearance).Within(.05f));
+            yield return Settle(10);
+            Assert.That(player.Cling.IsClinging, Is.True, "stops, does not fall off");
+        }
+
+        [UnityTest] public IEnumerator CrawlStopsAgainstOtherTerrain()
+        {
+            yield return ClingToWall();
+            Block(new Vector2(5f, 224.5f), new Vector2(1f, .5f));   // a ledge sticking out of the wall above
+            yield return Hold(Vector2.up, 1f);
+            Assert.That(PlayerCenter.y + HalfHeight, Is.LessThanOrEqualTo(224.26f));
+            Assert.That(player.Cling.IsClinging, Is.True);
+        }
+
+        [UnityTest] public IEnumerator CarriedEnemyFollowsTheCrawl()
+        {
+            yield return ClingToWall();
+            float before = CarriedAt.y;
+            yield return Hold(Vector2.up, .15f);
+            yield return Step;
+            Assert.That(CarriedAt.y, Is.GreaterThan(before + .5f));
+        }
+
+        [UnityTest] public IEnumerator ArrivingOnAWallHangsFacingAway()
+        {
+            yield return ClingToWall();
+            Assert.That(player.Facing, Is.EqualTo(-1f));
+            Assert.That(PlayerCenter.x, Is.EqualTo(WallX - player.GetComponent<CapsuleCollider2D>().bounds.extents.x - Clearance).Within(.05f));
+            Vector2 at = PlayerCenter;
+            yield return Settle(20);
+            Assert.That(Vector2.Distance(PlayerCenter, at), Is.LessThan(.02f), "it does not fall");
+            Assert.That(PlayerBody.bodyType, Is.EqualTo(RigidbodyType2D.Kinematic));
+            Assert.That(player.Grab.IsHolding, Is.True);
+        }
+
+        [UnityTest] public IEnumerator ShiftFromAWallOntoTheCeilingHangsThere()
+        {
+            yield return ClingToWall();
+            yield return Shift(new Vector2(-4f, CeilingY - .35f));
+            yield return Settle(10);
+            Assert.That(player.Cling.Normal, Is.EqualTo(Vector2.down));
+            Assert.That(PlayerCenter.x, Is.EqualTo(-4f).Within(.1f));
+            Assert.That(PlayerCenter.y, Is.EqualTo(CeilingY - player.GetComponent<CapsuleCollider2D>().bounds.extents.y - Clearance).Within(.05f));
+            Assert.That(player.Grab.IsHolding, Is.True);
+        }
+
+        [UnityTest] public IEnumerator ShiftFromAWallOntoTheFloorStands()
+        {
+            yield return ClingToWall();
+            yield return Shift(new Vector2(1f, 221f));
+            yield return Settle(15);
+            AssertReleased();
+            Assert.That(PlayerCenter.x, Is.EqualTo(1f).Within(.1f));
+            Assert.That(player.IsGrounded, Is.True);
+        }
+
+        [UnityTest] public IEnumerator SpaceAndShiftTogetherKeepTheNewHang()
+        {
+            yield return ClingToWall();
+            input.Command.JumpPressed = true;
+            yield return Shift(new Vector2(-4f, CeilingY - .35f));
+            yield return Settle(5);
+            Assert.That(player.Cling.IsClinging, Is.True);
+            Assert.That(player.Cling.Normal, Is.EqualTo(Vector2.down));
+        }
+
+        [UnityTest] public IEnumerator LeavingFromADomainKillsWithoutMoving()
+        {
+            yield return ArenaHolding();
+            hazard = new Field { Area = new Rect(-2f, FloorTop, 4f, 3f) };
+            GlitchHazards.Add(hazard);
+            yield return Shift(new Vector2(6f, 225f));
+            yield return Step;
+            Assert.That(health.IsAlive, Is.False);
+            Assert.That(PlayerCenter.x, Is.EqualTo(0f).Within(.2f));
+        }
+
+        [UnityTest] public IEnumerator ArrivingOnACeilingHangsAndCarriesBelow()
+        {
+            yield return ClingArena();
+            yield return Shift(new Vector2(-4f, CeilingY - .35f));
+            yield return Settle(3);
+            Assert.That(player.Cling.IsClinging, Is.True);
+            Assert.That(player.Cling.Normal, Is.EqualTo(Vector2.down));
+            Assert.That(CarriedAt.y, Is.LessThan(PlayerCenter.y), "carried below");
+            Assert.That(held.GetComponent<Collider2D>().bounds.max.y, Is.LessThanOrEqualTo(CeilingY + .01f));
+        }
+
+        [UnityTest] public IEnumerator SpaceDropsWithoutJumping()
+        {
+            yield return ClingToWall(221.3f);   // as low as the wall goes, nearly touching the floor
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            yield return null;
+            input.Command.JumpPressed = true;   // mashed again before the drop happens
+            yield return null; yield return Step;
+            AssertReleased();
+            for (int i = 0; i < 40; i++)
+            {
+                Assert.That(player.Motor.Velocity.y, Is.LessThan(.5f), "never jumps out of the cling");
+                yield return Step;
+            }
+            Assert.That(player.IsGrounded, Is.True);
+        }
+
+        [UnityTest] public IEnumerator ClingStaysAfterAThrow()
+        {
+            yield return ClingToWall();
+            yield return Aim(PlayerCenter + new Vector2(-4f, 1f));
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            yield return null; yield return Step;
+            input.Command.AttackHeld = false;
+            Assert.That(player.Grab.IsHolding, Is.False);
+            Assert.That(held.GetComponent<ILaunchable>().IsLaunched, Is.True);
+            yield return Settle(10);
+            Assert.That(player.Cling.IsClinging, Is.True);
+        }
+
+        [UnityTest] public IEnumerator ClingStaysAfterPuttingDown()
+        {
+            yield return ClingToWall();
+            yield return PressF();
+            Assert.That(player.Grab.IsHolding, Is.False);
+            yield return Settle(10);
+            Assert.That(player.Cling.IsClinging, Is.True);
+        }
+
+        [UnityTest] public IEnumerator MovingInputDoesNotMoveWhileClinging()
+        {
+            yield return ClingToWall();
+            Vector2 at = PlayerCenter;
+            input.Command.Move = Vector2.right;
+            yield return new WaitForSeconds(.3f);
+            Assert.That(Vector2.Distance(PlayerCenter, at), Is.LessThan(.02f));
+            Assert.That(player.Facing, Is.EqualTo(-1f));
+        }
+
+        [UnityTest] public IEnumerator ALightHitDropsTheCling()
+        {
+            yield return ClingToWall();
+            Assert.That(health.ApplyDirectedDamage(1, Vector2.left, true), Is.EqualTo(1));
+            yield return null; yield return Step;
+            AssertReleased();
+        }
+
+        [UnityTest] public IEnumerator AHitDropsTheClingAndKnocksBack()
+        {
+            yield return ClingToWall();
+            Assert.That(health.ApplyDirectedDamage(10, Vector2.left), Is.EqualTo(10));
+            yield return null; yield return Step; yield return Step;
+            AssertReleased();
+            Assert.That(player.Motor.Velocity.x, Is.LessThan(-1f), "pushed away");
+        }
+
+        [UnityTest] public IEnumerator AControlLockReleasesTheCling()
+        {
+            yield return ClingToWall();
+            using (player.AcquireControlLock()) yield return null;
+            AssertReleased();
+        }
+
+        [UnityTest] public IEnumerator ARestTransferReleasesTheCling()
+        {
+            yield return ClingToWall();
+            Assert.That(player.BeginScriptedTransfer(), Is.True);
+            Assert.That(player.Cling.IsClinging, Is.False);
+            player.EndScriptedTransfer(true);
+            yield return Step;
+            AssertReleased();
+        }
+
+        [UnityTest] public IEnumerator DisablingReleasesTheCling()
+        {
+            yield return ClingToWall();
+            player.gameObject.SetActive(false);
+            player.gameObject.SetActive(true);
+            yield return Step;
+            AssertReleased();
+        }
+
+        [UnityTest] public IEnumerator DyingReleasesTheCling()
+        {
+            yield return ClingToWall();
+            health.ApplyDamage(health.CurrentHealth);
+            yield return null; yield return Step;
+            AssertReleased();
+        }
+
+        [UnityTest] public IEnumerator AttackWithEmptyHandsLetsGoThenSwings()
+        {
+            yield return ClingToWall();
+            yield return PressF();
+            yield return Settle(10);
+            input.Command.AttackPressed = true;
+            yield return null; yield return Step;
+            AssertReleased();
+            Assert.That(player.Combat.IsAttacking, Is.True);
+        }
+
+        [UnityTest] public IEnumerator ADownGlitchFromAClingStillBurrowsAndReturns()
+        {
+            yield return ClingToWall();
+            yield return PressF();
+            var dummy = Patrol(3f, "TrainingDummy", .42f);
+            yield return Settle(10);
+            yield return Shift((Vector2)dummy.GetComponent<Collider2D>().bounds.center + Vector2.down * .6f);
+            yield return Step;
+            Assert.That(player.IsUnderground, Is.True);
+            Assert.That(player.Cling.IsClinging, Is.False);
+            input.Command.JumpPressed = true;
+            yield return null; yield return Step; yield return Step;
+            Assert.That(player.IsUnderground, Is.False);
+            AssertReleased();
+        }
+
+        private CapsuleCollider2D Capsule => player.GetComponent<CapsuleCollider2D>();
+        private Vector2 Root => player.GetComponent<Rigidbody2D>().position;
+        private Vector2 CenterAt(Vector2 destination) => destination + ((Vector2)Capsule.bounds.center - Root);
+        private float HalfW => Capsule.bounds.extents.x;
+        private float HalfH => Capsule.bounds.extents.y;
+
+        private bool Find(Vector2 cursor, out SurfaceAim aim, System.Predicate<SurfaceAim> usable = null) =>
+            SurfaceUtility.TryFind(cursor, Capsule, Root, Radius, Gap, Terrain, 0, usable, overlaps, out aim);
+
+        private void Viewer() => player = Spawn(new Vector2(-30f, 230f));
+
+        private static void Near(Vector2 actual, Vector2 expected) =>
+            Assert.That(Vector2.Distance(actual, expected), Is.LessThan(.01f), $"{actual} vs {expected}");
+
+        [Test] public void FloorTopUnderTheCursor()
+        {
+            Viewer();
+            var floor = Block(new Vector2(0f, 200f), new Vector2(10f, 1f));
+            Assert.That(Find(new Vector2(1f, 201f), out var aim), Is.True);
+            Assert.That(aim.Normal, Is.EqualTo(Vector2.up));
+            Assert.That(aim.Surface.gameObject, Is.SameAs(floor));
+            Near(CenterAt(aim.Destination), new Vector2(1f, 200.5f + HalfH + Gap));
+        }
+
+        [Test] public void CeilingBottomAndBothWallSides()
+        {
+            Viewer();
+            Block(new Vector2(0f, 205f), new Vector2(2f, 6f));
+            Assert.That(Find(new Vector2(0f, 201.6f), out var below), Is.True);
+            Assert.That(below.Normal, Is.EqualTo(Vector2.down));
+            Near(CenterAt(below.Destination), new Vector2(0f, 202f - HalfH - Gap));
+            Assert.That(Find(new Vector2(-1.4f, 205f), out var left), Is.True);
+            Assert.That(left.Normal, Is.EqualTo(Vector2.left));
+            Near(CenterAt(left.Destination), new Vector2(-1f - HalfW - Gap, 205f));
+            Assert.That(Find(new Vector2(1.4f, 205f), out var right), Is.True);
+            Assert.That(right.Normal, Is.EqualTo(Vector2.right));
+            Near(CenterAt(right.Destination), new Vector2(1f + HalfW + Gap, 205f));
+        }
+
+        [Test] public void CursorInsideTheTerrainTakesTheNearestFace()
+        {
+            Viewer();
+            Block(new Vector2(0f, 205f), new Vector2(2f, 6f));
+            Assert.That(Find(new Vector2(.8f, 205f), out var aim), Is.True);
+            Assert.That(aim.Normal, Is.EqualTo(Vector2.right));
+        }
+
+        [Test] public void OneWayPlatformOnlyItsTop()
+        {
+            Viewer();
+            Block(new Vector2(0f, 205f), new Vector2(4f, .5f), true);
+            Assert.That(Find(new Vector2(0f, 204.6f), out var aim), Is.True);
+            Assert.That(aim.Normal, Is.EqualTo(Vector2.up), "never its underside");
+        }
+
+        [Test] public void ClosedGateFacesAreNotSurfaces()
+        {
+            Viewer();
+            Block(new Vector2(0f, 205f), new Vector2(.3f, 4f)).AddComponent<Barrier>();
+            Physics2D.SyncTransforms();
+            Assert.That(Find(new Vector2(-.6f, 205f), out _), Is.False);
+        }
+
+        [Test] public void DestinationStaysWithinTheFaceEnds()
+        {
+            Viewer();
+            Block(new Vector2(0f, 200f), new Vector2(10f, 1f));
+            Assert.That(Find(new Vector2(4.7f, 201f), out var aim), Is.True);
+            Assert.That(aim.Normal, Is.EqualTo(Vector2.up));
+            Assert.That(CenterAt(aim.Destination).x, Is.EqualTo(5f - HalfW - Gap).Within(.01f));
+        }
+
+        [Test] public void NothingWithinRadius()
+        {
+            Viewer();
+            Block(new Vector2(0f, 200f), new Vector2(10f, 1f));
+            Assert.That(Find(new Vector2(0f, 210f), out _), Is.False);
+        }
+
+        private static void Link(GameObject terrain, int group)
+        {
+            var link = terrain.GetComponent<TerrainLink>() ?? terrain.AddComponent<TerrainLink>();
+            var so = new SerializedObject(link);
+            so.FindProperty("group").intValue = group;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        [Test] public void OnlyFacesOfTheStandingColourAreFound()
+        {
+            Viewer();
+            Link(Block(new Vector2(0f, 205f), new Vector2(2f, 6f)), 2);
+            var cursor = new Vector2(-1.4f, 205f);
+            Assert.That(SurfaceUtility.TryFind(cursor, Capsule, Root, Radius, Gap, Terrain, 1, null, overlaps, out _), Is.False);
+            Assert.That(SurfaceUtility.TryFind(cursor, Capsule, Root, Radius, Gap, Terrain, 2, null, overlaps, out var aim), Is.True);
+            Assert.That(aim.Normal, Is.EqualTo(Vector2.left));
+        }
+
+        [Test] public void UnmarkedTerrainIsColourZero()
+        {
+            Viewer();
+            var box = Block(new Vector2(0f, 205f), new Vector2(2f, 6f));
+            Assert.That(TerrainLink.GroupOf(box.GetComponent<Collider2D>()), Is.Zero);
+            Assert.That(SurfaceUtility.TryFind(new Vector2(-1.4f, 205f), Capsule, Root, Radius, Gap, Terrain, 0, null, overlaps, out _), Is.True);
+            Assert.That(SurfaceUtility.TryFind(new Vector2(-1.4f, 205f), Capsule, Root, Radius, Gap, Terrain, 1, null, overlaps, out _), Is.False);
+        }
+
+        [Test] public void UsableFacePreferredOverTheNearest()
+        {
+            Viewer();
+            Block(new Vector2(0f, 200f), new Vector2(10f, 1f));
+            Assert.That(Find(new Vector2(4.7f, 201f), out var other, a => a.Normal != Vector2.up), Is.True);
+            Assert.That(other.Normal, Is.EqualTo(Vector2.right));
+            Assert.That(Find(new Vector2(4.7f, 201f), out var none, a => false), Is.True, "still reported to explain why");
+            Assert.That(none.Normal, Is.EqualTo(Vector2.up));
+        }
+    }
+}
+#endif

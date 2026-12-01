@@ -10,6 +10,14 @@ namespace ActionPlatformer.Presentation
         [SerializeField] private Sprite[] pelletFrames;
         [SerializeField] private Sprite[] heavyFrames;
         [SerializeField] private Sprite[] shellFrames;
+        [Tooltip("The interference shooter's jam shot.")]
+        [SerializeField] private Sprite[] jamFrames;
+        [Tooltip("The spam mail's envelope, drawn where it was stamped.")]
+        [SerializeField] private Sprite[] mailFrames;
+        [Tooltip("The mail's dotted circle before its border starts to fill (drawn at the blast radius).")]
+        [SerializeField] private Sprite[] mailRingFrames;
+        [Tooltip("The mail's border filling up to the blast, spread over the fill time.")]
+        [SerializeField] private Sprite[] mailFillFrames;
         [SerializeField, Min(.1f)] private float shotFps = 12f;
         [Tooltip("The mortar's ground blast; the frames are spread over the blast's own duration.")]
         [SerializeField] private Sprite[] blastFrames;
@@ -22,7 +30,21 @@ namespace ActionPlatformer.Presentation
         public Sprite[] PopFrames => popFrames;
         public float PopDuration => popDuration;
         public int SortingOrder => sortingOrder;
-        public Sprite[] Frames(int kind) => kind == 0 ? boltFrames : kind == 1 ? pelletFrames : kind == 2 ? heavyFrames : shellFrames;
+        public Sprite[] MailRingFrames => mailRingFrames;
+        public Sprite[] MailFillFrames => mailFillFrames;
+        public Sprite[] Frames(int kind)
+        {
+            switch (kind)
+            {
+                case 0: return boltFrames;
+                case 1: return pelletFrames;
+                case 2: return heavyFrames;
+                case 3: return shellFrames;
+                case 4: return jamFrames;
+                case 5: return mailFrames;
+                default: return null;
+            }
+        }
         public static Sprite At(Sprite[] frames, double time, float fps)
         {
             if (frames == null || frames.Length == 0) return null;

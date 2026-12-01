@@ -42,8 +42,7 @@ namespace ActionPlatformer.Units.Bosses
             var camera = board.ViewSource?.View;
             if (camera != null)
             {
-                Vector3 v = camera.WorldToViewportPoint(board.BossPosition);
-                board.PlayerSeesBoss = v.z > 0f && v.x >= 0f && v.x <= 1f && v.y >= 0f && v.y <= 1f;
+                board.PlayerSeesBoss = UnitPhysics2D.IsInViewport(camera, board.BossPosition);
             }
             else board.PlayerSeesBoss = null;
 

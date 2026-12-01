@@ -1,0 +1,24 @@
+{
+  "id": "custom/hero-slash-lift-finisher",
+  "repository": "https://github.com/patch-gg/pixelfx.git",
+  "commit": "a84159688af3ca37a4be05a0d422b94451b2e24e",
+  "sourceSha256": "4df4dcee2a12357cd58f9c11b5ba0cab47001ab4602bbf60d8000e373916c398",
+  "seed": 7,
+  "fps": 60,
+  "options": {},
+  "frames": 20,
+  "frameSize": [
+    256,
+    256
+  ],
+  "duration": 0.32,
+  "loop": false,
+  "unityPivot": [
+    0.5,
+    0.46875
+  ],
+  "rgbaSha256": "91f519a198b3a1e5e463ec22329dfd6a8da961290bea5889490455685b59cbeb",
+  "deterministic": true,
+  "edgePixels": 0,
+  "lastFrameEmpty": true
+}

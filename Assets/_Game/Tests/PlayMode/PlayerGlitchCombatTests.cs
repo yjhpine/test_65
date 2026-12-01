@@ -53,6 +53,11 @@ namespace ActionPlatformer.Tests
             Set(combatSettings, "windup", .12f); Set(combatSettings, "activeDuration", .06f);
             Set(combatSettings, "recovery", .18f); Set(combatSettings, "slamHoverDuration", .5f);
             Set(combatSettings, "reach", 1.2f); Set(combatSettings, "width", 1.6f);
+            // The recoil checks need a push to measure (12-01 the live asset turned the plain hits' recoil off).
+            Set(combatSettings, "recoilSpeed", 4f); Set(combatSettings, "recoilDuration", .1f);
+            Set(combatSettings, "finisherRecoilSpeed", 7f); Set(combatSettings, "finisherRecoilDuration", .12f);
+            // Positions and holds here assume a swing stands still; the 12-01 forward step has its own PlayerAttackStepTests.
+            Set(combatSettings, "sideStepDistance", 0f); Set(combatSettings, "strongStepDistance", 0f);
             Set(glitchSettings, "undergroundMoveSpeed", 3f);
             var parent = new GameObject("Glitch test setup"); parent.SetActive(false); created.Add(parent);
             var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab"),
@@ -662,17 +667,20 @@ namespace ActionPlatformer.Tests
                 Assert.That(enemy.DamageVersion, Is.EqualTo(oldVersion + 1));
                 Assert.That(Combat.Attack, Is.EqualTo(PlayerAttack.Air));
                 Assert.That(Combat.IsPreparingSlam || Combat.IsDescending, Is.False);
-                Assert.That(player.Motor.Velocity.x, Is.GreaterThan(0f), "Air attacks retain steering while gravity continues.");
-                Assert.That(player.Motor.Velocity.y, Is.LessThan(0f));
+                // The brief hold at the swing's start is PlayerAirHoverTests'; with the 0.04 s windup (12-01) this hit can land
+                // just after it, so only check that a basic air hit never lifts her.
+                Assert.That(player.Motor.Velocity.y, Is.LessThanOrEqualTo(.001f), "A basic air hit does not lift her.");
                 Assert.That(Movement.IsForcedMoving, Is.True, "Ordinary air side attacks also use light knockback.");
                 Assert.That(Movement.Velocity.y, Is.Zero.Within(.001f), "Light side hits must not become a downward reaction.");
                 Assert.That(player.Shockwave.Visible, Is.False);
             }
         }
 
-        [UnityTest] public IEnumerator AirSwingAllowsHorizontalMovementAndGravityAcrossAllPhases()
+        // With the air hover off (2026-11-30: on by default, PlayerAirHoverTests), an air swing keeps steering and gravity.
+        [UnityTest] public IEnumerator AirSwingWithoutHoverAllowsHorizontalMovementAndGravityAcrossAllPhases()
         {
             RebuildPlayer(false, true);
+            Set(combatSettings, "airHoverAttacks", 0);
             Set(combatSettings, "windup", .18f); Set(combatSettings, "activeDuration", .18f);
             PlacePlayer(new Vector2(0f, 85f));
             player.Motor.Relocate(player.Motor.Position, new Vector2(6f, 0f));
@@ -699,8 +707,10 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Motor.Velocity.x, Is.LessThan(0f));
         }
 
-        [UnityTest] public IEnumerator AirSwingJumpReleaseCutsRiseAndHitOrDisableClearsAttack()
+        // With the air hover off (on by default since 2026-11-30, which holds her still instead).
+        [UnityTest] public IEnumerator AirSwingWithoutHoverJumpReleaseCutsRiseAndHitOrDisableClearsAttack()
         {
+            Set(combatSettings, "airHoverAttacks", 0);
             PlacePlayer(new Vector2(0f, 80f));
             player.Motor.Relocate(player.Motor.Position, new Vector2(6f, 15f));
             input.Command = new PlayerCommand { Move = Vector2.right, JumpHeld = true, AttackPressed = true };
@@ -726,8 +736,10 @@ namespace ActionPlatformer.Tests
             Assert.That(Combat.BlocksMovement(false), Is.False);
         }
 
-        [UnityTest] public IEnumerator AirSwingLandingKeepsMovementAndAllowsJump()
+        // A swing that lands (with the air hover off, or past its swings) keeps movement and allows a jump.
+        [UnityTest] public IEnumerator AirSwingWithoutHoverLandingKeepsMovementAndAllowsJump()
         {
+            Set(combatSettings, "airHoverAttacks", 0);
             Set(combatSettings, "activeDuration", .4f);
             PlacePlayer(new Vector2(-10f, 62f));
             player.Motor.Relocate(player.Motor.Position, new Vector2(6f, -6f));
@@ -1187,8 +1199,10 @@ namespace ActionPlatformer.Tests
             Assert.That(fill.enabled, Is.False);
             Aim(Vector2.right); yield return null; yield return null;
             Assert.That(fill.enabled, Is.True);
+            Vector2 atEnemy = player.GlitchPreview.Bounds.center;
             enemy.gameObject.SetActive(false); yield return null; yield return null;
-            Assert.That(fill.enabled, Is.False);
+            // The gone enemy's arrival is cleared; the floor near the cursor may now be the (terrain) target instead.
+            Assert.That(!player.GlitchPreview.Visible || Vector2.Distance(player.GlitchPreview.Bounds.center, atEnemy) > .2f, Is.True);
             enemy.gameObject.SetActive(true); yield return null; yield return null;
             player.enabled = false;
             Assert.That(player.GlitchPreview.Visible, Is.False);
@@ -1257,6 +1271,8 @@ namespace ActionPlatformer.Tests
 
         [Test] public void UnusableTargetsUnderTheCursorExplainWhileUsableOnesWin()
         {
+            // The positions below put the far target just past an 8-unit reach.
+            Set(glitchSettings, "maxDistance", 8f);
             PlacePlayer(new Vector2(-7.5f, 61.32f));
             var far = CreateEnemy(1f); Physics2D.SyncTransforms();
             Vector2 cursor = (Vector2)far.transform.position + new Vector2(0.1f, 0f);
@@ -1973,15 +1989,19 @@ namespace ActionPlatformer.Tests
             Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Hit"), Is.True,
                 "Reaction=" + player.ReactionPresentation.Kind + " progress=" + player.ReactionPresentation.Progress +
                 " direction=" + player.ReactionPresentation.HasDirection + " sprite=" + sprite.sprite.name);
-            Assert.That(sprite.sprite.name, Does.StartWith("hurt_v1_"));
+            Assert.That(sprite.sprite.name, Does.StartWith("hero_hit_"));
             uint version = player.ReactionPresentation.Version;
-            yield return new WaitForSecondsRealtime(.04f);
-            Assert.That(player.ReactionPresentation.Progress, Is.GreaterThan(.2f));
+            float hitAt = Time.realtimeSinceStartup;
+            yield return new WaitForSecondsRealtime(.1f);
+            Assert.That(player.ReactionPresentation.Progress, Is.GreaterThan(.05f), "the hit pose plays on");
             Assert.That(Health.ApplyDirectedDamage(1, Vector2.right), Is.Zero, "A second enemy hit lands in the invulnerability.");
             yield return null; yield return null;
             Assert.That(player.ReactionPresentation.Version, Is.EqualTo(version));
-            yield return new WaitForSecondsRealtime(.14f);
+            // 12-01: the pose plays on game time through the hit's slow motion, so it lasts well past its 0.12 s.
+            float poseDeadline = Time.realtimeSinceStartup + 2f;
+            while (player.ReactionPresentation.Kind != PlayerReaction.None && Time.realtimeSinceStartup < poseDeadline) yield return null;
             Assert.That(player.ReactionPresentation.Kind, Is.EqualTo(PlayerReaction.None));
+            Assert.That(Time.realtimeSinceStartup - hitAt, Is.GreaterThan(.2f), "the hit pose is slowed with the world");
             Assert.That(Combat.CanAttack(Time.timeAsDouble), Is.False, "Short visuals must not shorten gameplay hit stun.");
             yield return new WaitForSeconds(combatSettings.HitStun + .05f);
             Assert.That(player.Motor.Velocity.x, Is.GreaterThan(0f));
@@ -1997,7 +2017,7 @@ namespace ActionPlatformer.Tests
             Assert.That(player.ReactionPresentation.Version, Is.GreaterThan(version), "Once protection ends the reaction restarts.");
             Assert.That(player.ReactionPresentation.HasDirection, Is.True);
             Assert.That(player.ReactionPresentation.Direction, Is.EqualTo(Vector2.right));
-            Assert.That(sprite.sprite.name, Does.StartWith("hurt_v1_"));
+            Assert.That(sprite.sprite.name, Does.StartWith("hero_hit_"));
             player.enabled = false; player.enabled = true;
             yield return null; yield return null;
             Assert.That(player.ReactionPresentation.Kind, Is.EqualTo(PlayerReaction.None));
@@ -2030,7 +2050,8 @@ namespace ActionPlatformer.Tests
                 yield return null;
             }
             Assert.That(player.gameObject.activeSelf, Is.False);
-            for (int i = 1; i <= 4; i++) Assert.That(frames, Does.Contain("hurt_v1_" + i.ToString("00")));
+            // Pixel hero death (36 px, 3 keys): the blow, the fall back and the lying pose all show.
+            foreach (int i in new[] { 1, 2, 3 }) Assert.That(frames, Does.Contain("hero_die_" + i.ToString("00")));
             Assert.That(enemy.DamageVersion, Is.Zero);
             player.gameObject.SetActive(true);
             yield return null; yield return Step; yield return null;
@@ -2198,8 +2219,9 @@ namespace ActionPlatformer.Tests
             Assert.That(Combat.HasBufferedAttack, Is.False);
         }
 
-        // Since 11-05 a hit stops the world (scale 0) for its hold, then eases back; the physics step is left alone.
-        [UnityTest] public IEnumerator ActualDamageFreezesMovingPlayerThenRestoresAndDisableClearsTime()
+        // Since 12-01 (user: 히트 애니메이션이 슬로우모션으로 나온 다음 풀리게) a hit slows the world (0.25x) for its hold,
+        // then eases back; the physics step shrinks with it so motion stays smooth. (A full stop 11-05 ~ 11-30.)
+        [UnityTest] public IEnumerator ActualDamageSlowsMovingPlayerThenRestoresAndDisableClearsTime()
         {
             float originalScale = Time.timeScale;
             float originalStep = Time.fixedDeltaTime;
@@ -2209,13 +2231,13 @@ namespace ActionPlatformer.Tests
             yield return null;
             float x = player.transform.position.x;
             yield return null; yield return null;
-            Assert.That(Time.timeScale, Is.Zero, "The hit holds the world still.");
-            Assert.That(Time.fixedDeltaTime, Is.EqualTo(originalStep).Within(.0000001f), "A full stop leaves the physics step alone.");
+            Assert.That(Time.timeScale, Is.EqualTo(originalScale * combatSettings.DamageSlowTimeScale).Within(.0001f),
+                "The hit slows the world.");
+            Assert.That(Time.fixedDeltaTime, Is.LessThan(originalStep), "Slow motion shrinks the physics step with it.");
             Assert.That(player.Feedback.IsHitStopped, Is.False);
-            Assert.That(player.transform.position.x, Is.EqualTo(x).Within(.0001f), "Nothing moves while frozen.");
             yield return Step; yield return Step;
-            Assert.That(player.transform.position.x, Is.GreaterThan(x), "Movement resumes after the freeze.");
-            // The freeze lasts as long as its tuning says (0.2 s hold + 0.1 s recovery since 11-05).
+            Assert.That(player.transform.position.x, Is.GreaterThan(x), "She keeps moving, slowly.");
+            // The slow motion lasts as long as its tuning says (0.2 s hold + 0.1 s recovery since 12-01).
             float deadline = Time.realtimeSinceStartup + 3f;
             while (player.Feedback.IsTimeEffectActive && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(Time.timeScale, Is.EqualTo(originalScale));
