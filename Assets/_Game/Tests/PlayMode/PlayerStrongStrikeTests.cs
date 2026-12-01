@@ -324,7 +324,8 @@ namespace ActionPlatformer.Tests
         {
             yield return ChargeUp(new Vector2(4f, 0f));
             var behind = Patrol(-3.5f);
-            var beyond = Patrol(6.8f);
+            // 12-01: she steps 0.75 forward before the strike lands, so "past the crescent" is measured from there.
+            var beyond = Patrol(6.8f + .75f);
             yield return null; yield return Step;
             yield return Release();
             yield return new WaitForSeconds(.4f);

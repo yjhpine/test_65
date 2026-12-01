@@ -788,6 +788,7 @@ namespace ActionPlatformer.Player
             if (recoilQueued)
             {
                 recoilQueued = false;
+                stepping = false;   // the hit's push back takes over from the forward step
                 recoilIsKnockback = false;
                 recoilVelocity = queuedRecoilVelocity;
                 recoilDuration = recoilRemaining = queuedRecoilDuration;
@@ -919,6 +920,7 @@ namespace ActionPlatformer.Player
                 queuedRecoilVelocity = recoil;
                 queuedRecoilDuration = recoilTime;
             }
+            BeginStep(now);
             bool movementLocked = Combat != null && Combat.BlocksMovement(Motor.IsGrounded);
             if (movementLocked)
             {
@@ -963,8 +965,11 @@ namespace ActionPlatformer.Player
             if (recoilRemaining > 0f && ApplyRecoil()) return;
             if (movementLocked)
             {
-                // Keep gravity and attack-owned vertical motion, but suppress locomotion throughout Recovery.
-                Motor.Simulate(0f, jumpHeld, Time.fixedDeltaTime);
+                // Keep gravity and attack-owned vertical motion, but suppress locomotion throughout Recovery;
+                // only the swing's own forward step moves her.
+                float step = StepVelocity(now);
+                if (step != 0f) Motor.SimulateRecoil(step, false, Time.fixedDeltaTime);
+                else Motor.Simulate(0f, jumpHeld, Time.fixedDeltaTime);
                 return;
             }
             if (Motor.IsGrounded) { lastGroundedAt = now; jumpGraceAvailable = true; }
@@ -1128,6 +1133,94 @@ namespace ActionPlatformer.Player
                 if (hoverAllowed) airHovers++;
             }
             return hoverAllowed && now - attack.StartedAt < combatTuning.AirHoverDuration - 1e-6;
+        }
+
+        // Ground attack step (2026-12-01, anim session: 지상 공격에 앞으로 내딛기): each ground side swing, and a strong
+        // strike begun on the ground, steps forward over its windup + active time, fast at first and easing out so most of
+        // it is covered by the time the swing hits. Walls stop it physically; a living enemy ahead and a platform edge end
+        // it. Air attacks never step.
+        private const float StepEasePower = 4f;
+        private uint stepAttackVersion;
+        private bool stepping;
+        private double stepStartedAt;
+        private float stepDuration, stepDistance, stepDirection, stepCovered;
+        private readonly System.Collections.Generic.List<Collider2D> stepHits = new System.Collections.Generic.List<Collider2D>(16);
+
+        private void BeginStep(double now)
+        {
+            if (Combat == null || combatTuning == null || !Combat.IsAttacking) { stepping = false; return; }
+            var attack = Combat.GetPresentation(now);
+            if (attack.Version == stepAttackVersion) return;
+            stepAttackVersion = attack.Version;
+            stepping = false;
+            if (attack.Airborne || !Motor.IsGrounded) return;
+            float distance, time;
+            if (attack.Kind == PlayerAttack.Side)
+            {
+                distance = combatTuning.SideStepDistance;
+                time = combatTuning.SideStepTime > 0f ? combatTuning.SideStepTime : combatTuning.Windup + combatTuning.ActiveDuration;
+            }
+            else if (attack.Kind == PlayerAttack.Strong && strongTuning != null)
+            {
+                distance = combatTuning.StrongStepDistance;
+                time = combatTuning.StrongStepTime > 0f ? combatTuning.StrongStepTime : strongTuning.Windup + strongTuning.ActiveDuration;
+            }
+            else return;
+            if (distance <= 0f) return;
+            stepping = true;
+            stepStartedAt = attack.StartedAt;
+            stepDuration = time;
+            stepDistance = distance;
+            stepDirection = Combat.Facing;
+            stepCovered = 0f;
+        }
+
+        // This physics step's share of the eased step, as a horizontal speed (0 when nothing is left or it is blocked).
+        private float StepVelocity(double now)
+        {
+            if (!stepping) return 0f;
+            if (Combat == null || !Combat.IsAttacking || Combat.GetPresentation(now).Version != stepAttackVersion || !Motor.IsGrounded)
+            {
+                stepping = false;
+                return 0f;
+            }
+            float dt = Time.fixedDeltaTime;
+            float u = stepDuration > 0f ? Mathf.Clamp01((float)((now + dt - stepStartedAt) / stepDuration)) : 1f;
+            float covered = 1f - Mathf.Pow(1f - u, StepEasePower);
+            float delta = (covered - stepCovered) * stepDistance;
+            stepCovered = covered;
+            if (u >= 1f) stepping = false;
+            if (delta <= 0f) return 0f;
+            float room = StepRoom(delta);
+            if (room < delta) { stepping = false; delta = room; }
+            if (delta <= 0f || !Motor.HasGroundAhead(stepDirection, delta)) { stepping = false; return 0f; }
+            return stepDirection * delta / dt;
+        }
+
+        // How far she can step before touching a living enemy ahead; one she already overlaps from behind stops it at once.
+        private float StepRoom(float distance)
+        {
+            var bounds = GetComponent<CapsuleCollider2D>().bounds;
+            var area = new Vector2(bounds.size.x + distance, bounds.size.y * .9f);
+            var center = new Vector2(bounds.center.x + stepDirection * distance * .5f, bounds.center.y);
+            Physics2D.OverlapBox(center, area, 0f, UnitPhysics2D.Filter(combatTuning.TargetMask), stepHits);
+            float room = distance;
+            for (int i = 0; i < stepHits.Count; i++)
+            {
+                var other = stepHits[i];
+                if (other.isTrigger) continue;
+                var target = other.GetComponentInParent<UnitHealth>();
+                if (target == null || target.Owner == this || !target.IsAlive || target.Owner.Kind != UnitKind.Monster) continue;
+                var enemy = other.bounds;
+                float gap = stepDirection > 0f ? enemy.min.x - bounds.max.x : bounds.min.x - enemy.max.x;
+                if (gap < 0f)
+                {
+                    if ((enemy.center.x - bounds.center.x) * stepDirection > 0f) return 0f;
+                    continue;
+                }
+                room = Mathf.Min(room, gap);
+            }
+            return room;
         }
 
         private void ClearRecoil()

@@ -43,10 +43,10 @@ MonoBehaviour:
   damageKnockbackSpeed: 10
   damageKnockbackDuration: 0.25
   damageKnockbackLift: 7
-  recoilSpeed: 4
+  recoilSpeed: 0
   recoilDuration: 0.1
-  finisherRecoilSpeed: 7
-  finisherRecoilDuration: 0.12
+  finisherRecoilSpeed: 3.5
+  finisherRecoilDuration: 0.1
   airRecoilMultiplier: 0.6
   attackBufferTime: 0.1
   hitStopDuration: 0.035

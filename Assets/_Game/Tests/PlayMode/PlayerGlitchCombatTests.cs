@@ -53,6 +53,11 @@ namespace ActionPlatformer.Tests
             Set(combatSettings, "windup", .12f); Set(combatSettings, "activeDuration", .06f);
             Set(combatSettings, "recovery", .18f); Set(combatSettings, "slamHoverDuration", .5f);
             Set(combatSettings, "reach", 1.2f); Set(combatSettings, "width", 1.6f);
+            // The recoil checks need a push to measure (12-01 the live asset turned the plain hits' recoil off).
+            Set(combatSettings, "recoilSpeed", 4f); Set(combatSettings, "recoilDuration", .1f);
+            Set(combatSettings, "finisherRecoilSpeed", 7f); Set(combatSettings, "finisherRecoilDuration", .12f);
+            // Positions and holds here assume a swing stands still; the 12-01 forward step has its own PlayerAttackStepTests.
+            Set(combatSettings, "sideStepDistance", 0f); Set(combatSettings, "strongStepDistance", 0f);
             Set(glitchSettings, "undergroundMoveSpeed", 3f);
             var parent = new GameObject("Glitch test setup"); parent.SetActive(false); created.Add(parent);
             var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab"),
