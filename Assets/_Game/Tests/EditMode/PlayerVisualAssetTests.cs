@@ -224,7 +224,9 @@ namespace ActionPlatformer.Tests
                 ("ReturnSlam", 4, .28f), ("ReturnLift", 4, .28f), ("EmergenceFall", 1, .06f), ("AirFall1", 2, .12f),
                 ("AirFall2", 2, .12f), ("TurnIdle", 2, .1f), ("TurnRun", 2, .1f),
                 // Picking up and throwing an enemy (12-01 night); holding loops (below).
-                ("Grab", 3, .33f), ("Throw", 4, .51f) })
+                ("Grab", 3, .33f), ("Throw", 4, .51f),
+                // Air swings landing (12-02).
+                ("ReturnAir1", 4, .28f), ("ReturnAir2", 4, .28f) })
             {
                 var state = machine.states.Single(s => s.state.name == name).state;
                 Assert.That(state.timeParameterActive, Is.False, name);
@@ -246,9 +248,11 @@ namespace ActionPlatformer.Tests
 
         // 2026-12-01 night (animation session): holding an enemy overhead loops a 1 px breath on the hero grid; carrying
         // it on the run (user: the run's legs under the holding upper body) loops like the run.
+        // The lock-on backward jog (12-01 night) loops too: 80/110/70/80 ms twice.
         [TestCase("Hold", 2, .6f)]
         [TestCase("HoldRun", 8, .64f)]
-        public void HoldingAnEnemyLoopsOnTheHeroGrid(string name, int frames, float seconds)
+        [TestCase("BackJog", 8, .68f)]
+        public void LoopingPosesAreOnTheHeroGrid(string name, int frames, float seconds)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
             var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;

@@ -127,6 +127,9 @@ namespace ActionPlatformer.Player
         private static readonly int AirFall2 = Animator.StringToHash("Base Layer.AirFall2");
         private static readonly int TurnIdle = Animator.StringToHash("Base Layer.TurnIdle");
         private static readonly int TurnRun = Animator.StringToHash("Base Layer.TurnRun");
+        // An air swing that ends on the ground lands into its own return (2026-12-02, animation session).
+        private static readonly int ReturnAir1 = Animator.StringToHash("Base Layer.ReturnAir1");
+        private static readonly int ReturnAir2 = Animator.StringToHash("Base Layer.ReturnAir2");
         private float lastFacing;
         // Picking up (once), holding (loop) and throwing (once) an enemy (2026-12-01 night, animation session).
         private static readonly int GrabPose = Animator.StringToHash("Base Layer.Grab");
@@ -134,6 +137,9 @@ namespace ActionPlatformer.Player
         private static readonly int ThrowPose = Animator.StringToHash("Base Layer.Throw");
         // Carrying on the move (user: the run's legs under the holding pose's upper body).
         private static readonly int HoldRunPose = Animator.StringToHash("Base Layer.HoldRun");
+        // Backpedaling under a lock-on (2026-12-01 night, animation session): drawn facing right while travelling left,
+        // flipped with the facing like every clip; loops at its own pace.
+        private static readonly int BackJog = Animator.StringToHash("Base Layer.BackJog");
         private uint observedThrowVersion;
         private double throwShownUntil = double.NegativeInfinity;
         private bool bridgeBegan;   // a bridge (re)started this frame, even the one already showing
@@ -427,6 +433,17 @@ namespace ActionPlatformer.Player
                     currentAction = carry;
                     return;
                 }
+                // Locked on and moving away from the target on the ground: the backward jog instead of the run (and no
+                // starting or stopping bridge for it).
+                if (actions != null && actions.HasLockOn && motionState.IsGrounded && !underground && moving &&
+                    Mathf.Sign(motionState.Velocity.x) != Mathf.Sign(actions.Facing) && clipLengths.ContainsKey(BackJog))
+                {
+                    bridge = 0;
+                    animator.SetBool(ActionOverride, true);
+                    if (currentAction != BackJog) animator.Play(BackJog, 0, 0f);
+                    currentAction = BackJog;
+                    return;
+                }
                 int settle = LocomotionBridge(moving, motionState.IsGrounded && !underground, IsAttackState(currentAction) ? currentAction : 0);
                 if (settle != 0)
                 {
@@ -569,11 +586,14 @@ namespace ActionPlatformer.Player
             return clipLengths.ContainsKey(HoldPose) ? HoldPose : 0;
         }
 
-        // Each ground swing's own return; the slam's landing and a lift that did not rise have their own, the rest the first.
+        // Each ground swing's own return; the slam's landing, a lift that did not rise and an air swing that came down
+        // have their own (air 1 and 3 share the first), the rest the first ground swing's.
         private int ReturnBridge(int endedAttack) => endedAttack == Strike ? ReturnStrike
             : endedAttack == GroundAttacks[1] ? ReturnIdle2
             : endedAttack == SlamLand ? ReturnSlam
             : endedAttack == Lift ? ReturnLift
+            : endedAttack == AirAttacks[1] ? ReturnAir2
+            : endedAttack == AirAttacks[0] || endedAttack == AirAttacks[2] ? ReturnAir1
             : ReturnIdle1;
 
         // The sword breaking up into the fall after a swing that ends in the air (0 = straight to the fall).
@@ -585,7 +605,7 @@ namespace ActionPlatformer.Player
         private static bool IsFallBridge(int state) => state != 0 && (state == EmergenceFall || state == AirFall1 || state == AirFall2);
 
         private bool IsSettleBridge(int state) => state == ReturnIdle1 || state == ReturnIdle2 || state == ReturnStrike ||
-            state == ReturnSlam || state == ReturnLift || state == RunStop || state == LandIdle || state == RunStart ||
+            state == ReturnSlam || state == ReturnLift || state == ReturnAir1 || state == ReturnAir2 || state == RunStop || state == LandIdle || state == RunStart ||
             state == TurnIdle || state == TurnRun;
 
         // Any swing's pose (including its entry bridge), as opposed to locomotion, hanging, bridges and reactions.
