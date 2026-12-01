@@ -242,7 +242,7 @@ namespace ActionPlatformer.Tests
             yield return PressF();
             Assert.That(player.Grab.Held, Is.SameAs(near.GetComponent<UnitHealth>()));
             yield return Settle(3);
-            var expected = PlayerCenter + new Vector2(player.Facing * .7f, .9f);
+            var expected = PlayerCenter + new Vector2(player.Facing * .8f, 1.1f);
             Assert.That(Vector2.Distance(CenterOf(near), expected), Is.LessThan(.1f), "carried in front, above");
         }
 
@@ -373,7 +373,7 @@ namespace ActionPlatformer.Tests
             yield return null; yield return Step; yield return Step; yield return Step;
             Assert.That(player.Motor.Velocity.y, Is.GreaterThan(0f));
             Assert.That(player.Grab.IsHolding, Is.True);
-            var expected = PlayerCenter + new Vector2(player.Facing * .7f, .9f);
+            var expected = PlayerCenter + new Vector2(player.Facing * .8f, 1.1f);
             Assert.That(Vector2.Distance(CenterOf(held), expected), Is.LessThan(.4f), "follows the player");
         }
 
@@ -448,6 +448,9 @@ namespace ActionPlatformer.Tests
             input.Command.AttackPressed = input.Command.AttackHeld = true;
             yield return null; yield return Step;
             input.Command.AttackHeld = false;
+            // The enemy leaves the hand after the throw's wind-up (GrabTuning.throwDelay, 12-01 night).
+            float until = Time.realtimeSinceStartup + 1f;
+            while (player.Grab.IsHolding && Time.realtimeSinceStartup < until) yield return Step;
         }
 
         private IEnumerator UntilDead(UnitHealth target, float seconds = 1.5f)
@@ -459,8 +462,15 @@ namespace ActionPlatformer.Tests
         [UnityTest] public IEnumerator ClickThrowsTowardTheCursorWithTenDamage()
         {
             yield return SpawnPlayer();
+            double beforeGrab = Time.timeAsDouble;
             yield return GrabPatrol();
+            // The pick-up and the throw tell the visual when they began (12-01 night: their poses play once).
+            Assert.That(player.HoldPresentation.GrabbedAt, Is.InRange(beforeGrab, Time.timeAsDouble));
+            uint throws = player.HoldPresentation.ThrowVersion;
+            double beforeThrow = Time.timeAsDouble;
             yield return ClickToward(new Vector2(4f, 3f));
+            Assert.That(player.HoldPresentation.ThrowVersion, Is.EqualTo(throws + 1));
+            Assert.That(player.HoldPresentation.ThrownAt, Is.InRange(beforeThrow, Time.timeAsDouble));
             Assert.That(player.Grab.IsHolding, Is.False);
             Assert.That(EnemyHealth.CurrentHealth, Is.EqualTo(40));
             Assert.That(enemy.GetComponent<ILaunchable>().IsLaunched, Is.True);

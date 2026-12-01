@@ -297,6 +297,175 @@ namespace ActionPlatformer.Tests
             Assert.That(InAnimation(visual, "IdleToAttack") || InAnimation(visual, "RunToAttack"), Is.False, "not in the air");
         }
 
+        // 2026-12-01 evening (animation session): the slam's landing and a lift that never rose end with their own returns.
+        [UnityTest] public IEnumerator TheSlamAndTheLiftEndWithTheirOwnReturns()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            foreach (var (kind, pose, settle) in new[] { (PlayerAttack.Slam, "SlamLand", "ReturnSlam"), (PlayerAttack.Lift, "Lift", "ReturnLift") })
+            {
+                Attack(state, kind, 1, false, PlayerAttackPhase.Recovery, .9f);
+                yield return RenderFrame();
+                Assert.That(InAnimation(visual, pose), Is.True, pose);
+                state.AttackPhase = PlayerAttackPhase.Ready;
+                yield return null;
+                Assert.That(InAnimation(visual, settle), Is.True, settle + " after " + pose);
+                yield return new WaitForSeconds(.35f); yield return null;
+                Assert.That(InAnimation(visual, "Idle"), Is.True, "then idle");
+            }
+        }
+
+        // 2026-12-01 evening: an air swing or an emergence that ends in the air breaks its sword into the fall (AirAttack1
+        // and 3 share the first, AirAttack2 its own), then falls; landing, a glitch, an attack or hanging cut it.
+        [UnityTest] public IEnumerator SwingsEndingInTheAirBreakTheirSwordIntoTheFall()
+        {
+            var state = new State { IsGrounded = false }; var visual = Visual(state);
+            yield return RenderFrame();
+            uint version = 70;
+            IEnumerator EndInAir(PlayerAttack kind, double startedAt, string pose, string fall)
+            {
+                state.IsGrounded = false; state.Velocity = new Vector2(0f, -3f);
+                state.AttackPhase = PlayerAttackPhase.Recovery;
+                state.AttackPresentation = new PlayerAttackPresentation { Kind = kind, Strike = 1, Airborne = true,
+                    Version = ++version, StartedAt = startedAt, PhaseProgress = .9f };
+                yield return RenderFrame();
+                Assert.That(InAnimation(visual, pose), Is.True, pose);
+                state.AttackPhase = PlayerAttackPhase.Ready;
+                yield return null;
+                Assert.That(InAnimation(visual, fall), Is.True, fall + " after " + pose);
+            }
+            double now = Time.timeAsDouble;
+            yield return EndInAir(PlayerAttack.Air, now, "AirAttack1", "AirFall1");
+            yield return EndInAir(PlayerAttack.Air, now + .2, "AirAttack2", "AirFall2");   // the next swing within 0.4 s alternates
+            yield return new WaitForSeconds(.2f); yield return null;
+            Assert.That(InAnimation(visual, "Fall"), Is.True, "then the fall");
+            yield return EndInAir(PlayerAttack.Emergence, Time.timeAsDouble, "Emergence", "EmergenceFall");
+            yield return new WaitForSeconds(.12f); yield return null;
+            Assert.That(InAnimation(visual, "Fall"), Is.True);
+
+            yield return new WaitForSeconds(.5f);
+            yield return EndInAir(PlayerAttack.Air, Time.timeAsDouble, "AirAttack1", "AirFall1");
+            state.IsGrounded = true; state.Velocity = Vector2.zero;
+            yield return null;
+            Assert.That(InAnimation(visual, "LandIdle"), Is.True, "landing cuts it into the landing");
+            yield return new WaitForSeconds(.5f);
+            yield return EndInAir(PlayerAttack.Air, Time.timeAsDouble, "AirAttack1", "AirFall1");
+            state.GlitchPresentation = new PlayerGlitchPresentation { Version = state.GlitchPresentation.Version + 1 };
+            yield return null;
+            Assert.That(InAnimation(visual, "Fall"), Is.True, "a glitch cuts it");
+            yield return new WaitForSeconds(.5f);
+            yield return EndInAir(PlayerAttack.Air, Time.timeAsDouble, "AirAttack1", "AirFall1");
+            state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.right };
+            yield return null;
+            Assert.That(InAnimation(visual, "WallCling"), Is.True, "hanging cuts it");
+            state.ClingPresentation = default;
+            yield return new WaitForSeconds(.5f);
+            yield return EndInAir(PlayerAttack.Air, Time.timeAsDouble, "AirAttack1", "AirFall1");
+            Attack(state, PlayerAttack.Air, 1, true, PlayerAttackPhase.Windup);
+            yield return null;
+            Assert.That(InAnimation(visual, "AirFall1"), Is.False, "an attack cuts it");
+        }
+
+        // 2026-12-01 evening: turning round on the ground plays the turn (standing or running, by the previous frame),
+        // with the new facing's flip; turning back restarts it, and a jump or glitch cuts it. Never in the air.
+        [UnityTest] public IEnumerator TurningRoundOnTheGroundPlaysTheTurn()
+        {
+            var state = new State(); var visual = Visual(state);
+            var sprite = visual.GetComponent<SpriteRenderer>();
+            var animator = visual.GetComponent<Animator>();
+            yield return RenderFrame();
+            Assert.That(InAnimation(visual, "Idle"), Is.True);
+            state.Facing = -1f;
+            yield return null;
+            Assert.That(InAnimation(visual, "TurnIdle"), Is.True, "standing still");
+            Assert.That(sprite.flipX, Is.True, "with the new facing's flip");
+            yield return new WaitForSeconds(.15f); yield return null;
+            Assert.That(InAnimation(visual, "Idle"), Is.True, "then idle");
+
+            state.Velocity = new Vector2(-5f, 0f);
+            yield return new WaitForSeconds(.15f); yield return null;
+            Assert.That(InAnimation(visual, "Run"), Is.True);
+            state.Facing = 1f;
+            yield return null;
+            Assert.That(InAnimation(visual, "TurnRun"), Is.True, "reversing a run");
+            state.Velocity = new Vector2(5f, 0f);
+            yield return new WaitForSeconds(.05f); yield return null;
+            Assert.That(InAnimation(visual, "TurnRun"), Is.True, "the run carries on under it");
+            state.Facing = -1f;
+            yield return null;
+            Assert.That(InAnimation(visual, "TurnRun"), Is.True);
+            Assert.That(animator.GetCurrentAnimatorStateInfo(0).normalizedTime, Is.LessThan(.35f), "turning back restarts it");
+            yield return new WaitForSeconds(.15f); yield return null;
+            Assert.That(InAnimation(visual, "Run"), Is.True, "then the run");
+
+            state.Velocity = Vector2.zero;
+            yield return new WaitForSeconds(.3f); yield return null;
+            state.Facing = 1f;
+            yield return null;
+            Assert.That(InAnimation(visual, "TurnIdle"), Is.True);
+            state.IsGrounded = false;
+            yield return null;
+            Assert.That(InAnimation(visual, "TurnIdle"), Is.False, "a jump cuts it");
+            state.Facing = -1f;
+            yield return RenderFrame();
+            Assert.That(InAnimation(visual, "TurnIdle") || InAnimation(visual, "TurnRun"), Is.False, "never in the air");
+            state.IsGrounded = true;
+            yield return new WaitForSeconds(.3f); yield return null;
+            state.Facing = 1f;
+            state.GlitchPresentation = new PlayerGlitchPresentation { Version = state.GlitchPresentation.Version + 1 };
+            yield return null;
+            Assert.That(InAnimation(visual, "TurnIdle"), Is.False, "a glitch's arrival facing is no turn");
+        }
+
+        // 2026-12-01 night (animation session): on the ground, picking up an enemy plays once into the holding loop, and
+        // a throw plays once into idle, from the click (through its wind-up, while the enemy is still held). Holding on
+        // the move runs with it held up (user: run legs + holding upper body); in the air the usual jump and fall show.
+        // Moving or leaving the ground ends a throw's pose.
+        [UnityTest] public IEnumerator PickingUpHoldingAndThrowingShowTheirPoses()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            state.HoldPresentation = new HoldPresentation { Holding = true, GrabbedAt = Time.timeAsDouble };
+            yield return null;
+            Assert.That(InAnimation(visual, "Grab"), Is.True, "picking up");
+            yield return new WaitForSeconds(.4f); yield return null;
+            Assert.That(InAnimation(visual, "Hold"), Is.True, "then holding");
+            yield return new WaitForSeconds(.7f); yield return null;
+            Assert.That(InAnimation(visual, "Hold"), Is.True, "the hold loops");
+            state.Velocity = new Vector2(5f, 0f);
+            yield return null;
+            Assert.That(InAnimation(visual, "HoldRun"), Is.True, "running while holding");
+            state.Velocity = Vector2.zero;
+            yield return null;
+            Assert.That(InAnimation(visual, "Hold"), Is.True, "standing again holds");
+            state.IsGrounded = false;
+            yield return null;
+            Assert.That(InAnimation(visual, "Hold"), Is.False, "not in the air");
+            state.IsGrounded = true;
+            yield return null;
+
+            double grabbed = state.HoldPresentation.GrabbedAt;
+            state.HoldPresentation = new HoldPresentation { Holding = true, GrabbedAt = grabbed, ThrowVersion = 1,
+                ThrownAt = Time.timeAsDouble };
+            yield return null;
+            Assert.That(InAnimation(visual, "Throw"), Is.True, "the throw winds up while the enemy is still in hand");
+            state.HoldPresentation = new HoldPresentation { GrabbedAt = grabbed, ThrowVersion = 1,
+                ThrownAt = state.HoldPresentation.ThrownAt };
+            yield return null;
+            Assert.That(InAnimation(visual, "Throw"), Is.True, "and goes on once it has left"); 
+            yield return new WaitForSeconds(.6f); yield return null;
+            Assert.That(InAnimation(visual, "Idle"), Is.True, "then idle");
+            state.HoldPresentation = new HoldPresentation { ThrowVersion = 2, ThrownAt = Time.timeAsDouble };
+            yield return null;
+            Assert.That(InAnimation(visual, "Throw"), Is.True);
+            state.Velocity = new Vector2(5f, 0f);
+            yield return null;
+            Assert.That(InAnimation(visual, "Throw"), Is.False, "moving ends it");
+            state.Velocity = Vector2.zero;
+            yield return null;
+            Assert.That(InAnimation(visual, "Throw"), Is.False, "and it does not come back");
+        }
+
         // 2026-11-30 (user): the charged strike has its own pose, whichever way it throws and on the ground or in the air:
         // the windup frame, then the end pose held through the hit and recovery.
         [UnityTest] public IEnumerator StrongAttackPlaysTheStrikePoseWhicheverWayItThrows()

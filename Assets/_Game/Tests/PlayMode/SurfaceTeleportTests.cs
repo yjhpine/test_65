@@ -204,7 +204,7 @@ namespace ActionPlatformer.Tests
             Assert.That(player.IsGrounded, Is.True, "a floor arrival just stands");
             Assert.That(player.Cling.IsClinging, Is.False);
             Assert.That(player.Grab.IsHolding, Is.True);
-            Assert.That(Vector2.Distance(CarriedAt, PlayerCenter + new Vector2(player.Facing * .7f, .9f)), Is.LessThan(.2f));
+            Assert.That(Vector2.Distance(CarriedAt, PlayerCenter + new Vector2(player.Facing * .8f, 1.1f)), Is.LessThan(.2f));
         }
 
         [UnityTest] public IEnumerator SurfaceMarkerShowsTheArrivalWhileHolding()
@@ -603,6 +603,8 @@ namespace ActionPlatformer.Tests
             input.Command.AttackPressed = input.Command.AttackHeld = true;
             yield return null; yield return Step;
             input.Command.AttackHeld = false;
+            float until = Time.realtimeSinceStartup + 1f;   // after the throw's wind-up
+            while (player.Grab.IsHolding && Time.realtimeSinceStartup < until) yield return Step;
             Assert.That(player.Grab.IsHolding, Is.False);
             Assert.That(held.GetComponent<ILaunchable>().IsLaunched, Is.True);
             yield return Settle(10);

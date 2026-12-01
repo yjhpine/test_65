@@ -51,6 +51,11 @@ namespace ActionPlatformer.Player
         private bool pendingJumpRelease;
         private bool pendingGlitch, pendingAttack, pendingCancel, pendingShield, pendingGrab, pendingThrow;
         private Vector2 throwAim, holdAim;
+        private double grabbedAt = double.NegativeInfinity, thrownAt = double.NegativeInfinity;
+        private uint throwVersion;
+        // A click winds up the throw first (the pose's swing behind the head); the enemy leaves the hand after it.
+        private bool throwWindingUp;
+        private double throwLeavesAt;
         // A Shift press while holding: the cursor point a surface is searched around.
         private bool pendingSurface;
         private Vector2 surfaceCursor;
@@ -266,8 +271,11 @@ namespace ActionPlatformer.Player
 
         public Vector2 StrongDirection => Combat != null ? Combat.StrongDirection : default;
 
-        public HoldPresentation HoldPresentation =>
-            IsHoldingEnemy ? new HoldPresentation { Holding = true, Direction = holdAim } : default;
+        public HoldPresentation HoldPresentation => new HoldPresentation
+        {
+            Holding = IsHoldingEnemy, Direction = IsHoldingEnemy ? holdAim : default,
+            GrabbedAt = grabbedAt, ThrowVersion = throwVersion, ThrownAt = thrownAt
+        };
 
         // From the body center toward the cursor; without a cursor, straight ahead.
         private Vector2 AimDirection(PlayerCommand command)
@@ -290,19 +298,30 @@ namespace ActionPlatformer.Player
             if (Grab == null) return;
             if (Grab.IsHolding)
             {
-                if (throwPress)
+                if (throwPress && !throwWindingUp)
                 {
                     if (Mathf.Abs(throwAim.x) > .05f) facing = Mathf.Sign(throwAim.x);
+                    throwWindingUp = true;
+                    throwLeavesAt = now + (grabTuning != null ? grabTuning.ThrowDelay : 0f);
+                    unchecked { throwVersion++; }
+                    thrownAt = now;
+                }
+                if (throwWindingUp)
+                {
+                    if (now < throwLeavesAt - 1e-6) return;
+                    throwWindingUp = false;
                     Grab.Throw(BodyCenter, throwAim, PresentBurstHit);
                 }
                 else if (press) Grab.PutDown();
                 return;
             }
+            throwWindingUp = false;
             if (!press) return;
             // Not while attacking, underground, or with the shield up.
             if (IsUnderground || IsControlLocked || (Combat != null && Combat.IsAttacking) ||
                 (Shield != null && Shield.Phase == ShieldPhase.Active)) return;
             if (!Grab.TryGrab(BodyCenter, facing, now)) return;
+            grabbedAt = now;
             // Only walking and jumping while holding: drop anything queued.
             lockOnTarget = null;
             Charge?.Cancel();
@@ -560,7 +579,7 @@ namespace ActionPlatformer.Player
             hasAim = command.HasAim;
             aimScreenPosition = command.AimScreenPosition;
             // Locomotion owns idle facing; the cursor is consulted only when an attack can start.
-            if (!IsClinging && (Combat == null || !Combat.IsAttacking) && Mathf.Abs(command.Move.x) > 0.01f)
+            if (!IsClinging && !throwWindingUp && (Combat == null || !Combat.IsAttacking) && Mathf.Abs(command.Move.x) > 0.01f)
                 facing = Mathf.Sign(command.Move.x);
             // A glitch lock-on wins over movement and the cursor: the player keeps facing the target (backpedaling).
             ApplyLockOn();
@@ -630,7 +649,8 @@ namespace ActionPlatformer.Player
             {
                 Charge?.Cancel();
                 holdAim = AimDirection(command);
-                if (command.AttackPressed) { pendingThrow = true; throwAim = holdAim; }
+                // A click during the wind-up does not re-aim the throw already on its way.
+                if (command.AttackPressed && !throwWindingUp) { pendingThrow = true; throwAim = holdAim; }
                 return;
             }
             if (command.ShieldPressed) pendingShield = true;
@@ -1075,6 +1095,7 @@ namespace ActionPlatformer.Player
             pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = pendingShield = pendingGrab = pendingThrow = pendingSurface = pendingDrop = false;
             Cling?.End();
             Grab?.Release();
+            throwWindingUp = false;
             glitchRequest = bufferedGlitchRequest = default;
             Shield?.Cancel(Time.timeAsDouble);
             Charge?.Cancel();

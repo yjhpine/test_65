@@ -87,11 +87,15 @@ namespace ActionPlatformer.Player
         public float Gather;
     }
 
-    // An enemy being carried: where a click would throw it.
+    // An enemy being carried: where a click would throw it. Also when the last pick-up and throw began (game time), so
+    // the pick-up and throw poses play once (2026-12-01 night, animation session).
     public struct HoldPresentation
     {
         public bool Holding;
         public Vector2 Direction;
+        public double GrabbedAt;
+        public uint ThrowVersion;
+        public double ThrownAt;
     }
 
     // Hanging on a wall or ceiling after a terrain teleport.

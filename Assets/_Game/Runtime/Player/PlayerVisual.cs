@@ -117,6 +117,26 @@ namespace ActionPlatformer.Player
         private static readonly int RunStart = Animator.StringToHash("Base Layer.RunStart");
         private static readonly int IdleToAttack = Animator.StringToHash("Base Layer.IdleToAttack");
         private static readonly int RunToAttack = Animator.StringToHash("Base Layer.RunToAttack");
+        // Second bridge set (2026-12-01 evening, animation session): own returns after the slam and the lift, an air swing
+        // or emergence ending in the air breaking its sword into the fall, and turning round on the ground (drawn turning
+        // left to right through the front, played with the new facing's flip).
+        private static readonly int ReturnSlam = Animator.StringToHash("Base Layer.ReturnSlam");
+        private static readonly int ReturnLift = Animator.StringToHash("Base Layer.ReturnLift");
+        private static readonly int EmergenceFall = Animator.StringToHash("Base Layer.EmergenceFall");
+        private static readonly int AirFall1 = Animator.StringToHash("Base Layer.AirFall1");
+        private static readonly int AirFall2 = Animator.StringToHash("Base Layer.AirFall2");
+        private static readonly int TurnIdle = Animator.StringToHash("Base Layer.TurnIdle");
+        private static readonly int TurnRun = Animator.StringToHash("Base Layer.TurnRun");
+        private float lastFacing;
+        // Picking up (once), holding (loop) and throwing (once) an enemy (2026-12-01 night, animation session).
+        private static readonly int GrabPose = Animator.StringToHash("Base Layer.Grab");
+        private static readonly int HoldPose = Animator.StringToHash("Base Layer.Hold");
+        private static readonly int ThrowPose = Animator.StringToHash("Base Layer.Throw");
+        // Carrying on the move (user: the run's legs under the holding pose's upper body).
+        private static readonly int HoldRunPose = Animator.StringToHash("Base Layer.HoldRun");
+        private uint observedThrowVersion;
+        private double throwShownUntil = double.NegativeInfinity;
+        private bool bridgeBegan;   // a bridge (re)started this frame, even the one already showing
         private const float EntryBridgeTime = .04f;
         private readonly System.Collections.Generic.Dictionary<int, float> clipLengths = new System.Collections.Generic.Dictionary<int, float>();
         private int bridge;
@@ -238,6 +258,7 @@ namespace ActionPlatformer.Player
             UpdateAttackAnimation(underground, moving, velocity.y > 0.1f);
             wasGrounded = motionState.IsGrounded || underground;   // coming up from underground is not a landing
             wasMoving = moving;
+            lastFacing = actions != null ? Mathf.Sign(actions.Facing) : 0f;
             // Apply the selected sprite in this display frame, including during a global hit stop.
             // Also the frame an action or bridge hands back to locomotion, so a cut-short bridge never lingers a frame.
             if (hasActionAnimations && (animator.GetBool(ActionOverride) || locomotionRestarted)) animator.Update(0f);
@@ -397,11 +418,20 @@ namespace ActionPlatformer.Player
                     }
                     return;
                 }
+                int carry = CarryState(moving, motionState.IsGrounded && !underground, out float carryTime);
+                if (carry != 0)
+                {
+                    bridge = 0;
+                    animator.SetBool(ActionOverride, true);
+                    if (currentAction != carry) animator.Play(carry, 0, carryTime);
+                    currentAction = carry;
+                    return;
+                }
                 int settle = LocomotionBridge(moving, motionState.IsGrounded && !underground, IsAttackState(currentAction) ? currentAction : 0);
                 if (settle != 0)
                 {
                     animator.SetBool(ActionOverride, true);
-                    if (currentAction != settle) animator.Play(settle, 0, 0f);
+                    if (currentAction != settle || bridgeBegan) animator.Play(settle, 0, 0f);
                     currentAction = settle;
                     return;
                 }
@@ -463,21 +493,33 @@ namespace ActionPlatformer.Player
             previousAttackVersion = attack.Version;
         }
 
-        // The settling or starting bridge to show this frame (0 = plain locomotion). A new one begins when a ground attack
-        // ends standing still (endedAttack = the swing's state: its own return), on landing standing still, on stopping
-        // from a run and on starting to run from idle; any jump or fall ends it, moving ends a settling one, stopping ends
-        // the start.
+        // The settling, starting, turning or falling bridge to show this frame (0 = plain locomotion). A new one begins when
+        // a ground attack ends standing still (endedAttack = the swing's state: its own return), when an air swing or
+        // emergence ends in the air (its sword breaks into the fall), on landing standing still, on stopping from a run,
+        // on starting to run from idle and on turning round on the ground. A glitch ends any of them; leaving the ground
+        // ends the ground ones and landing the fall ones; moving ends a settling one, stopping ends the start, and a turn
+        // runs its course (turning back restarts it). Attacks, hits and hanging end them before this is reached.
         private int LocomotionBridge(bool moving, bool grounded, int endedAttack)
         {
             double now = Time.timeAsDouble;
             int next = 0;
-            if (!grounded) bridge = 0;
+            bridgeBegan = false;
+            bool glitched = actions != null && actions.GlitchPresentation.Version != observedGlitch;
+            bool turned = actions != null && lastFacing != 0f && Mathf.Sign(actions.Facing) != lastFacing;
+            if (glitched) bridge = 0;
+            else if (!grounded)
+            {
+                if (endedAttack != 0) { bridge = 0; next = FallBridge(endedAttack); }
+                else if (!IsFallBridge(bridge)) bridge = 0;
+            }
             else if (endedAttack != 0)
             {
                 bridge = 0;
-                if (!moving) next = endedAttack == Strike ? ReturnStrike : endedAttack == GroundAttacks[1] ? ReturnIdle2 : ReturnIdle1;
+                if (!moving) next = ReturnBridge(endedAttack);
             }
             else if (!wasGrounded) { bridge = 0; if (!moving) next = LandIdle; }
+            else if (turned) { bridge = 0; next = wasMoving ? TurnRun : TurnIdle; }
+            else if (bridge == TurnIdle || bridge == TurnRun) { }
             else if (bridge == RunStart) { if (!moving) bridge = 0; }
             else if (bridge != 0) { if (moving) bridge = 0; }
             else if (currentAction == 0 && moving && !wasMoving) next = RunStart;
@@ -485,14 +527,66 @@ namespace ActionPlatformer.Player
             if (next != 0 && animator.HasState(0, next) && clipLengths.TryGetValue(next, out float length))
             {
                 bridge = next;
+                bridgeBegan = true;
                 bridgeUntil = now + length;
             }
             if (bridge != 0 && now >= bridgeUntil) bridge = 0;
             return bridge;
         }
 
+        // Picking up, holding and throwing an enemy on the ground. Holding while moving runs with the enemy held up
+        // (HoldRun); in the air there is no carrying art yet, so the usual jump and fall show. Moving or leaving the ground
+        // ends a throw's pose. The pick-up and the throw play once from when they began; time = where to start a pose
+        // that is just being shown.
+        private int CarryState(bool moving, bool grounded, out float time)
+        {
+            time = 0f;
+            var hold = actions?.HoldPresentation ?? default;
+            double now = Time.timeAsDouble;
+            if (hold.ThrowVersion != observedThrowVersion)
+            {
+                observedThrowVersion = hold.ThrowVersion;
+                throwShownUntil = clipLengths.TryGetValue(ThrowPose, out float throwLength) ? hold.ThrownAt + throwLength
+                    : double.NegativeInfinity;
+            }
+            // A pick-up after the last throw ends what is left of its pose; a throw still winding up (the enemy not yet
+            // gone, so still held) keeps it.
+            if (hold.Holding && hold.GrabbedAt > hold.ThrownAt) throwShownUntil = double.NegativeInfinity;
+            if (!grounded || moving) throwShownUntil = double.NegativeInfinity;
+            if (!grounded) return 0;
+            if (now < throwShownUntil && clipLengths.TryGetValue(ThrowPose, out float length))
+            {
+                time = (float)((now - hold.ThrownAt) / length);
+                return ThrowPose;
+            }
+            if (!hold.Holding) return 0;
+            if (moving) return clipLengths.ContainsKey(HoldRunPose) ? HoldRunPose : 0;
+            if (clipLengths.TryGetValue(GrabPose, out float grabLength) && now - hold.GrabbedAt < grabLength)
+            {
+                time = (float)((now - hold.GrabbedAt) / grabLength);
+                return GrabPose;
+            }
+            return clipLengths.ContainsKey(HoldPose) ? HoldPose : 0;
+        }
+
+        // Each ground swing's own return; the slam's landing and a lift that did not rise have their own, the rest the first.
+        private int ReturnBridge(int endedAttack) => endedAttack == Strike ? ReturnStrike
+            : endedAttack == GroundAttacks[1] ? ReturnIdle2
+            : endedAttack == SlamLand ? ReturnSlam
+            : endedAttack == Lift ? ReturnLift
+            : ReturnIdle1;
+
+        // The sword breaking up into the fall after a swing that ends in the air (0 = straight to the fall).
+        private int FallBridge(int endedAttack) => endedAttack == Emergence ? EmergenceFall
+            : endedAttack == AirAttacks[1] ? AirFall2
+            : endedAttack == AirAttacks[0] || endedAttack == AirAttacks[2] ? AirFall1
+            : 0;
+
+        private static bool IsFallBridge(int state) => state != 0 && (state == EmergenceFall || state == AirFall1 || state == AirFall2);
+
         private bool IsSettleBridge(int state) => state == ReturnIdle1 || state == ReturnIdle2 || state == ReturnStrike ||
-            state == RunStop || state == LandIdle || state == RunStart;
+            state == ReturnSlam || state == ReturnLift || state == RunStop || state == LandIdle || state == RunStart ||
+            state == TurnIdle || state == TurnRun;
 
         // Any swing's pose (including its entry bridge), as opposed to locomotion, hanging, bridges and reactions.
         private bool IsAttackState(int state) => state != 0 && (state == Strike || state == Lift || state == Emergence ||
@@ -702,6 +796,9 @@ namespace ActionPlatformer.Player
             if (chargeGather != null) chargeGather.enabled = false;
             chargeGlowing = false;
             bridge = entryBridge = 0;
+            lastFacing = 0f;
+            observedThrowVersion = actions?.HoldPresentation.ThrowVersion ?? 0;
+            throwShownUntil = double.NegativeInfinity;
             wasGrounded = true; wasMoving = false;
             observedBurst = actions?.ShieldPresentation.BurstVersion ?? 0;
             burstShownAt = double.NegativeInfinity;

@@ -219,7 +219,12 @@ namespace ActionPlatformer.Tests
             var machine = controller.layers[0].stateMachine;
             foreach (var (name, frames, seconds) in new[] { ("ReturnIdle1", 4, .28f), ("ReturnIdle2", 4, .28f), ("ReturnStrike", 4, .28f),
                 ("RunStop", 2, .16f), ("LandIdle", 2, .15f),
-                ("RunStart", 1, .06f), ("IdleToAttack", 1, .04f), ("RunToAttack", 1, .04f) })
+                ("RunStart", 1, .06f), ("IdleToAttack", 1, .04f), ("RunToAttack", 1, .04f),
+                // Second set (12-01 evening): own returns after the slam and the lift, air endings into the fall, turns.
+                ("ReturnSlam", 4, .28f), ("ReturnLift", 4, .28f), ("EmergenceFall", 1, .06f), ("AirFall1", 2, .12f),
+                ("AirFall2", 2, .12f), ("TurnIdle", 2, .1f), ("TurnRun", 2, .1f),
+                // Picking up and throwing an enemy (12-01 night); holding loops (below).
+                ("Grab", 3, .33f), ("Throw", 4, .51f) })
             {
                 var state = machine.states.Single(s => s.state.name == name).state;
                 Assert.That(state.timeParameterActive, Is.False, name);
@@ -236,6 +241,30 @@ namespace ActionPlatformer.Tests
                     Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f), name);
                     Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)), name);
                 }
+            }
+        }
+
+        // 2026-12-01 night (animation session): holding an enemy overhead loops a 1 px breath on the hero grid; carrying
+        // it on the run (user: the run's legs under the holding upper body) loops like the run.
+        [TestCase("Hold", 2, .6f)]
+        [TestCase("HoldRun", 8, .64f)]
+        public void HoldingAnEnemyLoopsOnTheHeroGrid(string name, int frames, float seconds)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            var state = controller.layers[0].stateMachine.states.Single(s => s.state.name == name).state;
+            Assert.That(state.transitions, Is.Empty);
+            var clip = (AnimationClip)state.motion;
+            Assert.That(clip.isLooping, Is.True);
+            Assert.That(clip.length, Is.EqualTo(seconds).Within(.005f));
+            var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+            Assert.That(keys.Select(k => k.value.name).Distinct().Count(), Is.EqualTo(frames));
+            foreach (var key in keys)
+            {
+                var sprite = (Sprite)key.value;
+                Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(128f, 128f)));
+                Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f));
+                Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)));
             }
         }
 
