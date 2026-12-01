@@ -210,6 +210,34 @@ namespace ActionPlatformer.Tests
             Assert.That(material.GetFloat("_OutlineSplit"), Is.EqualTo(0f), "one color unless the player turns it on");
         }
 
+        // 2026-12-01 (animation session): bridges between actions, played once by time on the hero's sprite grid.
+        [Test] public void BridgesAreOneShotHeroClips()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            var machine = controller.layers[0].stateMachine;
+            foreach (var (name, frames, seconds) in new[] { ("ReturnIdle1", 4, .28f), ("ReturnIdle2", 4, .28f), ("ReturnStrike", 4, .28f),
+                ("RunStop", 2, .16f), ("LandIdle", 2, .15f),
+                ("RunStart", 1, .06f), ("IdleToAttack", 1, .04f), ("RunToAttack", 1, .04f) })
+            {
+                var state = machine.states.Single(s => s.state.name == name).state;
+                Assert.That(state.timeParameterActive, Is.False, name);
+                Assert.That(state.transitions, Is.Empty, name);
+                var clip = (AnimationClip)state.motion;
+                Assert.That(clip.isLooping, Is.False, name);
+                Assert.That(clip.length, Is.EqualTo(seconds).Within(.005f), name);
+                var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+                Assert.That(keys, Has.Length.EqualTo(frames), name);
+                foreach (var key in keys)
+                {
+                    var sprite = (Sprite)key.value;
+                    Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(128f, 128f)), name);
+                    Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f), name);
+                    Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)), name);
+                }
+            }
+        }
+
         [Test] public void PlayerActionsHaveCompleteSpriteOnlyClipsAndGuardedLocomotion()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");

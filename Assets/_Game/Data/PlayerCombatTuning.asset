@@ -17,7 +17,7 @@ MonoBehaviour:
   enableHitReactions: 1
   comboLength: 3
   retainComboOnTargetChange: 1
-  windup: 0.006
+  windup: 0.04
   activeDuration: 0.1
   recovery: 0.08
   comboWindow: 1

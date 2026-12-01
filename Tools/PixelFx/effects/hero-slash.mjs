@@ -11,7 +11,7 @@ import { hex, fit, Rng } from '../core.mjs';
 
 export const TRAILS = {
   ground1: { c: [66.5, 100.5], R: 39.7, a0: 129, a1: 336, ccw: false, W: 18 },
-  ground2: { c: [67.0, 99.0], R: 31.2, a0: 211, a1: 8, ccw: true, W: 14 },
+  ground2: { c: [67.0, 101.0], R: 32.3, a0: 208, a1: 17, ccw: true, W: 15 },
   air1: { c: [66.5, 94.0], R: 41.9, a0: 149, a1: 328, ccw: false, W: 19 },
   air2: { c: [67.0, 93.5], R: 27.0, a0: 210, a1: 130, ccw: true, W: 12 },
   lift: { c: [67.0, 94.0], R: 34.6, a0: 203, a1: 54, ccw: true, W: 16 },

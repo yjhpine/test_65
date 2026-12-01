@@ -16,7 +16,9 @@ namespace ActionPlatformer.Player
         private readonly List<RaycastHit2D> hits = new List<RaycastHit2D>(8);
         private System.Predicate<SurfaceAim> surfaceUsable;
         private Camera view;
-        private BoxCollider2D floor;
+        // The burrow's floor: a box, or a tilemap with the run of tiles the burrow lives in (floorSpan).
+        private Collider2D floor;
+        private Bounds floorSpan;
         private bool previousDamageEnabled;
         private double nextUseAt;
         private double undergroundEndsAt;
@@ -57,12 +59,12 @@ namespace ActionPlatformer.Player
         private double exemptUntil = double.NegativeInfinity;
         private bool ChasingNow(UnitHealth target) => Time.timeAsDouble <= exemptUntil && exempt.Contains(target);
 
-        public GlitchPreview Preview(GlitchRequest request, double now) => Evaluate(request, now, out _);
+        public GlitchPreview Preview(GlitchRequest request, double now) => Evaluate(request, now, out _, out _);
 
         // Preview and execution share the same read-only placement checks.
-        private GlitchPreview Evaluate(GlitchRequest request, double now, out BoxCollider2D support)
+        private GlitchPreview Evaluate(GlitchRequest request, double now, out Collider2D support, out Bounds supportSpan)
         {
-            support = null;
+            support = null; supportSpan = default;
             if (IsUnderground || !UnitPhysics2D.IsAvailable(health) ||
                 !GlitchUtility.IsCandidate(owner, request.Target, tuning)) return default;
             var reason = GlitchUtility.TargetBlock(request.Target, motor.Position, tuning, view, hits,
@@ -82,13 +84,13 @@ namespace ActionPlatformer.Player
                     tuning.ObstacleMask.value | tuning.TargetMask.value, overlaps);
                 if (!free && request.Direction == GlitchDirection.Down && tuning.UndergroundEnabled &&
                     !GlitchUtility.SpaceFree(body, motor.Position, destination, tuning.ObstacleMask, overlaps) &&
-                    GlitchUtility.TryFloor(target, tuning.ObstacleMask, hits, out support))
+                    GlitchUtility.TryFloor(target, tuning.ObstacleMask, hits, out support, out supportSpan))
                 {
-                    Vector2 marker = new Vector2(target.center.x, support.bounds.max.y);
+                    Vector2 marker = new Vector2(target.center.x, supportSpan.max.y);
                     preview.IsUnderground = true;
                     preview.Destination = marker + Vector2.down * tuning.UndergroundDepth;
                     preview.Bounds = new Bounds(marker, new Vector3(0.8f, 0.12f));
-                    free = GlitchUtility.TryEmergence(body, motor.Position, support, preview.Destination, tuning, overlaps, out _);
+                    free = GlitchUtility.TryEmergence(body, motor.Position, support, supportSpan, preview.Destination, tuning, overlaps, out _);
                 }
                 // A block zone at either body center or on the line between them stops it where it stands.
                 if (GlitchBlockZones.Blocks(body.bounds.center, preview.Bounds.center)) reason = GlitchBlockReason.Blocked;
@@ -170,7 +172,7 @@ namespace ActionPlatformer.Player
 
         public bool TryExecute(GlitchRequest request, double now)
         {
-            var preview = Evaluate(request, now, out var support);
+            var preview = Evaluate(request, now, out var support, out var supportSpan);
             if (!preview.CanExecute) return false;
             Vector2 from = body.bounds.center;
             Vector2 bodyOffset = from - motor.Position;
@@ -178,6 +180,7 @@ namespace ActionPlatformer.Player
             else
             {
                 floor = support;
+                floorSpan = supportSpan;
                 GroundMarkerPosition = preview.Bounds.center;
                 UndergroundPosition = preview.Destination;
                 emergenceSearchDirection = body.bounds.center.x < GroundMarkerPosition.x ? -1f : 1f;
@@ -205,8 +208,8 @@ namespace ActionPlatformer.Player
         public void MoveUnderground(float horizontal, float deltaTime)
         {
             if (!IsUnderground || floor == null) return;
-            float minX = floor.bounds.min.x + body.bounds.extents.x;
-            float maxX = floor.bounds.max.x - body.bounds.extents.x;
+            float minX = floorSpan.min.x + body.bounds.extents.x;
+            float maxX = floorSpan.max.x - body.bounds.extents.x;
             if (minX <= maxX && deltaTime > 0f && !float.IsInfinity(deltaTime) &&
                 !float.IsNaN(horizontal) && !float.IsInfinity(horizontal))
             {
@@ -232,8 +235,8 @@ namespace ActionPlatformer.Player
             zoneBlocked = false;
             if (!IsUnderground || !GlitchUtility.IsCandidate(owner, ArrivalTarget, tuning)) return false;
             bool free = searchNearby
-                ? GlitchUtility.TryNearestEmergence(body, motor.Position, floor, UndergroundPosition, emergenceSearchDirection, tuning, overlaps, out destination)
-                : GlitchUtility.TryEmergence(body, motor.Position, floor, UndergroundPosition, tuning, overlaps, out destination);
+                ? GlitchUtility.TryNearestEmergence(body, motor.Position, floor, floorSpan, UndergroundPosition, emergenceSearchDirection, tuning, overlaps, out destination)
+                : GlitchUtility.TryEmergence(body, motor.Position, floor, floorSpan, UndergroundPosition, tuning, overlaps, out destination);
             // A closed gate between the parked body and the emergence point still blocks it, as it blocks every glitch path.
             if (!free || GlitchUtility.BarrierBetween(motor.Position, destination, tuning.ObstacleMask, hits)) return false;
             // So does a block zone, on the line from the burrow marker and on the line from where the body really waits

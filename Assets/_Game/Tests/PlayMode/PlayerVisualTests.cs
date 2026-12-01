@@ -174,6 +174,129 @@ namespace ActionPlatformer.Tests
             Assert.That(arrow.enabled, Is.False);
         }
 
+        private static bool InAnimation(PlayerVisual visual, string name) =>
+            visual.GetComponent<Animator>().GetCurrentAnimatorStateInfo(0).IsName(name);
+
+        // 2026-12-01 (animation session): settling and starting bridges play once, then give way; moving cuts a settling
+        // one short straight into the run, stopping cuts the start, and landing while moving runs at once.
+        [UnityTest] public IEnumerator SettleAndStartBridgesPlayOnceAndGiveWayToMovement()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            Assert.That(InAnimation(visual, "Idle"), Is.True);
+            state.Velocity = new Vector2(5f, 0f);
+            yield return null;
+            Assert.That(InAnimation(visual, "RunStart"), Is.True, "idle into the run");
+            yield return new WaitForSeconds(.1f); yield return null;
+            Assert.That(InAnimation(visual, "Run"), Is.True);
+            state.Velocity = Vector2.zero;
+            yield return null;
+            Assert.That(InAnimation(visual, "RunStop"), Is.True, "stopping from a run");
+            yield return new WaitForSeconds(.2f); yield return null;
+            Assert.That(InAnimation(visual, "Idle"), Is.True, "then idle");
+            state.Velocity = new Vector2(5f, 0f);
+            yield return new WaitForSeconds(.1f); yield return null;
+            state.Velocity = Vector2.zero;
+            yield return null;
+            Assert.That(InAnimation(visual, "RunStop"), Is.True);
+            state.Velocity = new Vector2(5f, 0f);
+            yield return null;
+            Assert.That(InAnimation(visual, "Run"), Is.True, "moving again cuts the stop straight into the run");
+            state.Velocity = Vector2.zero;
+            yield return new WaitForSeconds(.25f); yield return null;
+            state.IsGrounded = false;
+            yield return RenderFrame();   // plain locomotion changes through the animator's own transitions
+            Assert.That(InAnimation(visual, "Fall"), Is.True);
+            state.IsGrounded = true;
+            yield return null;
+            Assert.That(InAnimation(visual, "LandIdle"), Is.True, "landing standing still");
+            state.IsGrounded = false;
+            yield return null;
+            Assert.That(InAnimation(visual, "Fall"), Is.True, "a jump or fall cuts it");
+            yield return RenderFrame();
+            state.Velocity = new Vector2(5f, 0f); state.IsGrounded = true;
+            yield return RenderFrame();
+            Assert.That(InAnimation(visual, "Run"), Is.True, "landing while moving runs at once");
+        }
+
+        // 2026-12-01: a ground attack that ends standing still gathers the legs and lowers the sword (it breaks up), with
+        // the return of the swing it was (the first swing's for the others); moving goes to the run.
+        [UnityTest] public IEnumerator AGroundSwingEndsWithTheSwordReturnUnlessMoving()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            uint version = 50;
+            IEnumerator EndSwing(PlayerAttack kind, double startedAt, string pose, string settle)
+            {
+                state.IsGrounded = true;
+                state.AttackPhase = PlayerAttackPhase.Recovery;
+                state.AttackPresentation = new PlayerAttackPresentation { Kind = kind, Strike = 2, Version = ++version,
+                    StartedAt = startedAt, PhaseProgress = .9f };
+                yield return RenderFrame();
+                Assert.That(InAnimation(visual, pose), Is.True, pose);
+                state.AttackPhase = PlayerAttackPhase.Ready;
+                yield return null;
+                Assert.That(InAnimation(visual, settle), Is.True, settle + " after " + pose);
+            }
+            double now = Time.timeAsDouble;
+            yield return EndSwing(PlayerAttack.Side, now, "Attack1", "ReturnIdle1");
+            yield return EndSwing(PlayerAttack.Side, now + .2, "Attack2", "ReturnIdle2");   // the next swing within 0.4 s alternates
+            yield return new WaitForSeconds(.35f); yield return null;
+            Assert.That(InAnimation(visual, "Idle"), Is.True, "then idle");
+            yield return EndSwing(PlayerAttack.Strong, Time.timeAsDouble, "Strike", "ReturnStrike");
+            yield return new WaitForSeconds(.35f); yield return null;
+            Assert.That(InAnimation(visual, "Idle"), Is.True);
+            Attack(state, PlayerAttack.Side, 2, false, PlayerAttackPhase.Recovery, .9f);
+            yield return RenderFrame();
+            state.AttackPhase = PlayerAttackPhase.Ready;
+            yield return null;
+            state.Velocity = new Vector2(5f, 0f);
+            yield return null;
+            Assert.That(InAnimation(visual, "Run"), Is.True, "moving cuts the return");
+            Attack(state, PlayerAttack.Side, 2, false, PlayerAttackPhase.Recovery, .9f);
+            yield return RenderFrame();
+            state.AttackPhase = PlayerAttackPhase.Ready;
+            yield return null;
+            Assert.That(InAnimation(visual, "Run"), Is.True, "ending while moving runs at once");
+        }
+
+        // 2026-12-01: a fresh combo's first ground swing opens with an entry bridge from idle or the run, only in the first
+        // 40 ms of its windup; later combo hits and air swings never do.
+        [UnityTest] public IEnumerator EntryBridgesOpenOnlyAFreshFirstGroundSwing()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            uint version = 10;
+            void Swing(int strike, bool airborne, double startedAt)
+            {
+                state.IsGrounded = !airborne;
+                state.AttackPhase = PlayerAttackPhase.Windup;
+                state.AttackPresentation = new PlayerAttackPresentation { Kind = airborne ? PlayerAttack.Air : PlayerAttack.Side,
+                    Strike = strike, Airborne = airborne, Version = version, StartedAt = startedAt };
+            }
+            Swing(1, false, Time.timeAsDouble);
+            yield return null;
+            Assert.That(InAnimation(visual, "IdleToAttack"), Is.True, "from idle");
+            Swing(1, false, Time.timeAsDouble - .05);
+            yield return null;
+            Assert.That(InAnimation(visual, "Attack1"), Is.True, "past 40 ms: the swing's own windup");
+            state.AttackPhase = PlayerAttackPhase.Ready; state.Velocity = new Vector2(5f, 0f);
+            yield return new WaitForSeconds(.2f); yield return null;
+            version++; Swing(1, false, Time.timeAsDouble);
+            yield return null;
+            Assert.That(InAnimation(visual, "RunToAttack"), Is.True, "from the run");
+            state.AttackPhase = PlayerAttackPhase.Ready; state.Velocity = Vector2.zero;
+            yield return new WaitForSeconds(.3f); yield return null;
+            version++; Swing(2, false, Time.timeAsDouble);
+            yield return null;
+            Assert.That(InAnimation(visual, "IdleToAttack") || InAnimation(visual, "RunToAttack"), Is.False, "not a combo's later hit");
+            state.AttackPhase = PlayerAttackPhase.Ready;
+            yield return new WaitForSeconds(.3f); yield return null;
+            version++; Swing(1, true, Time.timeAsDouble);
+            yield return null;
+            Assert.That(InAnimation(visual, "IdleToAttack") || InAnimation(visual, "RunToAttack"), Is.False, "not in the air");
+        }
+
         // 2026-11-30 (user): the charged strike has its own pose, whichever way it throws and on the ground or in the air:
         // the windup frame, then the end pose held through the hit and recovery.
         [UnityTest] public IEnumerator StrongAttackPlaysTheStrikePoseWhicheverWayItThrows()

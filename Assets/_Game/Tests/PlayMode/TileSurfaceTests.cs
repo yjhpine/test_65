@@ -165,6 +165,45 @@ namespace ActionPlatformer.Tests
             Assert.That(player.GlitchPreview.CanExecute, Is.True);
         }
 
+        // A monster standing on the tiles, its FSM off so it stays put.
+        private ActionPlatformer.Units.Features.UnitHealth Enemy(float x)
+        {
+            var parent = new GameObject("Tile test enemy"); parent.SetActive(false); created.Add(parent);
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/PatrolEnemy.prefab"),
+                new Vector3(x, 300.52f, 0f), Quaternion.identity, parent.transform);
+            var unit = instance.GetComponent<ActionPlatformer.Units.Unit>();
+            var definition = Object.Instantiate(unit.Definition); created.Add(definition);
+            var data = new SerializedObject(definition); data.FindProperty("fsm").objectReferenceValue = null; data.ApplyModifiedPropertiesWithoutUndo();
+            var link = new SerializedObject(unit); link.FindProperty("definition").objectReferenceValue = definition; link.ApplyModifiedPropertiesWithoutUndo();
+            parent.SetActive(true);
+            Physics2D.SyncTransforms();
+            return instance.GetComponent<ActionPlatformer.Units.Features.UnitHealth>();
+        }
+
+        // 2026-12-01 (user: 튜닝랩에서 잠복 글리치 안됨): burrowing under a monster works on a tile floor too. The floor is
+        // the run of tiles open on top under it, so the burrow moves and rises within that run.
+        [UnityTest] public IEnumerator BurrowingWorksOnATileFloorWithinItsRun()
+        {
+            Grid();
+            Paint(one, -5, 14, -1, -1);   // the floor, top at y 0
+            Paint(two, 9, 9, 0, 3);       // a pillar on it: the run under the monster ends at x 9
+            Bake();
+            yield return Spawn(0f);
+            var enemy = Enemy(5f);
+            for (int i = 0; i < 4; i++) yield return Step;
+            var request = new GlitchRequest { Target = enemy, Direction = GlitchDirection.Down };
+            Assert.That(player.Glitch.TryExecute(request, Time.timeAsDouble), Is.True, "burrows under the monster on the tiles");
+            Assert.That(player.Glitch.IsUnderground, Is.True);
+            Assert.That(player.Glitch.GroundMarkerPosition.y, Is.EqualTo(300f).Within(.01f), "the marker sits on the tiles' top");
+            for (int i = 0; i < 200; i++) player.Glitch.MoveUnderground(1f, .02f);
+            float half = player.GetComponent<CapsuleCollider2D>().bounds.extents.x;
+            Assert.That(player.Glitch.GroundMarkerPosition.x, Is.EqualTo(9f - half).Within(.01f), "stops where the pillar closes the run");
+            for (int i = 0; i < 40; i++) player.Glitch.MoveUnderground(-1f, .02f);
+            Assert.That(player.Glitch.TryEmerge(), Is.True, "rises out of the tiles");
+            Physics2D.SyncTransforms();
+            Assert.That(player.GetComponent<CapsuleCollider2D>().bounds.min.y, Is.GreaterThanOrEqualTo(300f - .01f), "standing on the floor");
+        }
+
         [UnityTest] public IEnumerator CrawlingStopsWhereTheTileTypeChanges()
         {
             Grid();

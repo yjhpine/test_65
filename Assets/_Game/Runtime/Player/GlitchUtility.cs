@@ -124,22 +124,36 @@ namespace ActionPlatformer.Player
             return true;
         }
 
-        // Underground v1 deliberately accepts only an unambiguous, stationary, horizontal box floor.
-        public static bool TryFloor(Bounds target, int mask, List<RaycastHit2D> hits, out BoxCollider2D floor)
+        // Underground accepts only an unambiguous, stationary, horizontal floor: a box (the whole box is the floor), or a
+        // tilemap (2026-12-01: the floor is the run of tiles open on top under the target, of any terrain type).
+        // span is the floor's extent: the burrow moves and rises only within it.
+        public static bool TryFloor(Bounds target, int mask, List<RaycastHit2D> hits, out Collider2D floor, out Bounds span)
         {
+            floor = null; span = default;
             Vector2 from = new Vector2(target.center.x, target.min.y + 0.06f);
             int count = Physics2D.Raycast(from, Vector2.down, Filter(mask), hits, 0.25f);
-            floor = count == 1 ? hits[0].collider as BoxCollider2D : null;
-            if (floor == null || floor.usedByEffector || floor.attachedRigidbody != null ||
-                Mathf.Abs(Mathf.DeltaAngle(floor.transform.eulerAngles.z, 0f)) > 0.01f || hits[0].normal.y < 0.999f)
-                return false;
-            // A second floor immediately below would make the logical underground layer ambiguous.
-            int below = Physics2D.Raycast(new Vector2(from.x, floor.bounds.min.y - 0.02f), Vector2.down,
-                Filter(mask), hits, 0.65f);
-            return below == 0;
+            if (count != 1 || hits[0].normal.y < 0.999f) return false;
+            var hit = hits[0].collider;
+            if (hit.usedByEffector || Mathf.Abs(Mathf.DeltaAngle(hit.transform.eulerAngles.z, 0f)) > 0.01f) return false;
+            if (hit is BoxCollider2D box)
+            {
+                if (box.attachedRigidbody != null) return false;
+                // A second floor immediately below would make the logical underground layer ambiguous.
+                int below = Physics2D.Raycast(new Vector2(from.x, box.bounds.min.y - 0.02f), Vector2.down,
+                    Filter(mask), hits, 0.65f);
+                if (below != 0) return false;
+                floor = box; span = box.bounds;
+                return true;
+            }
+            // Tiles are a solid mass under their top row, so there is no second floor to mistake.
+            var map = hit.GetComponent<UnityEngine.Tilemaps.Tilemap>();
+            if (map == null || (hit.attachedRigidbody != null && hit.attachedRigidbody.bodyType != RigidbodyType2D.Static) ||
+                !SurfaceUtility.TryTileFloorRun(map, hits[0].point, out span)) return false;
+            floor = hit;
+            return true;
         }
 
-        public static bool TryEmergence(CapsuleCollider2D player, Vector2 root, BoxCollider2D floor,
+        public static bool TryEmergence(CapsuleCollider2D player, Vector2 root, Collider2D floor, Bounds span,
             Vector2 logical, GlitchTuning tuning, List<Collider2D> overlaps, out Vector2 destination)
         {
             destination = default;
@@ -148,8 +162,8 @@ namespace ActionPlatformer.Player
             Vector2 offset = (Vector2)bounds.center - root;
             // The marker is a fixed body-center column, even if the target moves while buried.
             Vector2 candidate = new Vector2(logical.x - offset.x,
-                floor.bounds.max.y + bounds.extents.y + 0.02f - offset.y);
-            if (logical.x - bounds.extents.x < floor.bounds.min.x || logical.x + bounds.extents.x > floor.bounds.max.x ||
+                span.max.y + bounds.extents.y + 0.02f - offset.y);
+            if (logical.x - bounds.extents.x < span.min.x || logical.x + bounds.extents.x > span.max.x ||
                 !SpaceFree(player, root, candidate, tuning.ObstacleMask.value | tuning.TargetMask.value, overlaps)) return false;
             destination = candidate;
             return true;
@@ -157,17 +171,17 @@ namespace ActionPlatformer.Player
 
         // Only used on an emergence request. The per-step marker check stays a single space query.
         // Sample equally outwards, then refine the first free boundary below 0.001 world units.
-        public static bool TryNearestEmergence(CapsuleCollider2D player, Vector2 root, BoxCollider2D floor,
+        public static bool TryNearestEmergence(CapsuleCollider2D player, Vector2 root, Collider2D floor, Bounds span,
             Vector2 logical, float preferredDirection, GlitchTuning tuning, List<Collider2D> overlaps, out Vector2 destination)
         {
-            if (TryEmergence(player, root, floor, logical, tuning, overlaps, out destination)) return true;
+            if (TryEmergence(player, root, floor, span, logical, tuning, overlaps, out destination)) return true;
             if (floor == null || !floor.enabled || !floor.gameObject.activeInHierarchy) return false;
-            float minX = floor.bounds.min.x + player.bounds.extents.x;
-            float maxX = floor.bounds.max.x - player.bounds.extents.x;
+            float minX = span.min.x + player.bounds.extents.x;
+            float maxX = span.max.x - player.bounds.extents.x;
             if (minX > maxX) return false;
             float origin = Mathf.Clamp(logical.x, minX, maxX);
             logical.x = origin;
-            if (TryEmergence(player, root, floor, logical, tuning, overlaps, out destination)) return true;
+            if (TryEmergence(player, root, floor, span, logical, tuning, overlaps, out destination)) return true;
             const float step = 0.05f;
             float range = Mathf.Max(origin - minX, maxX - origin);
             float previousLeft = origin, previousRight = origin;
@@ -177,14 +191,14 @@ namespace ActionPlatformer.Player
                 float left = Mathf.Max(minX, origin - i * step);
                 float right = Mathf.Min(maxX, origin + i * step);
                 Vector2 leftPoint = default, rightPoint = default;
-                bool leftFree = left < previousLeft && TryEmergence(player, root, floor,
+                bool leftFree = left < previousLeft && TryEmergence(player, root, floor, span,
                     new Vector2(left, logical.y), tuning, overlaps, out leftPoint);
-                bool rightFree = right > previousRight && TryEmergence(player, root, floor,
+                bool rightFree = right > previousRight && TryEmergence(player, root, floor, span,
                     new Vector2(right, logical.y), tuning, overlaps, out rightPoint);
                 if (leftFree || rightFree)
                 {
-                    if (leftFree) leftPoint = RefineEmergence(player, root, floor, logical.y, previousLeft, left, tuning, overlaps, leftPoint);
-                    if (rightFree) rightPoint = RefineEmergence(player, root, floor, logical.y, previousRight, right, tuning, overlaps, rightPoint);
+                    if (leftFree) leftPoint = RefineEmergence(player, root, floor, span, logical.y, previousLeft, left, tuning, overlaps, leftPoint);
+                    if (rightFree) rightPoint = RefineEmergence(player, root, floor, span, logical.y, previousRight, right, tuning, overlaps, rightPoint);
                     float offsetX = player.bounds.center.x - root.x;
                     float leftDistance = Mathf.Abs(leftPoint.x + offsetX - origin);
                     float rightDistance = Mathf.Abs(rightPoint.x + offsetX - origin);
@@ -198,13 +212,13 @@ namespace ActionPlatformer.Player
             return false;
         }
 
-        private static Vector2 RefineEmergence(CapsuleCollider2D player, Vector2 root, BoxCollider2D floor,
+        private static Vector2 RefineEmergence(CapsuleCollider2D player, Vector2 root, Collider2D floor, Bounds span,
             float y, float blocked, float free, GlitchTuning tuning, List<Collider2D> overlaps, Vector2 result)
         {
             for (int i = 0; i < 6; i++)
             {
                 float middle = (blocked + free) * 0.5f;
-                if (TryEmergence(player, root, floor, new Vector2(middle, y), tuning, overlaps, out var candidate))
+                if (TryEmergence(player, root, floor, span, new Vector2(middle, y), tuning, overlaps, out var candidate))
                 { free = middle; result = candidate; }
                 else blocked = middle;
             }

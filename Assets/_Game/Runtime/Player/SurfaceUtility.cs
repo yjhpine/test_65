@@ -154,6 +154,26 @@ namespace ActionPlatformer.Player
             return tile is TerrainTile typed ? typed.Group : TerrainLink.GroupOf(collider);
         }
 
+        // The tile floor a burrow lives in (2026-12-01): from the tile under a point on a top surface, the run of tiles
+        // left and right whose tops are open, any terrain type. False when that point is not on an open tile top.
+        public static bool TryTileFloorRun(Tilemap map, Vector2 surfacePoint, out Bounds span)
+        {
+            span = default;
+            Vector3 size = map.cellSize;
+            if (!(size.x > 0f) || !(size.y > 0f)) return false;
+            var cell = map.WorldToCell(surfacePoint + Vector2.down * (size.y * .25f));
+            if (!map.HasTile(cell) || map.HasTile(cell + Vector3Int.up)) return false;
+            span = CellBounds(map, cell);
+            for (int sign = -1; sign <= 1; sign += 2)
+                for (int k = 1; k <= MaxRun; k++)
+                {
+                    var next = cell + Vector3Int.right * (sign * k);
+                    if (!map.HasTile(next) || map.HasTile(next + Vector3Int.up)) break;
+                    span.Encapsulate(CellBounds(map, next));
+                }
+            return true;
+        }
+
         // Keeps the body within the face; a face shorter than the body takes its middle.
         private static float Fit(float value, float min, float max) => min > max ? (min + max) * .5f : Mathf.Clamp(value, min, max);
     }

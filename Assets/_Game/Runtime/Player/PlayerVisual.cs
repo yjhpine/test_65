@@ -103,6 +103,27 @@ namespace ActionPlatformer.Player
         private const float CeilingCrawlNativeSpeed = 2.1f;
         // The charged strike (39 px set, 2026-11-30): the windup pose, then the end pose held through active and recovery.
         private static readonly int Strike = Animator.StringToHash("Base Layer.Strike");
+        // Bridges between actions (39 px set, 2026-12-01, animation session): played once by time, each cut short the
+        // moment she moves, jumps, attacks or is hit. Settling: a ground attack's end into idle (the sword lowers and
+        // breaks up), a stop from running, a landing; starting: idle into the run. Entering: idle or run into the first
+        // swing of a fresh combo, only within that swing's windup (its first 40 ms), so no attack timing changes.
+        // The return after a ground attack, per swing (12-01): legs gather from the lunge, the sword lowers, it breaks up.
+        // The second swing's art has its own, the strong strike its own; every other swing uses the first swing's.
+        private static readonly int ReturnIdle1 = Animator.StringToHash("Base Layer.ReturnIdle1");
+        private static readonly int ReturnIdle2 = Animator.StringToHash("Base Layer.ReturnIdle2");
+        private static readonly int ReturnStrike = Animator.StringToHash("Base Layer.ReturnStrike");
+        private static readonly int RunStop = Animator.StringToHash("Base Layer.RunStop");
+        private static readonly int LandIdle = Animator.StringToHash("Base Layer.LandIdle");
+        private static readonly int RunStart = Animator.StringToHash("Base Layer.RunStart");
+        private static readonly int IdleToAttack = Animator.StringToHash("Base Layer.IdleToAttack");
+        private static readonly int RunToAttack = Animator.StringToHash("Base Layer.RunToAttack");
+        private const float EntryBridgeTime = .04f;
+        private readonly System.Collections.Generic.Dictionary<int, float> clipLengths = new System.Collections.Generic.Dictionary<int, float>();
+        private int bridge;
+        private double bridgeUntil;
+        private bool wasGrounded = true, wasMoving, locomotionRestarted;
+        private uint entryAttackVersion;
+        private int entryBridge;
         private uint previousReactionVersion;
         private int currentAction;
         private uint previousAttackVersion;
@@ -133,6 +154,9 @@ namespace ActionPlatformer.Player
                 Debug.LogError("Player visual needs an Animator Controller.", this);
                 enabled = false;
             }
+            else
+                foreach (var clip in animator.runtimeAnimatorController.animationClips)
+                    clipLengths[Animator.StringToHash("Base Layer." + clip.name)] = clip.length;
         }
 
         private void Start()
@@ -212,8 +236,12 @@ namespace ActionPlatformer.Player
             animator.SetBool(Grounded, motionState.IsGrounded);
             animator.SetBool(Rising, velocity.y > 0.1f);
             UpdateAttackAnimation(underground, moving, velocity.y > 0.1f);
+            wasGrounded = motionState.IsGrounded || underground;   // coming up from underground is not a landing
+            wasMoving = moving;
             // Apply the selected sprite in this display frame, including during a global hit stop.
-            if (hasActionAnimations && animator.GetBool(ActionOverride)) animator.Update(0f);
+            // Also the frame an action or bridge hands back to locomotion, so a cut-short bridge never lingers a frame.
+            if (hasActionAnimations && (animator.GetBool(ActionOverride) || locomotionRestarted)) animator.Update(0f);
+            locomotionRestarted = false;
             spriteRenderer.color = originalColor;
             // Protection after a hit blinks on real time, keeping its rhythm through the hit's slow motion.
             // Reduced motion holds a steady dim instead of flickering. The death pose never blinks.
@@ -335,6 +363,7 @@ namespace ActionPlatformer.Player
                 actions.AttackPresentation.Version != reactionAttackVersion;
             if (reaction.Kind == PlayerReaction.Die || (reaction.Kind == PlayerReaction.Hit && !newAttack && reaction.HasDirection))
             {
+                bridge = 0;
                 int reactionState = reaction.Kind == PlayerReaction.Die ? Die : Hit;
                 animator.SetBool(ActionOverride, true);
                 animator.SetFloat(ActionTime, Mathf.Min(reaction.Progress, 0.999f));
@@ -356,6 +385,7 @@ namespace ActionPlatformer.Player
                 int cling = ClingState();
                 if (cling != 0)
                 {
+                    bridge = 0;
                     animator.SetBool(ActionOverride, true);
                     if (currentAction != cling) animator.Play(cling, 0, 0f);
                     currentAction = cling;
@@ -367,10 +397,38 @@ namespace ActionPlatformer.Player
                     }
                     return;
                 }
+                int settle = LocomotionBridge(moving, motionState.IsGrounded && !underground, IsAttackState(currentAction) ? currentAction : 0);
+                if (settle != 0)
+                {
+                    animator.SetBool(ActionOverride, true);
+                    if (currentAction != settle) animator.Play(settle, 0, 0f);
+                    currentAction = settle;
+                    return;
+                }
                 animator.SetBool(ActionOverride, false);
                 if (currentAction != 0)
+                {
                     animator.Play(motionState.IsGrounded ? (moving ? "Run" : "Idle") : (rising ? "Jump" : "Fall"), 0, 0f);
+                    locomotionRestarted = true;
+                }
                 currentAction = 0;
+                return;
+            }
+            bridge = 0;
+            // A fresh combo's first ground swing from idle or the run opens with its entry bridge, inside the windup.
+            if (attack.Version != entryAttackVersion)
+            {
+                entryAttackVersion = attack.Version;
+                bool fromRest = (currentAction == 0 || IsSettleBridge(currentAction)) && motionState.IsGrounded;
+                entryBridge = attack.Kind == PlayerAttack.Side && !attack.Airborne && attack.Strike == 1 && fromRest
+                    ? (wasMoving ? RunToAttack : IdleToAttack) : 0;
+                if (entryBridge != 0 && !animator.HasState(0, entryBridge)) entryBridge = 0;
+            }
+            if (entryBridge != 0 && phase == PlayerAttackPhase.Windup && Time.timeAsDouble - attack.StartedAt < EntryBridgeTime)
+            {
+                if (currentAction != entryBridge) animator.Play(entryBridge, 0, 0f);
+                currentAction = entryBridge;
+                previousAttackVersion = attack.Version;
                 return;
             }
             int strike = alternation.Variant;
@@ -404,6 +462,42 @@ namespace ActionPlatformer.Player
             currentAction = state;
             previousAttackVersion = attack.Version;
         }
+
+        // The settling or starting bridge to show this frame (0 = plain locomotion). A new one begins when a ground attack
+        // ends standing still (endedAttack = the swing's state: its own return), on landing standing still, on stopping
+        // from a run and on starting to run from idle; any jump or fall ends it, moving ends a settling one, stopping ends
+        // the start.
+        private int LocomotionBridge(bool moving, bool grounded, int endedAttack)
+        {
+            double now = Time.timeAsDouble;
+            int next = 0;
+            if (!grounded) bridge = 0;
+            else if (endedAttack != 0)
+            {
+                bridge = 0;
+                if (!moving) next = endedAttack == Strike ? ReturnStrike : endedAttack == GroundAttacks[1] ? ReturnIdle2 : ReturnIdle1;
+            }
+            else if (!wasGrounded) { bridge = 0; if (!moving) next = LandIdle; }
+            else if (bridge == RunStart) { if (!moving) bridge = 0; }
+            else if (bridge != 0) { if (moving) bridge = 0; }
+            else if (currentAction == 0 && moving && !wasMoving) next = RunStart;
+            else if (currentAction == 0 && !moving && wasMoving) next = RunStop;
+            if (next != 0 && animator.HasState(0, next) && clipLengths.TryGetValue(next, out float length))
+            {
+                bridge = next;
+                bridgeUntil = now + length;
+            }
+            if (bridge != 0 && now >= bridgeUntil) bridge = 0;
+            return bridge;
+        }
+
+        private bool IsSettleBridge(int state) => state == ReturnIdle1 || state == ReturnIdle2 || state == ReturnStrike ||
+            state == RunStop || state == LandIdle || state == RunStart;
+
+        // Any swing's pose (including its entry bridge), as opposed to locomotion, hanging, bridges and reactions.
+        private bool IsAttackState(int state) => state != 0 && (state == Strike || state == Lift || state == Emergence ||
+            state == SlamHover || state == SlamFall || state == SlamLand || state == IdleToAttack || state == RunToAttack ||
+            System.Array.IndexOf(GroundAttacks, state) >= 0 || System.Array.IndexOf(AirAttacks, state) >= 0);
 
         // The hanging pose: on a wall still, sliding down or sprinting up, on a ceiling still or crawling along it.
         // 0 = no pose of its own.
@@ -607,6 +701,8 @@ namespace ActionPlatformer.Player
             if (throwArrow != null) throwArrow.enabled = throwArrowHead.enabled = false;
             if (chargeGather != null) chargeGather.enabled = false;
             chargeGlowing = false;
+            bridge = entryBridge = 0;
+            wasGrounded = true; wasMoving = false;
             observedBurst = actions?.ShieldPresentation.BurstVersion ?? 0;
             burstShownAt = double.NegativeInfinity;
         }
