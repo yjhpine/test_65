@@ -1986,13 +1986,17 @@ namespace ActionPlatformer.Tests
                 " direction=" + player.ReactionPresentation.HasDirection + " sprite=" + sprite.sprite.name);
             Assert.That(sprite.sprite.name, Does.StartWith("hero_hit_"));
             uint version = player.ReactionPresentation.Version;
-            yield return new WaitForSecondsRealtime(.04f);
-            Assert.That(player.ReactionPresentation.Progress, Is.GreaterThan(.2f));
+            float hitAt = Time.realtimeSinceStartup;
+            yield return new WaitForSecondsRealtime(.1f);
+            Assert.That(player.ReactionPresentation.Progress, Is.GreaterThan(.05f), "the hit pose plays on");
             Assert.That(Health.ApplyDirectedDamage(1, Vector2.right), Is.Zero, "A second enemy hit lands in the invulnerability.");
             yield return null; yield return null;
             Assert.That(player.ReactionPresentation.Version, Is.EqualTo(version));
-            yield return new WaitForSecondsRealtime(.14f);
+            // 12-01: the pose plays on game time through the hit's slow motion, so it lasts well past its 0.12 s.
+            float poseDeadline = Time.realtimeSinceStartup + 2f;
+            while (player.ReactionPresentation.Kind != PlayerReaction.None && Time.realtimeSinceStartup < poseDeadline) yield return null;
             Assert.That(player.ReactionPresentation.Kind, Is.EqualTo(PlayerReaction.None));
+            Assert.That(Time.realtimeSinceStartup - hitAt, Is.GreaterThan(.2f), "the hit pose is slowed with the world");
             Assert.That(Combat.CanAttack(Time.timeAsDouble), Is.False, "Short visuals must not shorten gameplay hit stun.");
             yield return new WaitForSeconds(combatSettings.HitStun + .05f);
             Assert.That(player.Motor.Velocity.x, Is.GreaterThan(0f));
@@ -2210,8 +2214,9 @@ namespace ActionPlatformer.Tests
             Assert.That(Combat.HasBufferedAttack, Is.False);
         }
 
-        // Since 11-05 a hit stops the world (scale 0) for its hold, then eases back; the physics step is left alone.
-        [UnityTest] public IEnumerator ActualDamageFreezesMovingPlayerThenRestoresAndDisableClearsTime()
+        // Since 12-01 (user: 히트 애니메이션이 슬로우모션으로 나온 다음 풀리게) a hit slows the world (0.25x) for its hold,
+        // then eases back; the physics step shrinks with it so motion stays smooth. (A full stop 11-05 ~ 11-30.)
+        [UnityTest] public IEnumerator ActualDamageSlowsMovingPlayerThenRestoresAndDisableClearsTime()
         {
             float originalScale = Time.timeScale;
             float originalStep = Time.fixedDeltaTime;
@@ -2221,13 +2226,13 @@ namespace ActionPlatformer.Tests
             yield return null;
             float x = player.transform.position.x;
             yield return null; yield return null;
-            Assert.That(Time.timeScale, Is.Zero, "The hit holds the world still.");
-            Assert.That(Time.fixedDeltaTime, Is.EqualTo(originalStep).Within(.0000001f), "A full stop leaves the physics step alone.");
+            Assert.That(Time.timeScale, Is.EqualTo(originalScale * combatSettings.DamageSlowTimeScale).Within(.0001f),
+                "The hit slows the world.");
+            Assert.That(Time.fixedDeltaTime, Is.LessThan(originalStep), "Slow motion shrinks the physics step with it.");
             Assert.That(player.Feedback.IsHitStopped, Is.False);
-            Assert.That(player.transform.position.x, Is.EqualTo(x).Within(.0001f), "Nothing moves while frozen.");
             yield return Step; yield return Step;
-            Assert.That(player.transform.position.x, Is.GreaterThan(x), "Movement resumes after the freeze.");
-            // The freeze lasts as long as its tuning says (0.2 s hold + 0.1 s recovery since 11-05).
+            Assert.That(player.transform.position.x, Is.GreaterThan(x), "She keeps moving, slowly.");
+            // The slow motion lasts as long as its tuning says (0.2 s hold + 0.1 s recovery since 12-01).
             float deadline = Time.realtimeSinceStartup + 3f;
             while (player.Feedback.IsTimeEffectActive && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(Time.timeScale, Is.EqualTo(originalScale));

@@ -26,6 +26,8 @@ namespace ActionPlatformer.Player
         private readonly System.Collections.Generic.Queue<UnitDamageResult> pendingDamageFeedback =
             new System.Collections.Generic.Queue<UnitDamageResult>();
         private double hitVisualStartedAt = double.NegativeInfinity;
+        // The hit pose's length in game time; inside the damage slow motion it lasts about 0.3 s on screen.
+        private const float HitVisualDuration = .12f;
         private UnitDamageResult visualDamage;
         [Tooltip("Time to display Die before deactivating the player. UnitHealth Deactivate On Death must be off.")]
         [SerializeField, Min(0f)] private float deathDuration = 0.7f;
@@ -193,9 +195,9 @@ namespace ActionPlatformer.Player
                 if (!isActiveAndEnabled || health == null) return default;
                 bool dying = !health.IsAlive;
                 bool invulnerable = !dying && invulnerableRemaining > 0f;
-                float duration = dying ? Mathf.Max(0f, deathDuration) : .12f;
+                float duration = dying ? Mathf.Max(0f, deathDuration) : HitVisualDuration;
                 double started = dying ? deathStartedAt : hitVisualStartedAt;
-                double elapsed = (dying ? Time.timeAsDouble : Time.unscaledTimeAsDouble) - started;
+                double elapsed = Time.timeAsDouble - started;
                 if (!dying && (duration <= 0f || elapsed >= duration)) return new PlayerReactionPresentation { Invulnerable = invulnerable };
                 return new PlayerReactionPresentation { Kind = dying ? PlayerReaction.Die : PlayerReaction.Hit,
                     Version = health.DamageVersion, HasDirection = visualDamage.HasDirection, Direction = visualDamage.Direction,
@@ -535,7 +537,9 @@ namespace ActionPlatformer.Player
                     visual?.NotifyDamage();
                     continue;
                 }
-                hitVisualStartedAt = Time.unscaledTimeAsDouble;
+                // On game time (12-01, user: 히트 애니메이션이 슬로우모션으로 나온 다음 풀리게): the hit pose plays through the
+                // damage slow motion at its pace.
+                hitVisualStartedAt = Time.timeAsDouble;
                 Feedback?.PlayDamage(visualDamage.Direction, Time.unscaledTimeAsDouble);
                 visual?.NotifyDamage();
             }

@@ -62,8 +62,8 @@ MonoBehaviour:
   finalBlowSlowDuration: 0.2
   finalBlowSlowRecovery: 0.15
   finisherGlitchDuration: 0.1
-  damageSlowTimeScale: 0
-  damageSlowDuration: 0.35
+  damageSlowTimeScale: 0.25
+  damageSlowDuration: 0.2
   damageSlowRecovery: 0.1
   damageShakeAmplitude: 8
   damageShakeDuration: 0.12

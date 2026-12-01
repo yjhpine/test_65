@@ -383,10 +383,10 @@ namespace ActionPlatformer.Tests
             game.Resume();
             AssertResumed(game, scale, fixedStep);
 
-            // The player's hit freeze (scale 0 since 11-05) ends the same way.
+            // The player's hit slow motion (12-01; a full stop 11-05 ~ 11-30) ends the same way.
             feedback.PlayDamage(Vector2.left, Time.unscaledTimeAsDouble);
-            Assert.That(feedback.IsTimeEffectActive, Is.True, "Precondition: the hit freeze owns time.");
-            Assert.That(Time.timeScale, Is.Zero);
+            Assert.That(feedback.IsTimeEffectActive, Is.True, "Precondition: the hit's slow motion owns time.");
+            Assert.That(Time.timeScale, Is.GreaterThan(0f).And.LessThan(1f));
             Assert.That(game.TryPause(), Is.True);
             Assert.That(feedback.IsTimeEffectActive, Is.False);
             yield return new WaitForSecondsRealtime(.4f);
