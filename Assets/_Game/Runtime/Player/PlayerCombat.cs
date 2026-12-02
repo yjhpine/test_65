@@ -237,7 +237,8 @@ namespace ActionPlatformer.Player
             Phase = PlayerAttackPhase.Active;
             phaseStartedAt = now;
             phaseEndsAt = now + tuning.ActiveDuration;
-            // A basic slam ends on landing; only the combo's finishing slam adds the landing shockwave.
+            // Its landing crescent strikes as it is drawn (12-02); only the combo's finishing slam adds the landing shockwave.
+            HitTargets(false, true);
             if (!combo.IsFinisher) return;
             shockwaveCenter = contact + Vector2.up * 0.08f;
             shockwaveStartedAt = now;
@@ -299,17 +300,27 @@ namespace ActionPlatformer.Player
             phaseEndsAt = now + strong.Recovery;
         }
 
-        private void HitTargets(bool shockwave)
+        // landing: the slam's landing crescent alone (2026-12-02).
+        private void HitTargets(bool shockwave, bool landing = false)
         {
             var area = AttackBounds;
             bool dealtDamage = false, killed = false, blocked = false;
-            // A ground swing strikes what its drawn slash covers, and only that (2026-12-02, user: 공격 범위도 검기에 맞게,
-            // then 빨강(상자)은 지워줘); the spin's ring reaches behind her too. Without a slash (sweeps off) the box.
-            var sweep = !shockwave && Attack == PlayerAttack.Side ? SwingSweep() : null;
+            // An attack strikes what its drawn slash covers (2026-12-02, user: 공격 범위도 검기에 맞게, 빨강(상자)은 지워줘,
+            // 판정도 맞추기): ground and air swings only that, the spin's ring behind her too; the lift and the emergence besides
+            // their box; the slam its dive box while diving and its crescent on landing. Without slashes (sweeps off) the box.
+            var sweep = shockwave || (Attack == PlayerAttack.Slam && !landing) ? null : SwingSweep();
             if (shockwave)
                 Physics2D.OverlapCircle(shockwaveCenter, tuning.ShockwaveRadius, UnitPhysics2D.Filter(tuning.TargetMask), candidates);
-            else if (sweep.HasValue) { candidates.Clear(); AddSweepCandidates(sweep.Value); }
-            else Physics2D.OverlapBox(area.center, area.size, 0f, UnitPhysics2D.Filter(tuning.TargetMask), candidates);
+            else if (landing || (sweep.HasValue && PlayerCombatTuning.SweepReplacesBox(Attack)))
+            {
+                candidates.Clear();
+                if (sweep.HasValue) AddSweepCandidates(sweep.Value);
+            }
+            else
+            {
+                Physics2D.OverlapBox(area.center, area.size, 0f, UnitPhysics2D.Filter(tuning.TargetMask), candidates);
+                if (sweep.HasValue) AddSweepCandidates(sweep.Value);
+            }
             for (int i = 0; i < candidates.Count; i++)
             {
                 var target = candidates[i].GetComponentInParent<UnitHealth>();
@@ -374,7 +385,7 @@ namespace ActionPlatformer.Player
         // The drawn slash of this ground swing, in the world (null: none).
         private PlayerLaunchStrike.CrescentReach? SwingSweep()
         {
-            var sweep = tuning.SweepFor(combo.Strike, combo.IsFinisher);
+            var sweep = tuning.SweepFor(Attack, combo.Strike, combo.IsFinisher);
             if (!sweep.HasValue) return null;
             var s = sweep.Value;
             Vector2 center = (Vector2)body.bounds.center + new Vector2(s.center.x * Facing, s.center.y);

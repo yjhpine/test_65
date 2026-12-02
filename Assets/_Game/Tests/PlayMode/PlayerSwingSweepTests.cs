@@ -107,6 +107,70 @@ namespace ActionPlatformer.Tests
             Assert.That(spin.radii.x, Is.EqualTo(80f / 24f).Within(.01f)); Assert.That(spin.radii.y, Is.EqualTo(80f * .2f / 24f).Within(.01f));
             Assert.That(spin.from - spin.to, Is.EqualTo(360f), "the whole ring");
             Assert.That(live.SweepFor(4, false).Value.from, Is.EqualTo(95f), "even strikes past the third use the second's");
+            // The other sword swings (12-02, user: 판정도 맞추기): air 1/3 use ground 1's slash, air 2 its own, the lift, the
+            // emergence and the slam's landing theirs; air swings replace their box, the others add to it.
+            Assert.That(live.SweepFor(PlayerAttack.Air, 1, false).Value.from, Is.EqualTo(first.from), "air 1 is ground 1's crescent");
+            Assert.That(live.SweepFor(PlayerAttack.Air, 3, true).Value.to, Is.EqualTo(first.to), "so is air 3");
+            var air2 = live.SweepFor(PlayerAttack.Air, 2, false).Value;
+            Assert.That(air2.from, Is.EqualTo(130f)); Assert.That(air2.to, Is.EqualTo(-150f));
+            // The lift's tall arch (user sketch): its top 2.6 above its centre, which sits at her hips.
+            var lift = live.SweepFor(PlayerAttack.Lift, 1, false).Value;
+            Assert.That(lift.from, Is.EqualTo(180f)); Assert.That(lift.to, Is.EqualTo(0f));
+            Assert.That(lift.radii.y, Is.EqualTo(63f / 24f).Within(.01f)); Assert.That(lift.radii.x, Is.EqualTo(21f / 24f).Within(.01f));
+            Assert.That(live.SweepFor(PlayerAttack.Emergence, 1, false).Value.center.x, Is.EqualTo(.471f).Within(.01f));
+            // The slam's landing blade (user sketch): rising from the floor right in front of her face, 4.6 high.
+            var slam = live.SweepFor(PlayerAttack.Slam, 1, false).Value;
+            Assert.That(slam.from, Is.EqualTo(94.8f)); Assert.That(slam.to, Is.EqualTo(0f));
+            Assert.That(slam.center.y, Is.EqualTo(-.8f).Within(.01f), "its foot on the floor");
+            Assert.That(slam.center.x, Is.EqualTo((86f - 65.5f) / 24f).Within(.01f), "at the front of her face");
+            Assert.That(slam.radii.y, Is.EqualTo(4.6f).Within(.01f));
+            Assert.That(live.SweepFor(PlayerAttack.Strong, 1, false).HasValue, Is.False, "the strong strike has its own crescent");
+            Assert.That(PlayerCombatTuning.SweepReplacesBox(PlayerAttack.Air) && PlayerCombatTuning.SweepReplacesBox(PlayerAttack.Side), Is.True);
+            Assert.That(PlayerCombatTuning.SweepReplacesBox(PlayerAttack.Lift) || PlayerCombatTuning.SweepReplacesBox(PlayerAttack.Slam), Is.False);
+        }
+
+        // In the air, the first swing's slash (ground 1's crescent) reaches past where the box ended, like on the ground.
+        [UnityTest] public IEnumerator AnAirSwingReachesAsFarAsItsCrescent([Values(true, false)] bool sweeps)
+        {
+            Setup(sweeps);
+            var dummy = Dummy(2.78f);
+            var body = dummy.GetComponent<Rigidbody2D>(); body.bodyType = RigidbodyType2D.Kinematic;
+            yield return Settle();
+            // Both well above the floor, level with each other.
+            player.Motor.Teleport(new Vector2(player.Motor.Position.x, FloorY + 7f));
+            dummy.transform.position = new Vector3(dummy.transform.position.x, FloorY + 7f - .1f, 0f);
+            Physics2D.SyncTransforms();
+            yield return Step;
+            uint before = dummy.DamageVersion;
+            yield return Swing();
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Air));
+            Assert.That(dummy.DamageVersion != before, Is.EqualTo(sweeps), sweeps ? "the crescent reaches it" : "the box alone does not");
+        }
+
+        // The slam strikes its landing blade as she lands (a tall blade on the floor just ahead of her, user sketch): a
+        // monster ahead of her, out of the dive's box (1.6 either side of her), is struck on landing only with the drawn
+        // slashes on.
+        [UnityTest] public IEnumerator TheSlamStrikesItsLandingCrescent([Values(true, false)] bool sweeps)
+        {
+            Setup(sweeps);
+            var below = Dummy(.0f);   // under her: the slam's target
+            var behind = Dummy(1.7f);   // ahead, past the dive's box; further than the one below, so the slam picks that one
+            behind.GetComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
+            behind.transform.position += Vector3.up * .3f;   // a little off the floor, inside the blade's sweep
+            below.transform.position += Vector3.right * .3f;
+            player.Motor.Teleport(new Vector2(player.Motor.Position.x, FloorY + .5f + 1.8f + 1.5f + .8f));
+            Physics2D.SyncTransforms();
+            yield return Step;
+            uint before = behind.DamageVersion;
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            yield return null;
+            input.Command.AttackHeld = false;
+            float until = Time.realtimeSinceStartup + 2f;
+            while (player.Combat.Attack != PlayerAttack.Slam && Time.realtimeSinceStartup < until) yield return Step;
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Slam), "a slam at the monster below");
+            until = Time.realtimeSinceStartup + 3f;
+            while (player.Combat.IsAttacking && Time.realtimeSinceStartup < until) yield return Step;
+            Assert.That(behind.DamageVersion != before, Is.EqualTo(sweeps), sweeps ? "the landing blade reaches it" : "the dive's box does not");
         }
 
         // Just past the box's end (2.725 from her centre: half her width + reach 2.4), still inside the first crescent.

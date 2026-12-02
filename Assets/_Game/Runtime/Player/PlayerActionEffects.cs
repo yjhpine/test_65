@@ -127,8 +127,9 @@ namespace ActionPlatformer.Player
             // finisher arc.
             bool strong = attack.Kind == PlayerAttack.Strong;
             RenderStrong(actions, strong && (phase == PlayerAttackPhase.Active || phase == PlayerAttackPhase.Recovery));
-            // The ground combo's swings draw their crescent: the first and second their arcs, the finisher's spin its ring.
-            var arcSwingFrames = attack.Kind == PlayerAttack.Side ? profile?.GroundArcFrames(variant) : null;
+            // Every sword swing draws its crescent (12-02): the ground combo (the finisher's spin a ring), the air swings, the
+            // lift, the emergence and the slam's landing. The strong strike has its own above.
+            var arcSwingFrames = strong ? null : profile?.AttackArcFrames(attack.Kind, variant);
             bool arcSwing = HasFrames(arcSwingFrames);
             RenderArcs(actions, arcSwing && (phase == PlayerAttackPhase.Active || phase == PlayerAttackPhase.Recovery) ? arcSwingFrames : null);
             var trailKind = !strong ? attack.Kind : actions.StrongDirection.y > .7f ? PlayerAttack.Lift
@@ -145,9 +146,9 @@ namespace ActionPlatformer.Player
             // and dives), the whole arc with the hit (the sprite's crescent frame), then its tail in recovery.
             bool swinging = phase == PlayerAttackPhase.Active || phase == PlayerAttackPhase.Recovery ||
                 (!traced && phase == PlayerAttackPhase.Windup);
-            // With its own crescent the strong strike draws nothing here, nor do the ground combo's swings, which draw their
-            // crescents above (2026-12-02).
-            bool ownSlash = attack.Kind == PlayerAttack.Side && (variant == PlayerAttackAlternation.OwnSlash || arcSwing);
+            // With its own crescent the strong strike draws nothing here, nor does any swing that draws its crescent above
+            // (2026-12-02); the traced trails are left for a profile without crescents.
+            bool ownSlash = arcSwing || (attack.Kind == PlayerAttack.Side && variant == PlayerAttackAlternation.OwnSlash);
             slash.enabled = !actions.IsUnderground && HasFrames(frames) && swinging && !(strong && StrongAuthored) && !ownSlash;
             if (slash.enabled)
             {

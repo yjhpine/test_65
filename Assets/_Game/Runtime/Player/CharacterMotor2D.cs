@@ -82,9 +82,12 @@ namespace ActionPlatformer.Player
         // its position at every step matches the continuous arc (a plain step lost about 0.23 of a 4-unit jump).
         private float pendingDrop;
 
-        public void Jump()
+        public void Jump() => Jump(Velocity.x);
+
+        // A jump that also sets the sideways speed (a wall jump's kick).
+        public void Jump(float horizontalVelocity)
         {
-            body.linearVelocity = new Vector2(Velocity.x, tuning.JumpSpeed);
+            body.linearVelocity = new Vector2(horizontalVelocity, tuning.JumpSpeed);
             IsGrounded = false;
             jumpPhase = JumpPhase.HeldRise;
             pendingDrop = 0f;

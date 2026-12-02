@@ -283,6 +283,45 @@ namespace ActionPlatformer.Tests
             }
         }
 
+        // 2026-12-02 (user: 검기 없는 공격모션들에 이제 검기 추가하자): the other sword swings draw their crescent as an effect
+        // (19 frames each, 384x256 at 48 PPU, on the hero's pivot), so their clips leave the trail frames out: the smear swings
+        // hold the windup frame, then the end pose from the hit; the slam's landing starts on its landed pose.
+        [Test] public void TheOtherSwingsLeaveTheirTrailToTheirCrescent()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            foreach (var (name, times, sprites) in new[] {
+                ("AirAttack1", new[] { 0f, .36f }, new[] { "hero_smear_air1_01", "hero_smear_air1_04" }),
+                ("AirAttack2", new[] { 0f, .36f }, new[] { "hero_smear_air2_01", "hero_smear_air2_04" }),
+                ("Lift", new[] { 0f, .36f }, new[] { "hero_smear_lift_01", "hero_smear_lift_04" }),
+                ("Emergence", new[] { 0f, .36f }, new[] { "hero_smear_emergence_01", "hero_smear_emergence_04" }),
+                ("SlamLand", new[] { 0f, .6f, .744f }, new[] { "hero_slam_land_03", "hero_slam_land_04", "hero_slam_land_05" }) })
+            {
+                var clip = (AnimationClip)controller.layers[0].stateMachine.states.Single(s => s.state.name == name).state.motion;
+                var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+                Assert.That(keys.Select(k => k.time), Is.EqualTo(times).Within(.001f), name);
+                Assert.That(keys.Select(k => k.value.name), Is.EqualTo(sprites), name);
+            }
+            var profile = AssetDatabase.LoadAssetAtPath<ActionPlatformer.Presentation.PlayerVfxProfile>("Assets/_Game/Data/Presentation/PlayerVfx.asset");
+            // Air swings 1 and 3 draw ground 1's crescent (user: 공중 1,3타는 지상 1타꺼 써).
+            foreach (var (kind, variant, label) in new[] { (PlayerAttack.Air, 0, "ground1"), (PlayerAttack.Air, 1, "air2"),
+                (PlayerAttack.Lift, 0, "lift"), (PlayerAttack.Emergence, 0, "emergence"), (PlayerAttack.Slam, 0, "slam") })
+            {
+                var frames = profile.AttackArcFrames(kind, variant);
+                Assert.That(frames, Has.Length.EqualTo(19), label);
+                // The slam's landing blade is 5 high (user sketch): a taller canvas, the pivot still the hero's.
+                bool tall = kind == PlayerAttack.Slam;
+                foreach (var frame in frames)
+                {
+                    Assert.That(frame.name, Does.StartWith($"hero-slash-{label}-arc-"));
+                    Assert.That(frame.rect.size, Is.EqualTo(new Vector2(384f, tall ? 448f : 256f)));
+                    Assert.That(frame.pixelsPerUnit, Is.EqualTo(48f));
+                    Assert.That(frame.pivot, Is.EqualTo(new Vector2(160f, tall ? 112f : 120f)));
+                }
+            }
+            Assert.That(profile.AttackArcFrames(PlayerAttack.Strong, 0), Is.Null, "the strong strike keeps its own crescent");
+        }
+
         // 2026-12-02 (animation session, user: 1·2·3타 휘두르기): the ground finisher is its own spin, five keys on the
         // 1 s ActionTime clip: wind (0) and turning to the front (0.2) inside the windup, the ring slash on the hit (0.36),
         // the rest of the slash (0.48), the end pose from recovery (0.6).

@@ -626,11 +626,11 @@ namespace ActionPlatformer.Player
         private bool SpinFinisher(PlayerAttackPresentation attack) =>
             attack.Kind == PlayerAttack.Side && attack.Finisher && clipLengths.ContainsKey(GroundAttacks[2]);
 
-        // The swing pose: on the ground the combo's own swing (the finisher's spin, else the first or second by its strike,
-        // the slash that strikes being the one drawn, 12-02); in the air the alternating first and second swing.
+        // The swing pose: the combo's own swing (the ground finisher's spin, else the first or second by its strike), so the
+        // slash that strikes is the one drawn (12-02, ground then air); other attacks the alternation (unused by them).
         private int SwingVariant(PlayerAttackPresentation attack) =>
             SpinFinisher(attack) ? PlayerAttackAlternation.OwnSlash
-            : attack.Kind == PlayerAttack.Side ? (attack.Strike > 0 && attack.Strike % 2 == 0 ? 1 : 0)
+            : attack.Kind == PlayerAttack.Side || attack.Kind == PlayerAttack.Air ? (attack.Strike > 0 && attack.Strike % 2 == 0 ? 1 : 0)
             : alternation.Variant;
 
         private bool IsSettleBridge(int state) => state == ReturnIdle1 || state == ReturnIdle2 || state == ReturnStrike ||

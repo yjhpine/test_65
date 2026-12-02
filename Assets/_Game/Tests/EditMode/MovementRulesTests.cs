@@ -79,6 +79,18 @@ namespace ActionPlatformer.Tests
             var buffer = new InputBuffer(); buffer.Push(1.0); buffer.Push(2.0);
             Assert.That(buffer.TryConsume(2.02, 0.13), Is.True);
         }
+        // 2026-12-02 wall jump: a kick at the authored run speed (15) whose sideways speed holds 0.15 s.
+        [Test] public void WallJumpDefaultsMatchTheRunningJump()
+        {
+            var tuning = ScriptableObject.CreateInstance<PlayerTuning>();
+            try
+            {
+                Assert.That(tuning.WallJumpSpeed, Is.EqualTo(15f));
+                Assert.That(tuning.WallJumpLock, Is.EqualTo(.15f));
+            }
+            finally { Object.DestroyImmediate(tuning); }
+        }
+
         [Test] public void JumpSpeedMatchesConfiguredHeight()
         {
             float velocity = MovementMath.JumpSpeed(3.2f, 32f);

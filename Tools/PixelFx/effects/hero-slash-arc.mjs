@@ -29,7 +29,26 @@ export const ARCS = {
   ground2: { k: 0.5, T: 0.72, c: [74, 100], sq: 0.44, a0: -122, a1: 95, lead: 0.49, ccw: true },
   // center / R / W in sprite px (instead of scaling the strong crescent); hide: the stretch of the sweep behind her body.
   ground3: { k: 0.625, T: 0.72, center: [66, 103], R: 80, W: 32.5, sq: 0.2, a0: 180, a1: 540, lead: 0.49, ccw: true, hide: [0.71, 0.78],
-    size: [448, 256], origin: [192, 136] }
+    size: [448, 256], origin: [192, 136] },
+  // The other sword swings (2026-12-02, user: "검기 없는 공격모션들에 이제 검기 추가하자"): each keeps the centre and the
+  // turn of the trail drawn into its sprite (hero-slash.mjs TRAILS) at the ground swings' size and flattening (radius
+  // 64, 0.44). The emergence and the slam's landing chop over her head and down her front (clockwise); air 2 and the
+  // lift cut up from low behind her (counterclockwise). Air 1 and 3 draw ground 1's crescent (user: 공중 1,3타는 지상
+  // 1타꺼 써), so there is no air-1 arc.
+  air2: { k: 0.5, T: 0.72, center: [67, 93.5], R: 64, W: 26, sq: 0.44, a0: 210, a1: 490, lead: 0.49, ccw: true },
+  // The lift (user sketch, 12-02 "띄우기 이런 느낌으로"): a tall arch round her, rising from her front at hip height, over
+  // her head (its top about twice her height above her soles) and down behind her; about as wide as she is tall, thick at
+  // the top and thin at the ends.
+  lift: { k: 0.5, T: 0.72, center: [67, 110], R: 21, W: 6, sq: 3, a0: 0, a1: 180, lead: 0.49, ccw: true },
+  emergence: { k: 0.5, T: 0.72, center: [76.8, 102.8], R: 64, W: 26, sq: 0.44, a0: 155, a1: -34, lead: 0.49, ccw: false },
+  // The slam's landing (user sketch, 12-02 "내려찍기는 이런 느낌", 구도는 애님 세션이 스케치에 맞춤): a very tall blade rising
+  // straight from the floor right in front of her face, cut from its tip down to the floor. The front-upper quarter of a
+  // tall ellipse whose centre sits on the floor at x 86 (the front of her face in the landed crouch, hero_slam_land_03):
+  // its left side stands straight up there (W >= R fills the lower part to the centre line), only the right side bulges,
+  // the base runs x 86 to 110, and the tip leans back over her head to x 84, 110 px above the floor (about 3.5 times her
+  // crouched height). On a taller canvas.
+  slam: { k: 0.5, T: 0.72, center: [86, 120], R: 24, W: 26, sq: 4.6, a0: 94.8, a1: 0, lead: 0.15, ccw: false,
+    size: [384, 448], origin: [160, 336] }
 };
 
 export function makeArc(name) {

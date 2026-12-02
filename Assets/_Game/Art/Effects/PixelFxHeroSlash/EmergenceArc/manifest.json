@@ -1,0 +1,24 @@
+{
+  "id": "custom/hero-slash-emergence-arc",
+  "repository": "https://github.com/patch-gg/pixelfx.git",
+  "commit": "a84159688af3ca37a4be05a0d422b94451b2e24e",
+  "sourceSha256": "10581f2bf098cee2cde1a162d4d22809ddb810e4ed3729ef12f3391b1b09a43c",
+  "seed": 7,
+  "fps": 60,
+  "options": {},
+  "frames": 19,
+  "frameSize": [
+    384,
+    256
+  ],
+  "duration": 0.3024,
+  "loop": false,
+  "unityPivot": [
+    0.4166666666666667,
+    0.46875
+  ],
+  "rgbaSha256": "1b4134373d78f9c345cea06253abcf3c32d024b40f15e1313de384a3a0a9cbc1",
+  "deterministic": true,
+  "edgePixels": 0,
+  "lastFrameEmpty": false
+}

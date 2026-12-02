@@ -27,6 +27,14 @@ namespace ActionPlatformer.Player
         [SerializeField, Min(1f)] private float maxFallSpeed = 28f;
         [SerializeField, Range(0f, 0.3f)] private float coyoteTime = 0.1f;
         [SerializeField, Range(0f, 0.3f)] private float inputBufferTime = 0.13f;
+        // Wall jump (2026-12-02, user: 벽에 붙었을때 스페이스로 점프): Space on a wall kicks away from it with a normal jump's
+        // rise; the kick's sideways speed holds for a moment before air control returns.
+        [Header("Wall jump")]
+        [Tooltip("Sideways speed of the kick away from the wall (15 = the authored run speed, so a held jump with the stick " +
+            "pushed away follows the running jump's arc). 0 jumps straight up.")]
+        [SerializeField, Min(0f)] private float wallJumpSpeed = 15f;
+        [Tooltip("Seconds the kick's sideways speed holds, ignoring the stick, before normal air control. 0 = none.")]
+        [SerializeField, Range(0f, 0.5f)] private float wallJumpLock = 0.15f;
 
         public float RunSpeed => runSpeed;
         public float GroundAcceleration => groundAcceleration;
@@ -43,5 +51,7 @@ namespace ActionPlatformer.Player
         public float MaxFallSpeed => maxFallSpeed;
         public float CoyoteTime => coyoteTime;
         public float InputBufferTime => inputBufferTime;
+        public float WallJumpSpeed => wallJumpSpeed;
+        public float WallJumpLock => wallJumpLock;
     }
 }

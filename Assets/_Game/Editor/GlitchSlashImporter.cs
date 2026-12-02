@@ -97,14 +97,19 @@ namespace ActionPlatformer.Editor
         // The ground combo's three swings (2026-12-02): the strong crescent's drawing at half its size for the first and
         // second (hero-slash-ground1/2-arc), a ring round her for the finisher's spin (hero-slash-ground3-arc), on the
         // hero's grid like the trails (48 PPU), pivot on her pivot.
-        [MenuItem("Game/Effects/Import Generated Ground Swing Arcs")]
+        // 12-02 later: every other sword swing too (air 2, lift, emergence, the slam's landing; air 1/3 use ground 1's).
+        [MenuItem("Game/Effects/Import Generated Swing Arcs")]
         public static void ImportGroundSwingArcs()
         {
             var data = new SerializedObject(AssetDatabase.LoadAssetAtPath<PlayerVfxProfile>(ProfilePath));
             foreach (var (name, destination, field) in new[] {
                 ("hero-slash-ground1-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Ground1Arc", "groundArc1Frames"),
                 ("hero-slash-ground2-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Ground2Arc", "groundArc2Frames"),
-                ("hero-slash-ground3-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Ground3Arc", "groundArc3Frames") })
+                ("hero-slash-ground3-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Ground3Arc", "groundArc3Frames"),
+                ("hero-slash-air2-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Air2Arc", "air2ArcFrames"),
+                ("hero-slash-lift-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/LiftArc", "liftArcFrames"),
+                ("hero-slash-emergence-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/EmergenceArc", "emergenceArcFrames"),
+                ("hero-slash-slam-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/SlamArc", "slamArcFrames") })
             {
                 string id = "custom/" + name, missing = $"Generate {name} with Tools/PixelFx first.";
                 string manifest = $"Library/PixelFxPipeline/output/{id}/manifest.json";
@@ -119,7 +124,7 @@ namespace ActionPlatformer.Editor
             }
             data.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
-            Debug.Log("Ground swing arcs imported into PlayerVfx; attack rules unchanged.");
+            Debug.Log("Swing arcs imported into PlayerVfx (ground 1-3, air 2, lift, emergence, slam); attack rules unchanged.");
         }
 
         // Ready and blocked variants of the aiming marker, on the player's 18 px grid, centered on the destination.

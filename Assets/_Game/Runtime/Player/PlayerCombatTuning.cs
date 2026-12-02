@@ -79,6 +79,20 @@ namespace ActionPlatformer.Player
         [SerializeField] private SwingSweep secondSwingSweep = new SwingSweep { center = new Vector2(.177f, .033f), radii = new Vector2(2.667f, 1.173f), from = 95f, to = -122f };
         [Tooltip("The finisher's spin: the whole ring round her at hip height (ground3 arc), behind her too.")]
         [SerializeField] private SwingSweep spinSweep = new SwingSweep { center = new Vector2(.021f, -.092f), radii = new Vector2(3.333f, .667f), from = 180f, to = -180f };
+        // The other sword swings (12-02, user: 판정도 맞추기), their crescents' outer ellipses over the angles drawn. Air swings
+        // 1 and 3 draw ground 1's crescent and use its sweep. Air swings replace their box like the ground ones; the lift,
+        // the emergence and the slam's landing add theirs to it (their box is what reaches the monster above or below them
+        // that picked them). The slam strikes its landing crescent when it lands.
+        [Tooltip("Second air swing: from low behind her, under, up her front and over her head (air2 arc).")]
+        [SerializeField] private SwingSweep airSecondSweep = new SwingSweep { center = new Vector2(.063f, .304f), radii = new Vector2(2.667f, 1.173f), from = 130f, to = -150f };
+        [Tooltip("Lift (user sketch, 12-02): a tall arch round her, from her front at hip height over her head to her back " +
+            "(lift arc), besides its box above.")]
+        [SerializeField] private SwingSweep liftSweep = new SwingSweep { center = new Vector2(.063f, -.383f), radii = new Vector2(.875f, 2.625f), from = 180f, to = 0f };
+        [Tooltip("Emergence: over her head and down her front (emergence arc), besides its box.")]
+        [SerializeField] private SwingSweep emergenceSweep = new SwingSweep { center = new Vector2(.471f, -.083f), radii = new Vector2(2.667f, 1.173f), from = 155f, to = -34f };
+        [Tooltip("The slam's landing (user sketch, 12-02): a very tall blade rising from the floor right in front of her face " +
+            "(slam arc), struck when she lands.")]
+        [SerializeField] private SwingSweep slamSweep = new SwingSweep { center = new Vector2(.854f, -.8f), radii = new Vector2(1f, 4.6f), from = 94.8f, to = 0f };
         [SerializeField, Min(0f)] private float emergenceSpeed = 10f;
         [SerializeField, Min(0.01f)] private float forcedDuration = 0.35f;
         [SerializeField, Min(0f)] private float hitStun = 0.25f;
@@ -168,13 +182,29 @@ namespace ActionPlatformer.Player
         public float SideStepTime => sideStepTime;
         public float StrongStepDistance => strongStepDistance;
         public float StrongStepTime => strongStepTime;
-        // The drawn slash a ground swing also strikes (null: none): the finisher's spin, else the first or second swing.
-        public SwingSweep? SweepFor(int strike, bool finisher)
+        // The drawn slash a ground swing strikes (null: none): the finisher's spin, else the first or second swing.
+        public SwingSweep? SweepFor(int strike, bool finisher) => SweepFor(PlayerAttack.Side, strike, finisher);
+
+        // The drawn slash an attack strikes (null: none, e.g. the strong strike, which has its own crescent).
+        public SwingSweep? SweepFor(PlayerAttack kind, int strike, bool finisher)
         {
             if (!swingSweeps) return null;
-            var sweep = finisher ? spinSweep : strike > 0 && strike % 2 == 0 ? secondSwingSweep : firstSwingSweep;
+            bool even = strike > 0 && strike % 2 == 0;
+            SwingSweep sweep;
+            switch (kind)
+            {
+                case PlayerAttack.Side: sweep = finisher ? spinSweep : even ? secondSwingSweep : firstSwingSweep; break;
+                case PlayerAttack.Air: sweep = even ? airSecondSweep : firstSwingSweep; break;
+                case PlayerAttack.Lift: sweep = liftSweep; break;
+                case PlayerAttack.Emergence: sweep = emergenceSweep; break;
+                case PlayerAttack.Slam: sweep = slamSweep; break;
+                default: return null;
+            }
             return sweep.On ? sweep : (SwingSweep?)null;
         }
+
+        // Ground and air swings strike only their drawn slash; the others keep their box besides it.
+        public static bool SweepReplacesBox(PlayerAttack kind) => kind == PlayerAttack.Side || kind == PlayerAttack.Air;
         public float EmergenceSpeed => emergenceSpeed;
         public float ForcedDuration => forcedDuration;
         public float HitStun => hitStun;
@@ -225,7 +255,8 @@ namespace ActionPlatformer.Player
             NonNegative(damageInvulnerability) && NonNegative(damageKnockbackSpeed) && NonNegative(damageKnockbackDuration) &&
             NonNegative(damageKnockbackLift) && NonNegative(lightHitGlitchDelay) &&
             NonNegative(sideStepDistance) && NonNegative(sideStepTime) && NonNegative(strongStepDistance) && NonNegative(strongStepTime) &&
-            ValidSweep(firstSwingSweep) && ValidSweep(secondSwingSweep) && ValidSweep(spinSweep) &&
+            ValidSweep(firstSwingSweep) && ValidSweep(secondSwingSweep) && ValidSweep(spinSweep) && ValidSweep(airSecondSweep) &&
+            ValidSweep(liftSweep) && ValidSweep(emergenceSweep) && ValidSweep(slamSweep) &&
             NonNegative(recoilSpeed) && NonNegative(recoilDuration) && NonNegative(finisherRecoilSpeed) &&
             NonNegative(finisherRecoilDuration) && NonNegative(airRecoilMultiplier) && airRecoilMultiplier <= 1f &&
             NonNegative(hitStopDuration) && NonNegative(heavyHitStopDuration) && NonNegative(slamHitStopDuration) &&

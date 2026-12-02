@@ -59,8 +59,14 @@ namespace ActionPlatformer.Player
         // A Shift press while holding: the cursor point a surface is searched around.
         private bool pendingSurface;
         private Vector2 surfaceCursor;
-        // Space while hanging on a surface.
+        // Space while hanging on a ceiling.
         private bool pendingDrop;
+        // Space while hanging on a wall (2026-12-02, user: 벽에 붙었을때 스페이스로 점프): it lets go and is queued, then jumps
+        // where a normal jump does (after contacts are refreshed, so a wall that reaches the floor does not swallow it). The
+        // kick's sideways speed then holds for WallJumpLock, ignoring the stick.
+        private bool pendingWallJump, wallJumpQueued;
+        private float wallKickSide, wallKickRemaining;
+        public bool IsWallKicking => wallJumpQueued || wallKickRemaining > 0f;
         // Set while the world is stopped (pause, not a hit stop): a button let go meanwhile ends the charge.
         private bool chargeSuspended;
         // A charged release waits for the first step that allows a new attack.
@@ -138,7 +144,7 @@ namespace ActionPlatformer.Player
                 owner.controlLocks--;
                 owner.ClearJumpState();
                 owner.pendingGlitch = owner.pendingAttack = owner.pendingCancel = owner.bufferedGlitch = owner.pendingGrab = false;
-                owner.pendingThrow = owner.pendingSurface = owner.pendingDrop = false;
+                owner.pendingThrow = owner.pendingSurface = owner.pendingDrop = owner.pendingWallJump = false;
                 owner = null;
             }
         }
@@ -342,7 +348,7 @@ namespace ActionPlatformer.Player
             if (GlitchHazards.Count > 0 && GlitchHazards.Contains(BodyCenter)) { DieInGlitchHazard(); return false; }
             if (!Glitch.TryExecuteSurface(surfaceCursor, grabTuning.SurfaceAimRadius, StandingGroup, now, out var aim)) return false;
             Cling.End();
-            pendingDrop = false;   // a Space pressed for the old hang does not drop from the new one
+            pendingDrop = pendingWallJump = false;   // a Space pressed for the old hang does not act on the new one
             lockOnTarget = null;
             // A wall or ceiling is hung on, facing out from a wall; a floor is just stood on.
             if (aim.Normal != Vector2.up)
@@ -388,6 +394,24 @@ namespace ActionPlatformer.Player
             if (!IsClinging) return;
             Cling.End();
             ClearJumpState();
+        }
+
+        // Space on a wall: lets go and queues the kick away from it. A swing that locks movement swallows the press (as a
+        // jump on the ground is), so she stays on the wall.
+        private void KickOffWall()
+        {
+            if (!IsClinging || Cling.Normal.x == 0f) return;
+            if (Combat != null && Combat.BlocksMovement(false)) return;
+            float side = Mathf.Sign(Cling.Normal.x);
+            LetGoOfSurface();
+            wallKickSide = side;
+            wallJumpQueued = true;
+        }
+
+        private void ClearWallKick()
+        {
+            wallJumpQueued = false;
+            wallKickRemaining = 0f;
         }
 
         private void PerformStrongStrike(Vector2 direction)
@@ -580,7 +604,9 @@ namespace ActionPlatformer.Player
             hasAim = command.HasAim;
             aimScreenPosition = command.AimScreenPosition;
             // Locomotion owns idle facing; the cursor is consulted only when an attack can start.
-            if (!IsClinging && !throwWindingUp && (Combat == null || !Combat.IsAttacking) && Mathf.Abs(command.Move.x) > 0.01f)
+            // A wall kick keeps facing away from the wall while its sideways speed holds.
+            if (!IsClinging && !IsWallKicking && !throwWindingUp && (Combat == null || !Combat.IsAttacking) &&
+                Mathf.Abs(command.Move.x) > 0.01f)
                 facing = Mathf.Sign(command.Move.x);
             // A glitch lock-on wins over movement and the cursor: the player keeps facing the target (backpedaling).
             ApplyLockOn();
@@ -590,8 +616,9 @@ namespace ActionPlatformer.Player
             }
             else
             {
-                // Space always lets go of a hang, even during an attack that locks movement.
-                if (IsClinging) { if (command.JumpPressed) pendingDrop = true; }
+                // Space kicks off a wall (12-02; there is no plain letting go of a wall) and lets go of a ceiling, the
+                // ceiling even during an attack that locks movement.
+                if (IsClinging) { if (command.JumpPressed) { if (Cling.Normal.x != 0f) pendingWallJump = true; else pendingDrop = true; } }
                 else if (command.JumpPressed && (Combat == null || !Combat.BlocksMovement(Motor.IsGrounded))) RequestJump();
                 // Releasing an existing jump still cuts its height during an air swing.
                 if (command.JumpReleased && (Combat == null || !Combat.BlocksMovement(Motor.IsGrounded)))
@@ -802,6 +829,7 @@ namespace ActionPlatformer.Player
             bool teleported = StepSurfaceTeleport(now);
             if (health != null && !health.IsAlive) return;
             if (pendingDrop) { pendingDrop = false; LetGoOfSurface(); }
+            if (pendingWallJump) { pendingWallJump = false; KickOffWall(); }
             // With empty hands, attacking or a usable enemy glitch lets go first.
             if (IsClinging && !IsHoldingEnemy && (pendingAttack || strongBuffered ||
                 (pendingGlitch && Glitch != null && CanReposition(now) && Glitch.Preview(glitchRequest, now).CanExecute)))
@@ -810,6 +838,7 @@ namespace ActionPlatformer.Player
             {
                 recoilQueued = false;
                 stepping = false;   // the hit's push back takes over from the forward step
+                ClearWallKick();
                 recoilIsKnockback = false;
                 recoilVelocity = queuedRecoilVelocity;
                 recoilDuration = recoilRemaining = queuedRecoilDuration;
@@ -947,6 +976,7 @@ namespace ActionPlatformer.Player
             {
                 // Attack-time jump presses must not escape into the first free physics step.
                 jumpBuffer.Clear();
+                ClearWallKick();
                 jumpGraceAvailable = false;
                 lastGroundedAt = double.NegativeInfinity;
             }
@@ -972,7 +1002,7 @@ namespace ActionPlatformer.Player
                 return;
             }
             if (wasDescending) Motor.StopSlam();
-            if (relocated) { Motor.RefreshContacts(); return; }
+            if (relocated) { ClearWallKick(); Motor.RefreshContacts(); return; }
             Motor.RefreshContacts();
             if (Motor.IsGrounded) airHovers = 0;
             // An air swing holds her still until it ends, then she falls (a hit's knockback still wins).
@@ -993,14 +1023,29 @@ namespace ActionPlatformer.Player
                 else Motor.Simulate(0f, jumpHeld, Time.fixedDeltaTime);
                 return;
             }
-            if (Motor.IsGrounded) { lastGroundedAt = now; jumpGraceAvailable = true; }
-            if (jumpGraceAvailable && now - lastGroundedAt <= tuning.CoyoteTime &&
+            if (Motor.IsGrounded) { lastGroundedAt = now; jumpGraceAvailable = true; wallKickRemaining = 0f; }
+            if (wallJumpQueued)
+            {
+                wallJumpQueued = false;
+                Motor.Jump(wallKickSide * tuning.WallJumpSpeed);
+                wallKickRemaining = tuning.WallJumpLock;
+                jumpGraceAvailable = false;
+                jumpBuffer.Clear();
+            }
+            else if (jumpGraceAvailable && now - lastGroundedAt <= tuning.CoyoteTime &&
                 jumpBuffer.TryConsume(now, tuning.InputBufferTime))
             {
                 Motor.Jump();
                 jumpGraceAvailable = false;
             }
             if (pendingJumpRelease) { Motor.CutJump(); pendingJumpRelease = false; }
+            if (wallKickRemaining > 0f)
+            {
+                // The kick's sideways speed replaces the stick; gravity and the jump's held/let-go height still apply.
+                wallKickRemaining -= Time.fixedDeltaTime;
+                Motor.SimulateRecoil(wallKickSide * tuning.WallJumpSpeed, jumpHeld, Time.fixedDeltaTime);
+                return;
+            }
             Motor.Simulate(horizontalInput, jumpHeld, Time.fixedDeltaTime);
         }
 
@@ -1064,6 +1109,7 @@ namespace ActionPlatformer.Player
                 Feedback?.Reset();
                 PresentDamage();
                 Glitch?.CancelUnderground();
+                ClearWallKick();
                 pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = false;
                 StartKnockback(health.LastDamage);
             }
@@ -1093,7 +1139,7 @@ namespace ActionPlatformer.Player
             else { Glitch?.Reset(); jammedUntil = double.NegativeInfinity; }
             if (Combat != null && (Combat.IsDescending || Combat.IsPreparingSlam)) Motor?.StopSlam();
             Combat?.Reset();
-            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = pendingShield = pendingGrab = pendingThrow = pendingSurface = pendingDrop = false;
+            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = pendingShield = pendingGrab = pendingThrow = pendingSurface = pendingDrop = pendingWallJump = false;
             Cling?.End();
             Grab?.Release();
             throwWindingUp = false;
@@ -1245,8 +1291,10 @@ namespace ActionPlatformer.Player
             return room;
         }
 
+        // Also ends a wall kick: whatever stops or replaces her motion (a hover, a slam, a hang, a reset) ends it too.
         private void ClearRecoil()
         {
+            ClearWallKick();
             recoilQueued = false;
             recoilIsKnockback = knockbackHopPending = false;
             recoilRemaining = 0f;

@@ -345,14 +345,21 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Cling.IsClinging, Is.True);
         }
 
-        [UnityTest] public IEnumerator SpaceDropsEvenDuringAnAttackThatLocksMovement()
+        // 2026-12-02: Space on a wall is a wall jump, and a swing that locks movement swallows it (as a jump on the ground).
+        [UnityTest] public IEnumerator SpaceDuringAnAttackThatLocksMovementIsIgnored()
         {
             yield return ClingEmptyToWall();
             Assert.That(player.Combat.TryAttack(null, 1f, true, Now, true), Is.True);
             Assert.That(player.Combat.BlocksMovement(false), Is.True);
             input.Command.JumpPressed = true;
             yield return null; yield return Step;
-            Assert.That(player.Cling.IsClinging, Is.False);
+            Assert.That(player.Cling.IsClinging, Is.True, "still on the wall");
+            float until = Time.realtimeSinceStartup + 2f;
+            while (player.AttackPhase != PlayerAttackPhase.Ready && Time.realtimeSinceStartup < until) yield return Step;
+            Assert.That(player.AttackPhase, Is.EqualTo(PlayerAttackPhase.Ready));
+            yield return Settle(10);
+            Assert.That(player.Cling.IsClinging, Is.True, "the swallowed press does not kick later");
+            Assert.That(player.IsWallKicking, Is.False);
         }
 
         [UnityTest] public IEnumerator FromAWallTheWallIsTheGround()
@@ -580,20 +587,167 @@ namespace ActionPlatformer.Tests
             Assert.That(held.GetComponent<Collider2D>().bounds.max.y, Is.LessThanOrEqualTo(CeilingY + .01f));
         }
 
-        [UnityTest] public IEnumerator SpaceDropsWithoutJumping()
+        // ── 2026-12-02: Space on a wall kicks off it (user: 벽에 붙었을때 스페이스로 점프) ──────────────
+
+        // A floor and the wall alone (no ceiling block in the kick's way); she hangs on its left face.
+        private IEnumerator ClingToBareWall(float y = 223f, bool holding = false)
         {
-            yield return ClingToWall(221.3f);   // as low as the wall goes, nearly touching the floor
-            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            if (holding) yield return ArenaHolding(false); else yield return Arena(false);
+            Block(new Vector2(6f, 223f), new Vector2(1f, 5f));
+            yield return Shift(new Vector2(WallX - .3f, y));
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True);
+            Assert.That(player.Cling.Normal, Is.EqualTo(Vector2.left));
+        }
+
+        private float kickPeak;
+        // Presses Space (held, or let go in the same frame) and records the highest body center before she falls.
+        private IEnumerator KickAndTrackPeak(bool tap = false)
+        {
+            input.Command.JumpPressed = true; input.Command.JumpHeld = !tap; input.Command.JumpReleased = tap;
             yield return null;
-            input.Command.JumpPressed = true;   // mashed again before the drop happens
+            input.Command.JumpReleased = false;
+            kickPeak = float.NegativeInfinity;
+            for (int i = 0; i < 80; i++)
+            {
+                yield return Step;
+                kickPeak = Mathf.Max(kickPeak, PlayerCenter.y);
+                if (i > 2 && player.Motor.Velocity.y < 0f) break;
+            }
+        }
+
+        [UnityTest] public IEnumerator SpaceKicksOffTheWall()
+        {
+            yield return ClingToBareWall();
+            float start = PlayerCenter.y;
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
             yield return null; yield return Step;
             AssertReleased();
-            for (int i = 0; i < 40; i++)
+            Assert.That(player.Motor.Velocity.x, Is.EqualTo(-15f).Within(.01f), "kicked away from the wall at run speed");
+            Assert.That(player.Motor.Velocity.y, Is.GreaterThan(0f));
+            Assert.That(player.Facing, Is.EqualTo(-1f), "facing away from the wall");
+            float peak = PlayerCenter.y;
+            for (int i = 0; i < 80 && player.Motor.Velocity.y >= 0f; i++) { yield return Step; peak = Mathf.Max(peak, PlayerCenter.y); }
+            Assert.That(peak - start, Is.EqualTo(4f).Within(.15f), "a held jump's height");
+        }
+
+        [UnityTest] public IEnumerator ATappedWallJumpIsLow()
+        {
+            yield return ClingToBareWall();
+            float start = PlayerCenter.y;
+            yield return KickAndTrackPeak(tap: true);
+            Assert.That(player.Cling.IsClinging, Is.False);
+            Assert.That(kickPeak - start, Is.EqualTo(1f).Within(.15f), "a tapped jump's height");
+        }
+
+        [UnityTest] public IEnumerator TheKickHoldsItsSpeedThenAirControlReturns()
+        {
+            yield return ClingToBareWall();
+            input.Command.Move = Vector2.right;   // pushing back toward the wall throughout
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            yield return null;
+            int held = 0;
+            for (int i = 0; i < 20; i++)
             {
-                Assert.That(player.Motor.Velocity.y, Is.LessThan(.5f), "never jumps out of the cling");
+                yield return Step;
+                if (Mathf.Abs(player.Motor.Velocity.x + 15f) > .01f) break;
+                held++;
+                Assert.That(player.Facing, Is.EqualTo(-1f), "still facing away while the kick holds");
+            }
+            Assert.That(held, Is.InRange(7, 9), "0.15 s of 0.02 s steps");
+            Assert.That(player.IsWallKicking, Is.False);
+            Assert.That(player.Motor.Velocity.x, Is.GreaterThan(-14f), "air control turns her back toward the wall");
+            yield return null;
+            Assert.That(player.Facing, Is.EqualTo(1f), "then she faces where she pushes");
+        }
+
+        [UnityTest] public IEnumerator AWallJumpFromTheBottomOfTheWallStillJumps()
+        {
+            yield return ClingToBareWall(221.3f);   // as low as the wall goes, nearly touching the floor
+            float start = PlayerCenter.y;
+            yield return KickAndTrackPeak();
+            Assert.That(kickPeak - start, Is.GreaterThan(3.8f), "not swallowed by the floor below");
+        }
+
+        [UnityTest] public IEnumerator DownAndSpaceStillKicks()
+        {
+            yield return ClingToBareWall();
+            input.Command.Move = Vector2.down;
+            float start = PlayerCenter.y;
+            yield return KickAndTrackPeak();
+            Assert.That(player.Cling.IsClinging, Is.False);
+            Assert.That(kickPeak - start, Is.GreaterThan(3.5f), "there is no plain letting go of a wall");
+        }
+
+        [UnityTest] public IEnumerator MashingSpaceKicksOnce()
+        {
+            yield return ClingToBareWall();
+            float start = PlayerCenter.y;
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            yield return null;
+            input.Command.JumpPressed = true;   // mashed again
+            yield return KickAndTrackPeak();
+            Assert.That(kickPeak - start, Is.InRange(3.8f, 4.15f), "one jump's height, not two");
+            for (int i = 0; i < 40 && !player.IsGrounded; i++)
+            {
+                Assert.That(player.Motor.Velocity.y, Is.LessThan(.5f), "no second jump in the air");
                 yield return Step;
             }
-            Assert.That(player.IsGrounded, Is.True);
+        }
+
+        [UnityTest] public IEnumerator SpaceOnTheCeilingStillDrops()
+        {
+            yield return Arena(false);
+            Block(new Vector2(-4f, 226f), new Vector2(4f, .5f));
+            yield return Shift(new Vector2(-4f, CeilingY - .35f));
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True);
+            Assert.That(player.Cling.Normal, Is.EqualTo(Vector2.down));
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            yield return null; yield return Step;
+            AssertReleased();
+            Assert.That(player.IsWallKicking, Is.False);
+            for (int i = 0; i < 20; i++)
+            {
+                Assert.That(player.Motor.Velocity.y, Is.LessThan(.5f), "drops, never jumps");
+                yield return Step;
+            }
+        }
+
+        [UnityTest] public IEnumerator AHitDuringTheKickKnocksBack()
+        {
+            yield return ClingToBareWall();
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            yield return null; yield return Step;
+            Assert.That(player.IsWallKicking, Is.True);
+            Assert.That(health.ApplyDirectedDamage(1, Vector2.right), Is.EqualTo(1));
+            yield return Step;
+            Assert.That(player.IsWallKicking, Is.False, "the hit ends the kick");
+            float until = Time.realtimeSinceStartup + 1f;
+            while (player.Motor.Velocity.x <= 0f && Time.realtimeSinceStartup < until) yield return Step;
+            Assert.That(player.Motor.Velocity.x, Is.GreaterThan(0f), "pushed the way the hit came from, not the kick's way");
+        }
+
+        [UnityTest] public IEnumerator HoldingAnEnemyCanWallJump()
+        {
+            yield return ClingToBareWall(holding: true);
+            float start = PlayerCenter.y;
+            yield return KickAndTrackPeak();
+            Assert.That(player.Cling.IsClinging, Is.False);
+            Assert.That(player.Grab.IsHolding, Is.True, "still carrying it");
+            Assert.That(kickPeak - start, Is.GreaterThan(3.8f));
+        }
+
+        [UnityTest] public IEnumerator ASpacePressedWithTheTeleportDoesNotKick()
+        {
+            yield return Arena(false);
+            Block(new Vector2(6f, 223f), new Vector2(1f, 5f));
+            input.Command.JumpPressed = input.Command.JumpHeld = true;   // the same frame as the Shift onto the wall
+            yield return Shift(new Vector2(WallX - .3f, 223f));
+            input.Command.JumpHeld = false;
+            yield return Settle(10);
+            Assert.That(player.Cling.IsClinging, Is.True, "the press was for the floor, not the hang");
+            Assert.That(player.IsWallKicking, Is.False);
         }
 
         [UnityTest] public IEnumerator ClingStaysAfterAThrow()
