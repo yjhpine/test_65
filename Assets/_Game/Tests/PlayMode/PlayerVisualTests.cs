@@ -179,7 +179,8 @@ namespace ActionPlatformer.Tests
             visual.GetComponent<Animator>().GetCurrentAnimatorStateInfo(0).IsName(name);
 
         // 2026-12-01 (animation session): settling and starting bridges play once, then give way; moving cuts a settling
-        // one short straight into the run, stopping cuts the start, and landing while moving runs at once.
+        // one short straight into the run, stopping cuts the start, and landing while moving runs out of its own landing
+        // frame (12-02) into the run.
         [UnityTest] public IEnumerator SettleAndStartBridgesPlayOnceAndGiveWayToMovement()
         {
             var state = new State(); var visual = Visual(state);
@@ -216,8 +217,10 @@ namespace ActionPlatformer.Tests
             Assert.That(InAnimation(visual, "Fall"), Is.True, "a jump or fall cuts it");
             yield return RenderFrame();
             state.Velocity = new Vector2(5f, 0f); state.IsGrounded = true;
-            yield return RenderFrame();
-            Assert.That(InAnimation(visual, "Run"), Is.True, "landing while moving runs at once");
+            yield return null;
+            Assert.That(InAnimation(visual, "LandRun"), Is.True, "landing while moving");
+            yield return new WaitForSeconds(.1f); yield return null;
+            Assert.That(InAnimation(visual, "Run"), Is.True, "then runs");
         }
 
         // 2026-12-01: a ground attack that ends standing still gathers the legs and lowers the sword (it breaks up), with
@@ -227,11 +230,14 @@ namespace ActionPlatformer.Tests
             var state = new State(); var visual = Visual(state);
             yield return RenderFrame();
             uint version = 50;
+            // Ground swings show the combo's own swing (12-02): strike 1 the first, strike 2 the second.
+            int strike = 0;
             IEnumerator EndSwing(PlayerAttack kind, double startedAt, string pose, string settle)
             {
                 state.IsGrounded = true;
                 state.AttackPhase = PlayerAttackPhase.Recovery;
-                state.AttackPresentation = new PlayerAttackPresentation { Kind = kind, Strike = 2, Version = ++version,
+                strike = strike % 2 + 1;
+                state.AttackPresentation = new PlayerAttackPresentation { Kind = kind, Strike = strike, Version = ++version,
                     StartedAt = startedAt, PhaseProgress = .9f };
                 yield return RenderFrame();
                 Assert.That(InAnimation(visual, pose), Is.True, pose);
@@ -241,7 +247,7 @@ namespace ActionPlatformer.Tests
             }
             double now = Time.timeAsDouble;
             yield return EndSwing(PlayerAttack.Side, now, "Attack1", "ReturnIdle1");
-            yield return EndSwing(PlayerAttack.Side, now + .2, "Attack2", "ReturnIdle2");   // the next swing within 0.4 s alternates
+            yield return EndSwing(PlayerAttack.Side, now + .2, "Attack2", "ReturnIdle2");   // the combo's second swing
             yield return new WaitForSeconds(.35f); yield return null;
             Assert.That(InAnimation(visual, "Idle"), Is.True, "then idle");
             yield return EndSwing(PlayerAttack.Strong, Time.timeAsDouble, "Strike", "ReturnStrike");
@@ -259,6 +265,139 @@ namespace ActionPlatformer.Tests
             state.AttackPhase = PlayerAttackPhase.Ready;
             yield return null;
             Assert.That(InAnimation(visual, "Run"), Is.True, "ending while moving runs at once");
+        }
+
+        // 2026-12-02 (animation session, user: 1·2·3타 휘두르기): a quick 1-2-3 on the ground plays Attack1, Attack2 and the
+        // finisher's own spin (wind and turn in the windup, ring slash on the hit, no trail over it), which returns through
+        // its own return; the next combo opens on the first swing again.
+        [UnityTest] public IEnumerator TheGroundFinisherSpinsAndReturnsThroughItsOwnReturn()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            var slash = visual.EffectsRoot.Find("Basic attack slash").GetComponent<SpriteRenderer>();
+            double t = Time.timeAsDouble;
+            void Swing(int strike, PlayerAttackPhase phase, float progress, uint version, double at)
+            {
+                state.IsGrounded = true; state.AttackPhase = phase;
+                state.AttackPresentation = new PlayerAttackPresentation { Kind = PlayerAttack.Side, Strike = strike, Finisher = strike == 3,
+                    Version = version, StartedAt = at, PhaseProgress = progress };
+            }
+            Swing(1, PlayerAttackPhase.Active, .5f, 300, t); yield return RenderFrame();
+            Assert.That(InAnimation(visual, "Attack1"), Is.True);
+            Swing(2, PlayerAttackPhase.Active, .5f, 301, t + .2); yield return RenderFrame();
+            Assert.That(InAnimation(visual, "Attack2"), Is.True);
+            Swing(3, PlayerAttackPhase.Windup, .2f, 302, t + .4); yield return RenderFrame();
+            AssertFrame(visual, "Attack3", "hero_smear_ground3_01");
+            Swing(3, PlayerAttackPhase.Windup, .8f, 302, t + .4); yield return RenderFrame();
+            AssertFrame(visual, "Attack3", "hero_smear_ground3_02");
+            // The ring is an effect (12-02, like the first and second swings): the sprite holds its end pose from the hit.
+            Swing(3, PlayerAttackPhase.Active, .1f, 302, t + .4); yield return RenderFrame();
+            AssertFrame(visual, "Attack3", "hero_smear_ground3_05");
+            Assert.That(slash.enabled, Is.False, "no trail");
+            bool ring = false;
+            foreach (var renderer in visual.EffectsRoot.GetComponentsInChildren<SpriteRenderer>())
+                ring |= renderer.enabled && renderer.name.StartsWith("Ground arc") && renderer.sprite.name.StartsWith("hero-slash-ground3-arc-");
+            Assert.That(ring, Is.True, "the spin's ring");
+            Swing(3, PlayerAttackPhase.Active, .9f, 302, t + .4); yield return RenderFrame();
+            AssertFrame(visual, "Attack3", "hero_smear_ground3_05");
+            Swing(3, PlayerAttackPhase.Recovery, .5f, 302, t + .4); yield return RenderFrame();
+            AssertFrame(visual, "Attack3", "hero_smear_ground3_05");
+            state.AttackPhase = PlayerAttackPhase.Ready;
+            yield return null;
+            Assert.That(InAnimation(visual, "ReturnSpin"), Is.True, "its own return");
+            yield return new WaitForSeconds(.35f); yield return null;
+            Assert.That(InAnimation(visual, "Idle"), Is.True, "then idle");
+            // Within 0.4 s of the spin the next combo still opens on the first swing (the alternation starts over).
+            Swing(1, PlayerAttackPhase.Active, .5f, 303, t + .6); yield return RenderFrame();
+            Assert.That(InAnimation(visual, "Attack1"), Is.True, "a new combo opens on the first swing");
+            bool firstArc = false;
+            foreach (var renderer in visual.EffectsRoot.GetComponentsInChildren<SpriteRenderer>())
+                firstArc |= renderer.enabled && renderer.name.StartsWith("Ground arc") && renderer.sprite.name.StartsWith("hero-slash-ground1-arc-");
+            Assert.That(firstArc, Is.True, "and draws the first swing's crescent");
+        }
+
+        // 2026-12-02 (animation session): landing on the move runs out of the landing (one frame) into the run; the jump's
+        // pose topping out breaks into the fall through the apex; turning in the air turns through the front.
+        [UnityTest] public IEnumerator LandingOnTheMoveRunsOutOfTheLanding()
+        {
+            var state = new State { IsGrounded = false, Velocity = new Vector2(5f, -6f) }; var visual = Visual(state);
+            yield return RenderFrame();
+            Assert.That(InAnimation(visual, "Fall"), Is.True);
+            state.IsGrounded = true; state.Velocity = new Vector2(5f, 0f);
+            yield return null;
+            Assert.That(InAnimation(visual, "LandRun"), Is.True, "landing on the move");
+            yield return new WaitForSeconds(.1f); yield return null;
+            Assert.That(InAnimation(visual, "Run"), Is.True, "then the run");
+            state.IsGrounded = false; state.Velocity = new Vector2(5f, -6f);
+            yield return RenderFrame();
+            state.IsGrounded = true; state.Velocity = new Vector2(5f, 0f);
+            yield return null;
+            Assert.That(InAnimation(visual, "LandRun"), Is.True);
+            state.Velocity = Vector2.zero;
+            yield return null;
+            Assert.That(InAnimation(visual, "LandRun"), Is.False, "stopping cuts it");
+            state.IsGrounded = false; state.Velocity = new Vector2(0f, -6f);
+            yield return RenderFrame();
+            state.IsGrounded = true; state.Velocity = Vector2.zero;
+            yield return null;
+            Assert.That(InAnimation(visual, "LandIdle"), Is.True, "landing standing still keeps its own landing");
+        }
+
+        [UnityTest] public IEnumerator TheJumpTopsOutThroughTheApex()
+        {
+            var state = new State { IsGrounded = false, Velocity = new Vector2(0f, 8f) }; var visual = Visual(state);
+            yield return RenderFrame();
+            Assert.That(InAnimation(visual, "Jump"), Is.True);
+            state.Velocity = new Vector2(0f, -.5f);
+            yield return null;
+            Assert.That(InAnimation(visual, "JumpApex"), Is.True, "topping out");
+            yield return new WaitForSeconds(.16f); yield return null;
+            Assert.That(InAnimation(visual, "Fall"), Is.True, "then the fall");
+            // Landing cuts it.
+            state.Velocity = new Vector2(0f, 8f); yield return RenderFrame();
+            state.Velocity = new Vector2(0f, -.5f); yield return null;
+            Assert.That(InAnimation(visual, "JumpApex"), Is.True);
+            state.IsGrounded = true; state.Velocity = Vector2.zero;
+            yield return null;
+            Assert.That(InAnimation(visual, "LandIdle"), Is.True, "landing cuts the apex");
+            // A fall that never rose has no apex.
+            state.IsGrounded = false; state.Velocity = new Vector2(0f, -3f);
+            yield return RenderFrame();
+            Assert.That(InAnimation(visual, "JumpApex"), Is.False);
+        }
+
+        [UnityTest] public IEnumerator TurningInTheAirPlaysTheAirTurn()
+        {
+            var state = new State { IsGrounded = false, Velocity = new Vector2(0f, -3f) }; var visual = Visual(state);
+            var sprite = visual.GetComponent<SpriteRenderer>();
+            var animator = visual.GetComponent<Animator>();
+            yield return RenderFrame();
+            state.Facing = -1f;
+            yield return null;
+            Assert.That(InAnimation(visual, "AirTurn"), Is.True, "turning in the air");
+            Assert.That(sprite.flipX, Is.True, "with the new facing's flip");
+            yield return new WaitForSeconds(.12f); yield return null;
+            Assert.That(InAnimation(visual, "Fall"), Is.True, "then the fall");
+            state.Facing = 1f;
+            yield return null;
+            yield return new WaitForSeconds(.04f);
+            state.Facing = -1f;
+            yield return null;
+            Assert.That(InAnimation(visual, "AirTurn"), Is.True);
+            Assert.That(animator.GetCurrentAnimatorStateInfo(0).normalizedTime, Is.LessThan(.5f), "turning back restarts it");
+            state.IsGrounded = true; state.Velocity = Vector2.zero;
+            yield return null;
+            Assert.That(InAnimation(visual, "LandIdle"), Is.True, "landing cuts it");
+            state.IsGrounded = false; state.Velocity = new Vector2(0f, -3f);
+            yield return RenderFrame();
+            state.Facing = 1f;
+            state.GlitchPresentation = new PlayerGlitchPresentation { Version = state.GlitchPresentation.Version + 1 };
+            yield return null;
+            Assert.That(InAnimation(visual, "AirTurn"), Is.False, "a glitch's arrival facing is no turn");
+            Attack(state, PlayerAttack.Air, 1, true, PlayerAttackPhase.Windup);
+            state.Facing = -1f;
+            yield return null;
+            Assert.That(InAnimation(visual, "AirTurn"), Is.False, "an attack's facing is no turn");
         }
 
         // 2026-12-01: a fresh combo's first ground swing opens with an entry bridge from idle or the run, only in the first
@@ -624,15 +763,77 @@ namespace ActionPlatformer.Tests
             Assert.That(strong.enabled, Is.False, "gone after its frames");
         }
 
+        // 2026-12-02 (animation session, user: 강타처럼, 절반 크기): the ground combo's first and second swings draw their
+        // crescent like the strong strike (from the end of the windup, where she stood, facing as she faced, played out
+        // there past the swing), at half its size; their sprites hold the windup frame, then the end pose. No trail.
+        [UnityTest] public IEnumerator GroundSwingsDrawTheirCrescentInsteadOfATrail()
+        {
+            var state = new State(); var visual = Visual(state, new Vector3(3f, 0f, 0f));
+            yield return RenderFrame();
+            var slash = visual.EffectsRoot.Find("Basic attack slash").GetComponent<SpriteRenderer>();
+            var arcs = new[] { visual.EffectsRoot.Find("Ground arc 0").GetComponent<SpriteRenderer>(),
+                visual.EffectsRoot.Find("Ground arc 1").GetComponent<SpriteRenderer>() };
+            int Showing() => (arcs[0].enabled ? 1 : 0) + (arcs[1].enabled ? 1 : 0);
+            SpriteRenderer Drawing(string swing) => System.Array.Find(arcs, a => a.enabled && a.sprite.name.StartsWith("hero-slash-" + swing + "-arc-"));
+            double t = Time.timeAsDouble - 1;   // past the entry bridge's 40 ms
+            void Swing(int strike, PlayerAttackPhase phase, float progress, uint version, double at)
+            {
+                state.IsGrounded = true; state.AttackPhase = phase;
+                state.AttackPresentation = new PlayerAttackPresentation { Kind = PlayerAttack.Side, Strike = strike, Finisher = strike == 3,
+                    Version = version, StartedAt = at, PhaseProgress = progress };
+            }
+            state.Facing = -1f;
+            Swing(1, PlayerAttackPhase.Windup, .5f, 500, t);
+            yield return RenderFrame();
+            AssertFrame(visual, "Attack1", "hero_smear_ground1_01");
+            Assert.That(Showing(), Is.Zero, "nothing while she winds up");
+            Swing(1, PlayerAttackPhase.Active, .3f, 500, t);
+            yield return RenderFrame();
+            AssertFrame(visual, "Attack1", "hero_smear_ground1_04");
+            var first = Drawing("ground1");
+            Assert.That(first, Is.Not.Null, "the first swing's crescent");
+            Assert.That(first.flipX, Is.True, "faces the way she struck");
+            Assert.That(Vector2.Distance(first.transform.position, visual.transform.position), Is.LessThan(.001f), "on her pivot");
+            Assert.That(first.transform.lossyScale.x, Is.EqualTo(1f).Within(1e-4f), "drawn at its own pixel size");
+            Assert.That(first.sprite.pixelsPerUnit, Is.EqualTo(48f));
+            Assert.That(slash.enabled, Is.False, "no trail over it");
+            Vector2 cut = first.transform.position;
+            visual.transform.parent.position += Vector3.right * .45f;   // the next swing steps forward
+            Swing(2, PlayerAttackPhase.Active, .3f, 501, t + .2);
+            yield return RenderFrame();
+            AssertFrame(visual, "Attack2", "hero_smear_ground2_04");
+            var second = Drawing("ground2");
+            Assert.That(second, Is.Not.Null, "the second swing's crescent");
+            Assert.That(first.enabled && first.sprite.name.StartsWith("hero-slash-ground1-arc-"), Is.True, "the first plays on");
+            Assert.That(Vector2.Distance(first.transform.position, cut), Is.LessThan(.001f), "where it was cut");
+            Assert.That(slash.enabled, Is.False);
+            Swing(3, PlayerAttackPhase.Active, .3f, 502, t + .4);
+            yield return RenderFrame();
+            Assert.That(Drawing("ground3"), Is.Not.Null, "the finisher's spin draws its ring");
+            Assert.That(slash.enabled, Is.False);
+            state.AttackPhase = PlayerAttackPhase.Ready;
+            yield return new WaitForSeconds(Profile.GroundArcFrames(0).Length / Profile.GroundArcFps + .1f);
+            yield return RenderFrame();
+            Assert.That(Showing(), Is.Zero, "gone after their frames");
+            // A hit clears a running crescent.
+            Swing(1, PlayerAttackPhase.Active, .3f, 503, t + 5);
+            yield return RenderFrame();
+            Assert.That(Showing(), Is.EqualTo(1));
+            state.AttackPhase = PlayerAttackPhase.Ready;
+            state.ReactionPresentation = new PlayerReactionPresentation { Kind = PlayerReaction.Hit, Version = 7 };
+            yield return RenderFrame();
+            Assert.That(Showing(), Is.Zero, "a hit clears it");
+        }
+
         // Every slash traces the hero's own sword trail (2026-11-30): nothing while the blade is drawn back, the whole arc
-        // with the hit, its tail in recovery.
+        // with the hit, its tail in recovery. The ground combo draws its crescent instead (above).
         [UnityTest] public IEnumerator BasicSlashFollowsAttackTimingDirectionAndInterruptions()
         {
             var state = new State(); var visual = Visual(state);
             yield return RenderFrame();
             var slash = visual.EffectsRoot.Find("Basic attack slash").GetComponent<SpriteRenderer>();
             foreach (float facing in new[] { -1f, 1f })
-            foreach (var kind in new[] { PlayerAttack.Side, PlayerAttack.Air })
+            foreach (var kind in new[] { PlayerAttack.Air })
             for (int strike = 1; strike <= 3; strike++)
             {
                 state.Facing = facing;
@@ -661,7 +862,7 @@ namespace ActionPlatformer.Tests
             }
             // A quick second swing plays the Attack2 art and traces its trail; the finisher takes the heavier cut of the
             // trail its art draws.
-            foreach (var kind in new[] { PlayerAttack.Side, PlayerAttack.Air })
+            foreach (var kind in new[] { PlayerAttack.Air })
             {
                 string prefix = "hero-slash-" + (kind == PlayerAttack.Air ? "air" : "ground");
                 bool airborne = kind == PlayerAttack.Air;
@@ -703,7 +904,7 @@ namespace ActionPlatformer.Tests
                 state.AttackPhase = PlayerAttackPhase.Ready;
                 yield return RenderFrame(); Assert.That(slash.enabled, Is.False);
             }
-            Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Active);
+            Attack(state, PlayerAttack.Air, 1, true, PlayerAttackPhase.Active);
             yield return RenderFrame(); Assert.That(slash.enabled, Is.True);
             state.ReactionPresentation = new PlayerReactionPresentation { Kind = PlayerReaction.Hit, Version = 1 };
             yield return RenderFrame(); Assert.That(slash.enabled, Is.False);
@@ -845,12 +1046,14 @@ namespace ActionPlatformer.Tests
             yield return RenderFrame();
             for (int strike = 1; strike <= 3; strike++)
             {
+                // Ground swings show the combo's own swing (12-02): strike 2 the second, the others (not finishers) the first.
+                string pose = strike == 2 ? "Attack2" : "Attack1", art = strike == 2 ? "hero_smear_ground2_0" : "hero_smear_ground1_0";
                 Attack(state, PlayerAttack.Side, strike, false, PlayerAttackPhase.Windup);
-                yield return RenderFrame(); AssertFrame(visual, "Attack1", "hero_smear_ground1_01");
+                yield return RenderFrame(); AssertFrame(visual, pose, art + "1");
                 Attack(state, PlayerAttack.Side, strike, false, PlayerAttackPhase.Active);
-                yield return RenderFrame(); AssertFrame(visual, "Attack1", "hero_smear_ground1_01");
+                yield return RenderFrame(); AssertFrame(visual, pose, art + "1");
                 Attack(state, PlayerAttack.Side, strike, false, PlayerAttackPhase.Recovery, .99f);
-                yield return RenderFrame(); AssertFrame(visual, "Attack1", "hero_smear_ground1_04");
+                yield return RenderFrame(); AssertFrame(visual, pose, art + "4");
                 state.Velocity = new Vector2(8f, -4f);
                 Attack(state, PlayerAttack.Air, strike, true, PlayerAttackPhase.Windup);
                 yield return RenderFrame(); AssertFrame(visual, "AirAttack1", "hero_smear_air1_01");
@@ -957,10 +1160,10 @@ namespace ActionPlatformer.Tests
         {
             var state = new State(); var visual = Visual(state);
             state.AttackPhase = PlayerAttackPhase.Active;
-            state.AttackPresentation = new PlayerAttackPresentation { Kind = PlayerAttack.Side, Version = 1, StartedAt = 10 };
+            state.AttackPresentation = new PlayerAttackPresentation { Kind = PlayerAttack.Side, Strike = 1, Version = 1, StartedAt = 10 };
             yield return RenderFrame(); AssertFrame(visual, "Attack1", "hero_smear_ground1_01");
             state.GlitchPresentation = new PlayerGlitchPresentation { Version = 1, From = Vector2.left, To = Vector2.right };
-            state.AttackPresentation = new PlayerAttackPresentation { Kind = PlayerAttack.Side, Version = 2, StartedAt = 10.2 };
+            state.AttackPresentation = new PlayerAttackPresentation { Kind = PlayerAttack.Side, Strike = 2, Version = 2, StartedAt = 10.2 };
             yield return RenderFrame(); AssertFrame(visual, "Attack2", "hero_smear_ground2_01");
             Assert.That(visual.EffectsRoot.Find("Basic attack slash").GetComponent<SpriteRenderer>().flipY, Is.False,
                 "Combo VFX uses authored strike directions independently of animation A/B.");
@@ -969,7 +1172,7 @@ namespace ActionPlatformer.Tests
             yield return RenderFrame(); Assert.That(visual.GetComponent<Animator>().GetCurrentAnimatorStateInfo(0).IsName("Hit"), Is.True);
             Assert.That(Quaternion.Angle(visual.transform.localRotation, Quaternion.identity), Is.LessThan(.01f), "Hits never tilt the player.");
             visual.SetReducedMotion(true); yield return RenderFrame();
-            state.AttackPresentation = new PlayerAttackPresentation { Kind = PlayerAttack.Side, Version = 3, StartedAt = 10.3 };
+            state.AttackPresentation = new PlayerAttackPresentation { Kind = PlayerAttack.Side, Strike = 1, Version = 3, StartedAt = 10.3 };
             yield return RenderFrame(); AssertFrame(visual, "Attack1", "hero_smear_ground1_01");
             var properties = new MaterialPropertyBlock(); visual.GetComponent<SpriteRenderer>().GetPropertyBlock(properties);
             Assert.That(properties.GetFloat("_OutlineWidth"), Is.GreaterThan(0), "Reduced motion preserves the damage outline.");

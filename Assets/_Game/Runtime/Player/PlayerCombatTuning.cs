@@ -57,6 +57,28 @@ namespace ActionPlatformer.Player
         [SerializeField, Min(0f)] private float strongStepDistance = .75f;
         [Tooltip("Seconds the strong strike's step takes. 0 = the strike's windup + active time.")]
         [SerializeField, Min(0f)] private float strongStepTime;
+        // Ground swing reach (2026-12-02, user: 공격 범위도 검기에 맞게, then 빨강(상자)은 지워줘): each ground swing strikes
+        // the monsters inside the slash it draws (hero-slash-ground1/2/3-arc), and no box: the outer ellipse of the crescent,
+        // over the angles it sweeps, like the strong strike's crescent. Body-centre relative, facing right (mirrored with the facing);
+        // angles from +x, counterclockwise, the sweep from `from` down to `to`. The finisher's spin is a full ring.
+        [System.Serializable]
+        public struct SwingSweep
+        {
+            public Vector2 center;
+            public Vector2 radii;
+            public float from;
+            public float to;
+            public bool On => radii.x > 0f && radii.y > 0f;
+        }
+        [Header("Ground swing reach: the drawn slash (radii 0 turns one off)")]
+        [Tooltip("Off: the ground swings strike their box instead of their drawn slash (tests pin the old reach this way).")]
+        [SerializeField] private bool swingSweeps = true;
+        [Tooltip("First swing: the crescent from over her head down her front (ground1 arc).")]
+        [SerializeField] private SwingSweep firstSwingSweep = new SwingSweep { center = new Vector2(.177f, .283f), radii = new Vector2(2.667f, 1.173f), from = 122f, to = -95f };
+        [Tooltip("Second swing: the crescent from low behind her, under and up her front (ground2 arc).")]
+        [SerializeField] private SwingSweep secondSwingSweep = new SwingSweep { center = new Vector2(.177f, .033f), radii = new Vector2(2.667f, 1.173f), from = 95f, to = -122f };
+        [Tooltip("The finisher's spin: the whole ring round her at hip height (ground3 arc), behind her too.")]
+        [SerializeField] private SwingSweep spinSweep = new SwingSweep { center = new Vector2(.021f, -.092f), radii = new Vector2(3.333f, .667f), from = 180f, to = -180f };
         [SerializeField, Min(0f)] private float emergenceSpeed = 10f;
         [SerializeField, Min(0.01f)] private float forcedDuration = 0.35f;
         [SerializeField, Min(0f)] private float hitStun = 0.25f;
@@ -146,6 +168,13 @@ namespace ActionPlatformer.Player
         public float SideStepTime => sideStepTime;
         public float StrongStepDistance => strongStepDistance;
         public float StrongStepTime => strongStepTime;
+        // The drawn slash a ground swing also strikes (null: none): the finisher's spin, else the first or second swing.
+        public SwingSweep? SweepFor(int strike, bool finisher)
+        {
+            if (!swingSweeps) return null;
+            var sweep = finisher ? spinSweep : strike > 0 && strike % 2 == 0 ? secondSwingSweep : firstSwingSweep;
+            return sweep.On ? sweep : (SwingSweep?)null;
+        }
         public float EmergenceSpeed => emergenceSpeed;
         public float ForcedDuration => forcedDuration;
         public float HitStun => hitStun;
@@ -196,6 +225,7 @@ namespace ActionPlatformer.Player
             NonNegative(damageInvulnerability) && NonNegative(damageKnockbackSpeed) && NonNegative(damageKnockbackDuration) &&
             NonNegative(damageKnockbackLift) && NonNegative(lightHitGlitchDelay) &&
             NonNegative(sideStepDistance) && NonNegative(sideStepTime) && NonNegative(strongStepDistance) && NonNegative(strongStepTime) &&
+            ValidSweep(firstSwingSweep) && ValidSweep(secondSwingSweep) && ValidSweep(spinSweep) &&
             NonNegative(recoilSpeed) && NonNegative(recoilDuration) && NonNegative(finisherRecoilSpeed) &&
             NonNegative(finisherRecoilDuration) && NonNegative(airRecoilMultiplier) && airRecoilMultiplier <= 1f &&
             NonNegative(hitStopDuration) && NonNegative(heavyHitStopDuration) && NonNegative(slamHitStopDuration) &&
@@ -210,5 +240,7 @@ namespace ActionPlatformer.Player
             NonNegative(damageVignetteOpacity) && damageVignetteOpacity <= 1f && NonNegative(damageScreenDuration);
         private static bool Positive(float value) => value > 0f && !float.IsInfinity(value);
         private static bool NonNegative(float value) => value >= 0f && !float.IsInfinity(value);
+        private static bool ValidSweep(SwingSweep sweep) => NonNegative(sweep.radii.x) && NonNegative(sweep.radii.y) &&
+            sweep.from >= sweep.to && !float.IsInfinity(sweep.center.x) && !float.IsInfinity(sweep.center.y);
     }
 }

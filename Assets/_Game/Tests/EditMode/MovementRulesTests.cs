@@ -83,6 +83,10 @@ namespace ActionPlatformer.Tests
         {
             float velocity = MovementMath.JumpSpeed(3.2f, 32f);
             Assert.That(velocity * velocity / (2f * 32f), Is.EqualTo(3.2f).Within(0.0001f));
+            // The player's take-off speed comes from the jump targets (JumpArc), not from one gravity.
+            var tuning = ScriptableObject.CreateInstance<PlayerTuning>();
+            try { Assert.That(tuning.JumpSpeed, Is.EqualTo(tuning.Jump.TakeoffSpeed)); }
+            finally { Object.DestroyImmediate(tuning); }
         }
         [Test] public void GroundBrakingStopsFasterThanAirCoasting()
         {

@@ -1264,3 +1264,12 @@ MovementLab Play Mode에서 IPlayerInputSource를 통한 입력으로 추가 확
 - 최종 전체 실행(배치 모드): EditMode 165/165, PlayMode 698/704. 실패 6개는 기존 배치 실패(BossPattern 돌진·근접, Cutscene 2, OutGameFlow 2)다. 잡은 채 순간이동·방어막 해제·계획 A와 같은 작업 트리의 결과다. 결과 `Library/PrototypeValidation/ShieldPlan/hz-final-*.xml`.
 - 배치 실행이 바꾼 `ProjectSettings.asset`·`EditorBuildSettings.asset`은 Git으로 되돌렸다. 일회용 에셋 스크립트(`Assets/TempTools`)는 지웠다.
 - 하지 않은 확인: 화면(빗금·보라 점선·방해탄·봉투·차오르는 원)의 실제 모습 캡처, EnemyTest·TuningLab 손 플레이, 빌드.
+
+## 2026-12-02 — 점프 조작 기준
+
+- 테스트 먼저: `JumpArcTests`(EditMode 5) 기획서 값 계산, `PlayerCourseTests` 새 9개(실제 점프 측정). 열린 Editor에서 실행.
+- 전체 실행: EditMode 177/177, PlayMode 741/742. 실패 1개 `PlayerGlitchCombatTests.AirSwingWithoutHoverJumpReleaseCutsRise…`는 옛 규칙(점프가 아닌 위 속도에서도 떼면 즉시 45%로 자름)을 보던 테스트라 진짜 점프 + 뗀 뒤 감속으로 고쳤고, 클래스 재실행 150/150. 결과 `Library/PrototypeValidation/JumpSpec/editmode-full.xml`·`playmode-full-1.xml`.
+- 코요테 테스트(`CoyoteTimeExpiresBeforeALateAirbornePress`)는 낙하가 빨라져 늦은 입력 전에 바닥에 닿아 버퍼 점프가 되던 것이라 시험 발판을 2 올렸다(규칙은 그대로).
+- TuningLab 캡처(0.25배, x 64~80): 달리며 끝까지 3.993·착지 10.20, 톡 0.993. 0.1초 뗌은 캡처 스크립트 실행 순서 때문에 한 단계 늦게 떼져 2.673(0.12초 뗌 값)이었다 — 정확한 0.1초 값은 테스트(2.445)로 확인. `jump.gif`·`strip.png`.
+- 하지 않은 확인: 손으로 해 보는 조작감, CoreLoopStage 플레이(발판 다수가 4칸 넘음, 사용자 결정으로 제외), 빌드.
+

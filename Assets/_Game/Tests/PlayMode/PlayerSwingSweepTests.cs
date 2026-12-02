@@ -1,0 +1,182 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Collections.Generic;
+using ActionPlatformer.Flow;
+using ActionPlatformer.Player;
+using ActionPlatformer.Units.Features;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace ActionPlatformer.Tests
+{
+    // 2026-12-02 (user: 공격 범위도 검기에 맞게, then 빨강(상자)은 지워줘): each ground swing strikes the monsters inside the
+    // slash it draws and no box: the first and second swing's crescents (ahead, a little past the old box), the finisher
+    // spin's ring (all round her at hip height, behind her too, knocking them away from her).
+    public sealed class PlayerSwingSweepTests
+    {
+        private const float FloorY = 400f;
+        private readonly List<Object> created = new List<Object>();
+        private PlayerUnit player;
+        private PlayerCombatTuning tuning;
+        private Driver input;
+        private static readonly WaitForFixedUpdate Step = new WaitForFixedUpdate();
+
+        private sealed class Driver : IPlayerInputSource
+        {
+            public PlayerCommand Command;
+            public PlayerCommand Sample()
+            {
+                var result = Command;
+                Command.AttackPressed = Command.GlitchPressed = Command.JumpPressed = false;
+                return result;
+            }
+        }
+
+        private void Setup(bool sweeps, int comboLength = 3)
+        {
+            var floor = new GameObject("Sweep floor"); created.Add(floor);
+            floor.transform.position = new Vector2(0f, FloorY);
+            floor.AddComponent<BoxCollider2D>().size = new Vector2(40f, 1f);
+            tuning = Object.Instantiate(AssetDatabase.LoadAssetAtPath<PlayerCombatTuning>("Assets/_Game/Data/PlayerCombatTuning.asset"));
+            created.Add(tuning);
+            var data = new SerializedObject(tuning);
+            // Standing still, so the reach is measured from where she stands.
+            data.FindProperty("sideStepDistance").floatValue = 0f;
+            data.FindProperty("swingSweeps").boolValue = sweeps;
+            data.FindProperty("comboLength").intValue = comboLength;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            var parent = new GameObject("Sweep setup"); parent.SetActive(false); created.Add(parent);
+            var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab"),
+                new Vector3(0f, FloorY + 1.32f, 0f), Quaternion.identity, parent.transform);
+            player = go.GetComponent<PlayerUnit>();
+            var unit = new SerializedObject(player); unit.FindProperty("combatTuning").objectReferenceValue = tuning; unit.ApplyModifiedPropertiesWithoutUndo();
+            input = new Driver();
+            var cameraGo = new GameObject("Sweep camera"); created.Add(cameraGo);
+            var camera = cameraGo.AddComponent<Camera>(); camera.orthographic = true; camera.orthographicSize = 8;
+            camera.transform.position = new Vector3(0f, FloorY + 1f, -10f); camera.enabled = false;
+            parent.SetActive(true);
+            player.SetInputSource(input);
+            player.SetAimCamera(camera);
+        }
+
+        [TearDown] public void Cleanup()
+        {
+            var manager = GameManager.Existing; if (manager != null && manager.IsPaused) manager.Resume();
+            for (int i = created.Count - 1; i >= 0; i--) if (created[i] != null) Object.DestroyImmediate(created[i]);
+            created.Clear();
+        }
+
+        // A training dummy whose near edge is `edge` from her body centre, ahead (+) or behind (-).
+        private UnitHealth Dummy(float edge)
+        {
+            var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/TrainingDummy.prefab"));
+            created.Add(go);
+            var box = go.GetComponent<BoxCollider2D>();
+            float x = player.transform.position.x + edge + Mathf.Sign(edge) * box.size.x * .5f - box.offset.x;
+            go.transform.position = new Vector3(x, FloorY + .5f + box.size.y * .5f - box.offset.y + .01f, 0f);
+            Physics2D.SyncTransforms();
+            return go.GetComponent<UnitHealth>();
+        }
+
+        private IEnumerator Settle() { yield return null; for (int i = 0; i < 6; i++) yield return Step; }
+
+        // A quick click: the slash goes on the release; then the swing runs to its end.
+        private IEnumerator Swing()
+        {
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            yield return null;
+            input.Command.AttackHeld = false;
+            float until = Time.realtimeSinceStartup + 1f;
+            while (!player.Combat.IsAttacking && Time.realtimeSinceStartup < until) yield return Step;
+            Assert.That(player.Combat.IsAttacking, Is.True, "the click swings");
+            until = Time.realtimeSinceStartup + 3f;
+            while (player.Combat.IsAttacking && Time.realtimeSinceStartup < until) yield return Step;
+        }
+
+        [Test] public void TheLiveTuningCarriesTheDrawnSlashes()
+        {
+            var live = AssetDatabase.LoadAssetAtPath<PlayerCombatTuning>("Assets/_Game/Data/PlayerCombatTuning.asset");
+            var first = live.SweepFor(1, false).Value; var second = live.SweepFor(2, false).Value; var spin = live.SweepFor(3, true).Value;
+            // Sprite px / 24 from the hero's pivot, which sits 0.033 above her body centre.
+            Assert.That(first.radii.x, Is.EqualTo(64f / 24f).Within(.01f)); Assert.That(first.radii.y, Is.EqualTo(64f * .44f / 24f).Within(.01f));
+            Assert.That(first.from, Is.EqualTo(122f)); Assert.That(first.to, Is.EqualTo(-95f));
+            Assert.That(second.center.y, Is.EqualTo(.033f).Within(.01f)); Assert.That(second.from, Is.EqualTo(95f)); Assert.That(second.to, Is.EqualTo(-122f));
+            Assert.That(spin.radii.x, Is.EqualTo(80f / 24f).Within(.01f)); Assert.That(spin.radii.y, Is.EqualTo(80f * .2f / 24f).Within(.01f));
+            Assert.That(spin.from - spin.to, Is.EqualTo(360f), "the whole ring");
+            Assert.That(live.SweepFor(4, false).Value.from, Is.EqualTo(95f), "even strikes past the third use the second's");
+        }
+
+        // Just past the box's end (2.725 from her centre: half her width + reach 2.4), still inside the first crescent.
+        [UnityTest] public IEnumerator TheFirstSwingReachesAsFarAsItsCrescent([Values(true, false)] bool sweeps)
+        {
+            Setup(sweeps);
+            var dummy = Dummy(2.78f);
+            yield return Settle();
+            uint before = dummy.DamageVersion;
+            yield return Swing();
+            Assert.That(dummy.DamageVersion != before, Is.EqualTo(sweeps), sweeps ? "the crescent reaches it" : "the box alone does not");
+        }
+
+        // Behind her at hip height: the first and second crescents sweep her front, the finisher's ring goes all round.
+        [UnityTest] public IEnumerator TheSpinStrikesBehindHerAndKnocksAway()
+        {
+            Setup(true);
+            var behind = Dummy(-2.4f);
+            var body = behind.GetComponent<Rigidbody2D>();
+            yield return Settle();
+            uint before = behind.DamageVersion;
+            yield return Swing();
+            yield return Swing();
+            Assert.That(behind.DamageVersion, Is.EqualTo(before), "the first and second swings cut ahead");
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            yield return null;
+            input.Command.AttackHeld = false;
+            float until = Time.realtimeSinceStartup + 2f;
+            while (behind.DamageVersion == before && Time.realtimeSinceStartup < until) yield return Step;
+            Assert.That(player.Combat.Strike, Is.EqualTo(3));
+            Assert.That(behind.DamageVersion, Is.Not.EqualTo(before), "the ring strikes behind her");
+            yield return Step;
+            Assert.That(body.linearVelocity.x, Is.LessThan(-.5f), "knocked away from her, not through her");
+        }
+
+        // The old box is gone (user: 빨강은 지워줘): every swing a spin (a one-hit combo), a monster ahead inside the old box
+        // but above the ring is not struck, while one behind her on the ground is.
+        [UnityTest] public IEnumerator TheSpinStrikesItsRingAndNotTheOldBox()
+        {
+            Setup(true, 1);
+            var high = Dummy(1f);
+            high.GetComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
+            // Its feet 0.7 above her body centre: inside the old box (up to 1.6), over the ring (up to 0.58), under her head
+            // (0.8), so the swing stays a side swing and not a lift at it.
+            high.transform.position += Vector3.up * 1.5f;
+            var behind = Dummy(-1f);
+            Physics2D.SyncTransforms();
+            yield return Settle();
+            uint highBefore = high.DamageVersion, behindBefore = behind.DamageVersion;
+            yield return Swing();
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Side));
+            Assert.That(behind.DamageVersion, Is.Not.EqualTo(behindBefore), "the ring strikes behind her");
+            Assert.That(high.DamageVersion, Is.EqualTo(highBefore), "nothing struck by the old box");
+        }
+
+        // Out of the ring's height (above her head) nothing behind her is struck. Far enough back that it is no lift's
+        // target (a monster more above her than beside her turns the swing into a lift).
+        [UnityTest] public IEnumerator TheRingStaysAtHipHeight()
+        {
+            Setup(true);
+            var high = Dummy(-2.6f);
+            high.GetComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
+            high.transform.position += Vector3.up * 2.2f;
+            Physics2D.SyncTransforms();
+            yield return Settle();
+            uint before = high.DamageVersion;
+            for (int i = 0; i < 3; i++) yield return Swing();
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Side), "ordinary swings, not a lift at it");
+            Assert.That(high.DamageVersion, Is.EqualTo(before));
+        }
+    }
+}
+#endif

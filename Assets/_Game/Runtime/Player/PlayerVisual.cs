@@ -130,6 +130,14 @@ namespace ActionPlatformer.Player
         // An air swing that ends on the ground lands into its own return (2026-12-02, animation session).
         private static readonly int ReturnAir1 = Animator.StringToHash("Base Layer.ReturnAir1");
         private static readonly int ReturnAir2 = Animator.StringToHash("Base Layer.ReturnAir2");
+        // The ground combo's finisher spin (Attack3, 2026-12-02, animation session) has its own return; landing while
+        // moving runs out of the landing, the jump's apex breaks into the fall, and turning in the air turns through the
+        // front like the ground turns (played with the new facing's flip).
+        private static readonly int ReturnSpin = Animator.StringToHash("Base Layer.ReturnSpin");
+        private static readonly int LandRun = Animator.StringToHash("Base Layer.LandRun");
+        private static readonly int JumpApex = Animator.StringToHash("Base Layer.JumpApex");
+        private static readonly int AirTurn = Animator.StringToHash("Base Layer.AirTurn");
+        private bool wasRising;
         private float lastFacing;
         // Picking up (once), holding (loop) and throwing (once) an enemy (2026-12-01 night, animation session).
         private static readonly int GrabPose = Animator.StringToHash("Base Layer.Grab");
@@ -242,7 +250,7 @@ namespace ActionPlatformer.Player
             if (actions != null && actions.AttackPhase != PlayerAttackPhase.Ready && attack.Version != alternationVersion)
             {
                 alternationVersion = attack.Version;
-                alternation.Begin(attack.Kind, attack.StartedAt);
+                alternation.Begin(attack.Kind, attack.StartedAt, SpinFinisher(attack));
             }
             spriteRenderer.enabled = !underground;
             if (underground)
@@ -263,6 +271,7 @@ namespace ActionPlatformer.Player
             animator.SetBool(Rising, velocity.y > 0.1f);
             UpdateAttackAnimation(underground, moving, velocity.y > 0.1f);
             wasGrounded = motionState.IsGrounded || underground;   // coming up from underground is not a landing
+            wasRising = velocity.y > 0.1f && !motionState.IsGrounded && !underground;
             wasMoving = moving;
             lastFacing = actions != null ? Mathf.Sign(actions.Facing) : 0f;
             // Apply the selected sprite in this display frame, including during a global hit stop.
@@ -365,7 +374,7 @@ namespace ActionPlatformer.Player
                 observedGlitch=actions.GlitchPresentation.Version;
                 effects?.PlayGlitch(effectOwner,actions.GlitchPresentation);
             }
-            effects?.SubmitAttack(effectOwner,actions,alternation.Variant,
+            effects?.SubmitAttack(effectOwner,actions,SwingVariant(actions?.AttackPresentation ?? default),
                 reaction.Kind==PlayerReaction.Die || (hurt && !newAttack));
         }
 
@@ -444,7 +453,8 @@ namespace ActionPlatformer.Player
                     currentAction = BackJog;
                     return;
                 }
-                int settle = LocomotionBridge(moving, motionState.IsGrounded && !underground, IsAttackState(currentAction) ? currentAction : 0);
+                int settle = LocomotionBridge(moving, motionState.IsGrounded && !underground, rising,
+                    IsAttackState(currentAction) ? currentAction : 0);
                 if (settle != 0)
                 {
                     animator.SetBool(ActionOverride, true);
@@ -478,7 +488,7 @@ namespace ActionPlatformer.Player
                 previousAttackVersion = attack.Version;
                 return;
             }
-            int strike = alternation.Variant;
+            int strike = SwingVariant(attack);
             // The strong strike has its own pose (windup, then the end pose held), whichever way it throws. Without that
             // state it reuses the side swing, or the lift when thrown upward.
             if (attack.Kind == PlayerAttack.Strong && animator.HasState(0, Strike))
@@ -498,7 +508,8 @@ namespace ActionPlatformer.Player
                 : attack.Kind == PlayerAttack.Lift ? Lift : attack.Kind == PlayerAttack.Emergence ? Emergence
                 : attack.Kind == PlayerAttack.Air ? AirAttacks[strike] : GroundAttacks[strike];
             // Clips place their impact at 0.35 and recovery at 0.6. Combat owns all real timing.
-            float progress = phase == PlayerAttackPhase.Windup ? 0.35f
+            // The finisher spin winds up through two keys (wind, then turning to the front) inside the windup.
+            float progress = phase == PlayerAttackPhase.Windup ? (state == GroundAttacks[2] ? Mathf.Lerp(0f, .34f, attack.PhaseProgress) : 0.35f)
                 : phase == PlayerAttackPhase.Active ? Mathf.Lerp(0.35f, 0.6f, attack.PhaseProgress)
                 : Mathf.Lerp(0.6f, 0.999f, attack.PhaseProgress);
             if (attack.Kind == PlayerAttack.Slam && phase == PlayerAttackPhase.Active)
@@ -516,7 +527,7 @@ namespace ActionPlatformer.Player
         // on starting to run from idle and on turning round on the ground. A glitch ends any of them; leaving the ground
         // ends the ground ones and landing the fall ones; moving ends a settling one, stopping ends the start, and a turn
         // runs its course (turning back restarts it). Attacks, hits and hanging end them before this is reached.
-        private int LocomotionBridge(bool moving, bool grounded, int endedAttack)
+        private int LocomotionBridge(bool moving, bool grounded, bool rising, int endedAttack)
         {
             double now = Time.timeAsDouble;
             int next = 0;
@@ -527,17 +538,21 @@ namespace ActionPlatformer.Player
             else if (!grounded)
             {
                 if (endedAttack != 0) { bridge = 0; next = FallBridge(endedAttack); }
-                else if (!IsFallBridge(bridge)) bridge = 0;
+                // Turning in the air (2026-12-02): like the ground turn, a turn back restarts it.
+                else if (turned) { bridge = 0; next = AirTurn; }
+                else if (!IsAirBridge(bridge)) bridge = 0;
+                // The plain jump pose topping out (rising, now not) breaks into the fall.
+                if (next == 0 && bridge == 0 && wasRising && !rising && currentAction == 0) next = JumpApex;
             }
             else if (endedAttack != 0)
             {
                 bridge = 0;
                 if (!moving) next = ReturnBridge(endedAttack);
             }
-            else if (!wasGrounded) { bridge = 0; if (!moving) next = LandIdle; }
+            else if (!wasGrounded) { bridge = 0; next = moving ? LandRun : LandIdle; }
             else if (turned) { bridge = 0; next = wasMoving ? TurnRun : TurnIdle; }
             else if (bridge == TurnIdle || bridge == TurnRun) { }
-            else if (bridge == RunStart) { if (!moving) bridge = 0; }
+            else if (bridge == RunStart || bridge == LandRun) { if (!moving) bridge = 0; }
             else if (bridge != 0) { if (moving) bridge = 0; }
             else if (currentAction == 0 && moving && !wasMoving) next = RunStart;
             else if (currentAction == 0 && !moving && wasMoving) next = RunStop;
@@ -589,6 +604,7 @@ namespace ActionPlatformer.Player
         // Each ground swing's own return; the slam's landing, a lift that did not rise and an air swing that came down
         // have their own (air 1 and 3 share the first), the rest the first ground swing's.
         private int ReturnBridge(int endedAttack) => endedAttack == Strike ? ReturnStrike
+            : endedAttack == GroundAttacks[2] ? ReturnSpin
             : endedAttack == GroundAttacks[1] ? ReturnIdle2
             : endedAttack == SlamLand ? ReturnSlam
             : endedAttack == Lift ? ReturnLift
@@ -602,10 +618,24 @@ namespace ActionPlatformer.Player
             : endedAttack == AirAttacks[0] || endedAttack == AirAttacks[2] ? AirFall1
             : 0;
 
-        private static bool IsFallBridge(int state) => state != 0 && (state == EmergenceFall || state == AirFall1 || state == AirFall2);
+        // Bridges that play in the air: a swing's sword breaking into the fall, the jump's apex, the air turn.
+        private static bool IsAirBridge(int state) => state != 0 && (state == EmergenceFall || state == AirFall1 || state == AirFall2 ||
+            state == JumpApex || state == AirTurn);
+
+        // The ground combo's finisher, played as its own spin when the controller has that clip (2026-12-02).
+        private bool SpinFinisher(PlayerAttackPresentation attack) =>
+            attack.Kind == PlayerAttack.Side && attack.Finisher && clipLengths.ContainsKey(GroundAttacks[2]);
+
+        // The swing pose: on the ground the combo's own swing (the finisher's spin, else the first or second by its strike,
+        // the slash that strikes being the one drawn, 12-02); in the air the alternating first and second swing.
+        private int SwingVariant(PlayerAttackPresentation attack) =>
+            SpinFinisher(attack) ? PlayerAttackAlternation.OwnSlash
+            : attack.Kind == PlayerAttack.Side ? (attack.Strike > 0 && attack.Strike % 2 == 0 ? 1 : 0)
+            : alternation.Variant;
 
         private bool IsSettleBridge(int state) => state == ReturnIdle1 || state == ReturnIdle2 || state == ReturnStrike ||
-            state == ReturnSlam || state == ReturnLift || state == ReturnAir1 || state == ReturnAir2 || state == RunStop || state == LandIdle || state == RunStart ||
+            state == ReturnSlam || state == ReturnLift || state == ReturnAir1 || state == ReturnAir2 || state == ReturnSpin ||
+            state == RunStop || state == LandIdle || state == LandRun || state == RunStart ||
             state == TurnIdle || state == TurnRun;
 
         // Any swing's pose (including its entry bridge), as opposed to locomotion, hanging, bridges and reactions.

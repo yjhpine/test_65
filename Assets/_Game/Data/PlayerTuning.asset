@@ -17,11 +17,12 @@ MonoBehaviour:
   groundBraking: 300
   airAcceleration: 180
   airBraking: 90
-  jumpHeight: 6
-  minJumpHeight: 4
-  riseGravity: 48
-  fallGravity: 80
+  jumpHeight: 4
+  jumpApexDistance: 6
+  jumpDistance: 10
+  tapJumpHeight: 1
+  apexBand: 0.25
+  apexGravityScale: 0.5
   maxFallSpeed: 36
-  jumpCutMultiplier: 0.45
   coyoteTime: 0.12
   inputBufferTime: 0.15

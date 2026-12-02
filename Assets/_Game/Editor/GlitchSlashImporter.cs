@@ -94,6 +94,34 @@ namespace ActionPlatformer.Editor
             Debug.Log("Strong strike crescent and charge gather imported into PlayerVfx; strike rules unchanged.");
         }
 
+        // The ground combo's three swings (2026-12-02): the strong crescent's drawing at half its size for the first and
+        // second (hero-slash-ground1/2-arc), a ring round her for the finisher's spin (hero-slash-ground3-arc), on the
+        // hero's grid like the trails (48 PPU), pivot on her pivot.
+        [MenuItem("Game/Effects/Import Generated Ground Swing Arcs")]
+        public static void ImportGroundSwingArcs()
+        {
+            var data = new SerializedObject(AssetDatabase.LoadAssetAtPath<PlayerVfxProfile>(ProfilePath));
+            foreach (var (name, destination, field) in new[] {
+                ("hero-slash-ground1-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Ground1Arc", "groundArc1Frames"),
+                ("hero-slash-ground2-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Ground2Arc", "groundArc2Frames"),
+                ("hero-slash-ground3-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Ground3Arc", "groundArc3Frames") })
+            {
+                string id = "custom/" + name, missing = $"Generate {name} with Tools/PixelFx first.";
+                string manifest = $"Library/PixelFxPipeline/output/{id}/manifest.json";
+                if (!File.Exists(manifest)) throw new InvalidOperationException(missing);
+                string text = File.ReadAllText(manifest);
+                var pivot = JsonUtility.FromJson<Manifest>(text).unityPivot;
+                // A shorter render must not leave stale frames behind (they would sort into the array).
+                if (Directory.Exists(destination))
+                    foreach (string old in Directory.GetFiles(destination, "*.png")) AssetDatabase.DeleteAsset(old.Replace('\\', '/'));
+                Assign(data.FindProperty(field), ImportFrames(id, destination, 48, new Vector2(pivot[0], pivot[1]), missing));
+                data.FindProperty("groundArcFps").floatValue = JsonUtility.FromJson<LoopManifest>(text).fps;
+            }
+            data.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+            Debug.Log("Ground swing arcs imported into PlayerVfx; attack rules unchanged.");
+        }
+
         // Ready and blocked variants of the aiming marker, on the player's 18 px grid, centered on the destination.
         [MenuItem("Game/Effects/Import Generated Glitch Marker")]
         public static void ImportGlitchMarker()

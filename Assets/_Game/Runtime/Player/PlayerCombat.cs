@@ -26,6 +26,7 @@ namespace ActionPlatformer.Player
         private readonly IPlayerAttackSelector attackSelector;
         private readonly IPlayerHitReaction hitReaction;
         private readonly List<Collider2D> candidates = new List<Collider2D>(32);
+        private readonly List<Collider2D> sweepCandidates = new List<Collider2D>(32);
         private readonly List<RaycastHit2D> obstacles = new List<RaycastHit2D>(8);
         private readonly HashSet<UnitHealth> hit = new HashSet<UnitHealth>();
         private double phaseEndsAt;
@@ -302,8 +303,12 @@ namespace ActionPlatformer.Player
         {
             var area = AttackBounds;
             bool dealtDamage = false, killed = false, blocked = false;
+            // A ground swing strikes what its drawn slash covers, and only that (2026-12-02, user: 공격 범위도 검기에 맞게,
+            // then 빨강(상자)은 지워줘); the spin's ring reaches behind her too. Without a slash (sweeps off) the box.
+            var sweep = !shockwave && Attack == PlayerAttack.Side ? SwingSweep() : null;
             if (shockwave)
                 Physics2D.OverlapCircle(shockwaveCenter, tuning.ShockwaveRadius, UnitPhysics2D.Filter(tuning.TargetMask), candidates);
+            else if (sweep.HasValue) { candidates.Clear(); AddSweepCandidates(sweep.Value); }
             else Physics2D.OverlapBox(area.center, area.size, 0f, UnitPhysics2D.Filter(tuning.TargetMask), candidates);
             for (int i = 0; i < candidates.Count; i++)
             {
@@ -326,15 +331,19 @@ namespace ActionPlatformer.Player
                 if (damage <= 0) continue;
                 if (Attack == PlayerAttack.Lift && !shockwave && !launched) launched = launchPending = true;
                 var kind = shockwave ? PlayerAttack.Shockwave : Attack;
+                // The spin's ring strikes all round her: those it reaches are struck (and knocked) away from her.
+                float away = Spinning ? AwayFrom(candidates[i]) : Facing;
                 Vector2 hitDirection = Attack == PlayerAttack.Slam ? Vector2.down :
-                    Attack == PlayerAttack.Lift || Attack == PlayerAttack.Emergence ? Vector2.up : Vector2.right * Facing;
+                    Attack == PlayerAttack.Lift || Attack == PlayerAttack.Emergence ? Vector2.up : Vector2.right * away;
                 presentationHits.Enqueue(new PlayerHitPresentation(attackVersion, kind, target, point, hitDirection,
                     damage, healthBefore - target.CurrentHealth, !target.IsAlive));
                 dealtDamage = true; // Lethal hits also produce feedback.
                 killed |= !target.IsAlive;
                 if (target.IsAlive)
                     hitReaction?.Apply(target, shockwave ? new PlayerAttackSelection(PlayerAttack.Shockwave,
-                        Facing, Vector2.zero, Vector2.one * tuning.ShockwaveRadius * 2f) : selection, combo);
+                        Facing, Vector2.zero, Vector2.one * tuning.ShockwaveRadius * 2f)
+                        : Spinning ? new PlayerAttackSelection(selection.Kind, away, selection.HitOffset, selection.HitSize, selection.LaunchSpeed)
+                        : selection, combo);
             }
             // A shield block ends the combo even if another target was hit: the next attack starts a new chain.
             if (blocked) { nextStrike = 1; previousComboTarget = pendingComboTarget = null; }
@@ -360,6 +369,33 @@ namespace ActionPlatformer.Player
             pendingImpact = new PlayerImpact(direction, hasImpact && pendingImpact.Strength > strength ? pendingImpact.Strength : strength,
                 killed || (hasImpact && pendingImpact.Killed), combo.IsFinisher || (hasImpact && pendingImpact.Finisher));
             hasImpact = true;
+        }
+
+        // The drawn slash of this ground swing, in the world (null: none).
+        private PlayerLaunchStrike.CrescentReach? SwingSweep()
+        {
+            var sweep = tuning.SweepFor(combo.Strike, combo.IsFinisher);
+            if (!sweep.HasValue) return null;
+            var s = sweep.Value;
+            Vector2 center = (Vector2)body.bounds.center + new Vector2(s.center.x * Facing, s.center.y);
+            return new PlayerLaunchStrike.CrescentReach { Center = center, Radii = s.radii, From = s.from, To = s.to, Facing = Facing };
+        }
+
+        // The ground finisher's spin: its ring goes round her.
+        private bool Spinning => Attack == PlayerAttack.Side && combo.IsFinisher && tuning.SweepFor(combo.Strike, true).HasValue;
+
+        private float AwayFrom(Collider2D target)
+        {
+            float dx = target.bounds.center.x - body.bounds.center.x;
+            return Mathf.Abs(dx) > .01f ? Mathf.Sign(dx) : Facing;
+        }
+
+        // Adds the monsters inside the sweep (those not already listed).
+        private void AddSweepCandidates(PlayerLaunchStrike.CrescentReach sweep)
+        {
+            Physics2D.OverlapCircle(sweep.Center, Mathf.Max(sweep.Radii.x, sweep.Radii.y), UnitPhysics2D.Filter(tuning.TargetMask), sweepCandidates);
+            for (int i = 0; i < sweepCandidates.Count; i++)
+                if (!candidates.Contains(sweepCandidates[i]) && sweep.Contains(sweepCandidates[i])) candidates.Add(sweepCandidates[i]);
         }
 
         public void Interrupt(double now)

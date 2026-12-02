@@ -37,6 +37,16 @@ namespace ActionPlatformer.Player
         private float strongAge;
         private Vector2 strongOrigin;
         private bool StrongAuthored => HasFrames(strongFrames);
+        // The ground combo's swings (2026-12-02): the strong crescent's drawing at half size (the finisher's spin: a ring),
+        // started the same way (where she stood when the windup ended, facing as she faced) and left to play out there.
+        // Two renderers, so a quick next swing does not cut the last one short.
+        private readonly SpriteRenderer[] arcs = new SpriteRenderer[2];
+        private readonly Sprite[][] arcFrames = new Sprite[2][];
+        private readonly float[] arcAge = new float[2];
+        private readonly Vector2[] arcOrigin = new Vector2[2];
+        private readonly bool[] arcFlip = new bool[2], arcPlaying = new bool[2];
+        private readonly float arcFps;
+        private uint arcVersion;
 
         public PlayerActionEffects(Transform owner, SpriteRenderer source, Sprite[] slashFrames, Sprite[] sparkFrames,
             float slashSize, float sparkSize, float sparkFps, float sparkSpacing, float sparkInterval, Material effectMaterial,
@@ -75,6 +85,13 @@ namespace ActionPlatformer.Player
             strongSlash = Create("Strong slash", source, effectMaterial);
             strongSlash.GetPropertyBlock(block); block.SetColor("_PrimaryColor", Color.white); block.SetColor("_AccentColor", Color.white);
             strongSlash.SetPropertyBlock(block);
+            arcFps = Mathf.Max(1f, profile != null ? profile.GroundArcFps : 60f);
+            for (int i = 0; i < arcs.Length; i++)
+            {
+                arcs[i] = Create("Ground arc " + i, source, effectMaterial);
+                arcs[i].GetPropertyBlock(block); block.SetColor("_PrimaryColor", Color.white); block.SetColor("_AccentColor", Color.white);
+                arcs[i].SetPropertyBlock(block);
+            }
         }
 
         public void Burst(Vector2 point)
@@ -110,6 +127,10 @@ namespace ActionPlatformer.Player
             // finisher arc.
             bool strong = attack.Kind == PlayerAttack.Strong;
             RenderStrong(actions, strong && (phase == PlayerAttackPhase.Active || phase == PlayerAttackPhase.Recovery));
+            // The ground combo's swings draw their crescent: the first and second their arcs, the finisher's spin its ring.
+            var arcSwingFrames = attack.Kind == PlayerAttack.Side ? profile?.GroundArcFrames(variant) : null;
+            bool arcSwing = HasFrames(arcSwingFrames);
+            RenderArcs(actions, arcSwing && (phase == PlayerAttackPhase.Active || phase == PlayerAttackPhase.Recovery) ? arcSwingFrames : null);
             var trailKind = !strong ? attack.Kind : actions.StrongDirection.y > .7f ? PlayerAttack.Lift
                 : attack.Airborne ? PlayerAttack.Air : PlayerAttack.Side;
             int trailVariant = strong ? 0 : variant;
@@ -124,8 +145,10 @@ namespace ActionPlatformer.Player
             // and dives), the whole arc with the hit (the sprite's crescent frame), then its tail in recovery.
             bool swinging = phase == PlayerAttackPhase.Active || phase == PlayerAttackPhase.Recovery ||
                 (!traced && phase == PlayerAttackPhase.Windup);
-            // With its own crescent the strong strike draws nothing here.
-            slash.enabled = !actions.IsUnderground && HasFrames(frames) && swinging && !(strong && StrongAuthored);
+            // With its own crescent the strong strike draws nothing here, nor do the ground combo's swings, which draw their
+            // crescents above (2026-12-02).
+            bool ownSlash = attack.Kind == PlayerAttack.Side && (variant == PlayerAttackAlternation.OwnSlash || arcSwing);
+            slash.enabled = !actions.IsUnderground && HasFrames(frames) && swinging && !(strong && StrongAuthored) && !ownSlash;
             if (slash.enabled)
             {
                 float progress = traced
@@ -195,6 +218,35 @@ namespace ActionPlatformer.Player
             PlaceNative(strongSlash, strongOrigin);
         }
 
+        // frames: a swing whose crescent starts now (if this attack version has not started one yet). Running crescents
+        // play on whatever she does next; a new one takes a free renderer, else the one furthest along.
+        private void RenderArcs(IPlayerActionState actions, Sprite[] frames)
+        {
+            int started = -1;
+            var attack = actions.AttackPresentation;
+            if (frames != null && attack.Version != arcVersion)
+            {
+                arcVersion = attack.Version;
+                started = !arcPlaying[0] ? 0 : !arcPlaying[1] ? 1 : arcAge[0] >= arcAge[1] ? 0 : 1;
+                arcPlaying[started] = true;
+                arcFrames[started] = frames;
+                arcAge[started] = 0f;
+                arcOrigin[started] = owner.position;
+                arcFlip[started] = actions.Facing < 0f;
+            }
+            for (int i = 0; i < arcs.Length; i++)
+            {
+                if (arcPlaying[i] && i != started) arcAge[i] += Time.deltaTime;
+                int frame = Mathf.FloorToInt(arcAge[i] * arcFps);
+                if (arcPlaying[i] && frame >= arcFrames[i].Length) arcPlaying[i] = false;
+                arcs[i].enabled = arcPlaying[i];
+                if (!arcPlaying[i]) continue;
+                arcs[i].sprite = arcFrames[i][frame];
+                arcs[i].flipX = arcFlip[i];
+                PlaceNative(arcs[i], arcOrigin[i]);
+            }
+        }
+
         // Shoots from the departure to the arrival in the draw time (fast start), plays its frames, and once
         // RetractStart of them has passed pulls its tail in from the departure side until it is gone.
         private void RenderStreak()
@@ -236,6 +288,7 @@ namespace ActionPlatformer.Player
             slash.enabled = false;
             strongSlash.enabled = false;
             strongPlaying = false;
+            for (int i = 0; i < arcs.Length; i++) { arcs[i].enabled = false; arcPlaying[i] = false; }
             foreach (var spark in sparks) spark.enabled = false;
             streak.enabled = false;
             glitchAge = 0;

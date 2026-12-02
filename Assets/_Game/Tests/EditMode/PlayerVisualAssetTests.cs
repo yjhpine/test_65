@@ -226,7 +226,9 @@ namespace ActionPlatformer.Tests
                 // Picking up and throwing an enemy (12-01 night); holding loops (below).
                 ("Grab", 3, .33f), ("Throw", 4, .51f),
                 // Air swings landing (12-02).
-                ("ReturnAir1", 4, .28f), ("ReturnAir2", 4, .28f) })
+                ("ReturnAir1", 4, .28f), ("ReturnAir2", 4, .28f),
+                // The finisher spin's return, landing on the move, the jump's apex, turning in the air (12-02).
+                ("ReturnSpin", 4, .28f), ("LandRun", 1, .06f), ("JumpApex", 2, .14f), ("AirTurn", 2, .1f) })
             {
                 var state = machine.states.Single(s => s.state.name == name).state;
                 Assert.That(state.timeParameterActive, Is.False, name);
@@ -243,6 +245,66 @@ namespace ActionPlatformer.Tests
                     Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f), name);
                     Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)), name);
                 }
+            }
+        }
+
+        // 2026-12-02 (animation session, user: 검기를 강타처럼, 절반 크기): the first and second ground swings draw their crescent
+        // as an effect (19 frames, 60 fps, 384x256 at 48 PPU, pivot on the hero's pivot), so their clips hold the windup
+        // frame, then the end pose from the hit (0.36); the sprite trail frames are no longer shown.
+        [Test] public void TheFirstTwoGroundSwingsLeaveTheirTrailToTheCrescent()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            foreach (var (name, art) in new[] { ("Attack1", "smear_ground1"), ("Attack2", "smear_ground2") })
+            {
+                var clip = (AnimationClip)controller.layers[0].stateMachine.states.Single(s => s.state.name == name).state.motion;
+                var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+                Assert.That(keys.Select(k => k.time), Is.EqualTo(new[] { 0f, .36f }).Within(.001f), name);
+                Assert.That(keys.Select(k => k.value.name), Is.EqualTo(new[] { $"hero_{art}_01", $"hero_{art}_04" }), name);
+            }
+            var profile = AssetDatabase.LoadAssetAtPath<ActionPlatformer.Presentation.PlayerVfxProfile>("Assets/_Game/Data/Presentation/PlayerVfx.asset");
+            Assert.That(profile.GroundArcFps, Is.EqualTo(60f));
+            foreach (int variant in new[] { 0, 1, 2 })
+            {
+                var frames = profile.GroundArcFrames(variant);
+                Assert.That(frames, Has.Length.EqualTo(19));
+                foreach (var frame in frames)
+                {
+                    Assert.That(frame.name, Does.StartWith($"hero-slash-ground{variant + 1}-arc-"));
+                    // The finisher's ring is 1.25 times the crescents' reach on a wider canvas (12-02); the pivot is still
+                    // the hero's pivot (160 / 192 px in from the left, 120 up).
+                    bool ring = variant == 2;
+                    Assert.That(frame.rect.size, Is.EqualTo(new Vector2(ring ? 448f : 384f, 256f)));
+                    Assert.That(frame.pixelsPerUnit, Is.EqualTo(48f));
+                    Assert.That(frame.pivot, Is.EqualTo(new Vector2(ring ? 192f : 160f, 120f)));
+                    var importer = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(frame));
+                    Assert.That(importer.filterMode, Is.EqualTo(FilterMode.Point));
+                }
+            }
+        }
+
+        // 2026-12-02 (animation session, user: 1·2·3타 휘두르기): the ground finisher is its own spin, five keys on the
+        // 1 s ActionTime clip: wind (0) and turning to the front (0.2) inside the windup, the ring slash on the hit (0.36),
+        // the rest of the slash (0.48), the end pose from recovery (0.6).
+        [Test] public void TheGroundFinisherIsItsOwnSpin()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            var state = controller.layers[0].stateMachine.states.Single(s => s.state.name == "Attack3").state;
+            var clip = (AnimationClip)state.motion;
+            Assert.That(clip.name, Is.EqualTo("Attack3"), "no longer the first swing's clip");
+            Assert.That(clip.length, Is.EqualTo(1f).Within(.001f));
+            Assert.That(state.timeParameterActive && state.timeParameter == "ActionTime", Is.True);
+            var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+            // Its ring is an effect since 12-02 (hero-slash-ground3-arc): wind, turn, then the end pose from the hit.
+            Assert.That(keys.Select(k => k.time), Is.EqualTo(new[] { 0f, .2f, .36f }).Within(.001f));
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var sprite = (Sprite)keys[i].value;
+                Assert.That(sprite.name, Is.EqualTo($"hero_smear_ground3_{new[] { 1, 2, 5 }[i]:00}"));
+                Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(128f, 128f)));
+                Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f));
+                Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)));
             }
         }
 
