@@ -103,10 +103,10 @@ TextureImporter:
       name: hero-slash-ground2-008_0
       rect:
         serializedVersion: 2
-        x: 88
-        y: 53
-        width: 116
-        height: 89
+        x: 86
+        y: 46
+        width: 120
+        height: 102
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}

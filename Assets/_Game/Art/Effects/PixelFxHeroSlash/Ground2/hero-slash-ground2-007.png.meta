@@ -5,9 +5,6 @@ TextureImporter:
   - first:
       213: -3492570567530829638
     second: hero-slash-ground2-007_0
-  - first:
-      213: 2677023068640064325
-    second: hero-slash-ground2-007_1
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -106,10 +103,10 @@ TextureImporter:
       name: hero-slash-ground2-007_0
       rect:
         serializedVersion: 2
-        x: 75
-        y: 71
-        width: 12
-        height: 12
+        x: 72
+        y: 47
+        width: 132
+        height: 101
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -120,28 +117,6 @@ TextureImporter:
       bones: []
       spriteID: ab82751c295e78fc0800000000000000
       internalID: -3492570567530829638
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: hero-slash-ground2-007_1
-      rect:
-        serializedVersion: 2
-        x: 81
-        y: 53
-        width: 123
-        height: 89
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 54331d52c42b62520800000000000000
-      internalID: 2677023068640064325
       vertices: []
       indices: 
       edges: []
@@ -161,7 +136,6 @@ TextureImporter:
       entries: []
     nameFileIdTable:
       hero-slash-ground2-007_0: -3492570567530829638
-      hero-slash-ground2-007_1: 2677023068640064325
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
