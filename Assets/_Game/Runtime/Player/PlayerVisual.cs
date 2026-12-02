@@ -118,11 +118,11 @@ namespace ActionPlatformer.Player
         private static readonly int IdleToAttack = Animator.StringToHash("Base Layer.IdleToAttack");
         private static readonly int RunToAttack = Animator.StringToHash("Base Layer.RunToAttack");
         // Second bridge set (2026-12-01 evening, animation session): own returns after the slam and the lift, an air swing
-        // or emergence ending in the air breaking its sword into the fall, and turning round on the ground (drawn turning
-        // left to right through the front, played with the new facing's flip).
+        // ending in the air breaking its sword into the fall, and turning round on the ground (drawn turning left to right
+        // through the front, played with the new facing's flip). The emergence's own fall (EmergenceFall) is no longer
+        // played: since 12-02 the emergence swings the lift's motion and ends like it.
         private static readonly int ReturnSlam = Animator.StringToHash("Base Layer.ReturnSlam");
         private static readonly int ReturnLift = Animator.StringToHash("Base Layer.ReturnLift");
-        private static readonly int EmergenceFall = Animator.StringToHash("Base Layer.EmergenceFall");
         private static readonly int AirFall1 = Animator.StringToHash("Base Layer.AirFall1");
         private static readonly int AirFall2 = Animator.StringToHash("Base Layer.AirFall2");
         private static readonly int TurnIdle = Animator.StringToHash("Base Layer.TurnIdle");
@@ -505,7 +505,9 @@ namespace ActionPlatformer.Player
             int state = attack.Kind == PlayerAttack.Strong ? (upwardStrong ? Lift : attack.Airborne ? AirAttacks[0] : GroundAttacks[0])
                 : attack.Kind == PlayerAttack.Slam
                 ? (phase == PlayerAttackPhase.Windup ? SlamHover : phase == PlayerAttackPhase.Descending ? SlamFall : SlamLand)
-                : attack.Kind == PlayerAttack.Lift ? Lift : attack.Kind == PlayerAttack.Emergence ? Emergence
+                // The emergence swings the lift's motion (12-02, user: 잠복 후에 튀어 나오는 공격도 띄우기 공격이랑 같은 모션), so it
+                // also ends like the lift (its own return on the ground, straight to the fall in the air).
+                : attack.Kind == PlayerAttack.Lift || attack.Kind == PlayerAttack.Emergence ? Lift
                 : attack.Kind == PlayerAttack.Air ? AirAttacks[strike] : GroundAttacks[strike];
             // Clips place their impact at 0.35 and recovery at 0.6. Combat owns all real timing.
             // The finisher spin winds up through two keys (wind, then turning to the front) inside the windup.
@@ -613,13 +615,12 @@ namespace ActionPlatformer.Player
             : ReturnIdle1;
 
         // The sword breaking up into the fall after a swing that ends in the air (0 = straight to the fall).
-        private int FallBridge(int endedAttack) => endedAttack == Emergence ? EmergenceFall
-            : endedAttack == AirAttacks[1] ? AirFall2
+        private int FallBridge(int endedAttack) => endedAttack == AirAttacks[1] ? AirFall2
             : endedAttack == AirAttacks[0] || endedAttack == AirAttacks[2] ? AirFall1
             : 0;
 
         // Bridges that play in the air: a swing's sword breaking into the fall, the jump's apex, the air turn.
-        private static bool IsAirBridge(int state) => state != 0 && (state == EmergenceFall || state == AirFall1 || state == AirFall2 ||
+        private static bool IsAirBridge(int state) => state != 0 && (state == AirFall1 || state == AirFall2 ||
             state == JumpApex || state == AirTurn);
 
         // The ground combo's finisher, played as its own spin when the controller has that clip (2026-12-02).

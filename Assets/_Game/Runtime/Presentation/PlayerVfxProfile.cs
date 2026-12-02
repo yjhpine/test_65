@@ -69,7 +69,6 @@ namespace ActionPlatformer.Presentation
         // draw ground 1's (user: 공중 1,3타는 지상 1타꺼 써).
         [SerializeField] private Sprite[] air2ArcFrames;
         [SerializeField] private Sprite[] liftArcFrames;
-        [SerializeField] private Sprite[] emergenceArcFrames;
         [SerializeField] private Sprite[] slamArcFrames;
         // The crescent an attack draws (variant: the swing's art, 0 / 1 / 2 the finisher spin on the ground); null: none.
         public Sprite[] AttackArcFrames(ActionPlatformer.Player.PlayerAttack kind, int variant)
@@ -78,8 +77,9 @@ namespace ActionPlatformer.Presentation
             {
                 case ActionPlatformer.Player.PlayerAttack.Side: return GroundArcFrames(variant);
                 case ActionPlatformer.Player.PlayerAttack.Air: return variant == 1 ? air2ArcFrames : groundArc1Frames;
-                case ActionPlatformer.Player.PlayerAttack.Lift: return liftArcFrames;
-                case ActionPlatformer.Player.PlayerAttack.Emergence: return emergenceArcFrames;
+                // The emergence swings the lift's motion, so it draws the lift's arch (12-02).
+                case ActionPlatformer.Player.PlayerAttack.Lift:
+                case ActionPlatformer.Player.PlayerAttack.Emergence: return liftArcFrames;
                 case ActionPlatformer.Player.PlayerAttack.Slam: return slamArcFrames;
                 default: return null;
             }

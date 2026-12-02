@@ -108,7 +108,6 @@ namespace ActionPlatformer.Editor
                 ("hero-slash-ground3-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Ground3Arc", "groundArc3Frames"),
                 ("hero-slash-air2-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Air2Arc", "air2ArcFrames"),
                 ("hero-slash-lift-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/LiftArc", "liftArcFrames"),
-                ("hero-slash-emergence-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/EmergenceArc", "emergenceArcFrames"),
                 ("hero-slash-slam-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/SlamArc", "slamArcFrames") })
             {
                 string id = "custom/" + name, missing = $"Generate {name} with Tools/PixelFx first.";

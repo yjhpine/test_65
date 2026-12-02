@@ -108,7 +108,7 @@ namespace ActionPlatformer.Tests
             Assert.That(spin.from - spin.to, Is.EqualTo(360f), "the whole ring");
             Assert.That(live.SweepFor(4, false).Value.from, Is.EqualTo(95f), "even strikes past the third use the second's");
             // The other sword swings (12-02, user: 판정도 맞추기): air 1/3 use ground 1's slash, air 2 its own, the lift, the
-            // emergence and the slam's landing theirs; air swings replace their box, the others add to it.
+            // slam's landing theirs, the emergence the lift's; air swings replace their box, the others add to it.
             Assert.That(live.SweepFor(PlayerAttack.Air, 1, false).Value.from, Is.EqualTo(first.from), "air 1 is ground 1's crescent");
             Assert.That(live.SweepFor(PlayerAttack.Air, 3, true).Value.to, Is.EqualTo(first.to), "so is air 3");
             var air2 = live.SweepFor(PlayerAttack.Air, 2, false).Value;
@@ -117,13 +117,17 @@ namespace ActionPlatformer.Tests
             var lift = live.SweepFor(PlayerAttack.Lift, 1, false).Value;
             Assert.That(lift.from, Is.EqualTo(180f)); Assert.That(lift.to, Is.EqualTo(0f));
             Assert.That(lift.radii.y, Is.EqualTo(63f / 24f).Within(.01f)); Assert.That(lift.radii.x, Is.EqualTo(21f / 24f).Within(.01f));
-            Assert.That(live.SweepFor(PlayerAttack.Emergence, 1, false).Value.center.x, Is.EqualTo(.471f).Within(.01f));
-            // The slam's landing blade (user sketch): rising from the floor right in front of her face, 4.6 high.
+            // The emergence swings the lift's motion and strikes its arch (12-02).
+            var emergence = live.SweepFor(PlayerAttack.Emergence, 1, false).Value;
+            Assert.That(emergence.center, Is.EqualTo(lift.center)); Assert.That(emergence.radii, Is.EqualTo(lift.radii));
+            Assert.That(emergence.from, Is.EqualTo(lift.from)); Assert.That(emergence.to, Is.EqualTo(lift.to));
+            // The slam's landing blade (user sketch, re-centred for the front-on kneeling landing): rising from the floor
+            // through her middle, 4.65 high.
             var slam = live.SweepFor(PlayerAttack.Slam, 1, false).Value;
-            Assert.That(slam.from, Is.EqualTo(94.8f)); Assert.That(slam.to, Is.EqualTo(0f));
+            Assert.That(slam.from, Is.EqualTo(99.6f)); Assert.That(slam.to, Is.EqualTo(0f));
             Assert.That(slam.center.y, Is.EqualTo(-.8f).Within(.01f), "its foot on the floor");
-            Assert.That(slam.center.x, Is.EqualTo((86f - 65.5f) / 24f).Within(.01f), "at the front of her face");
-            Assert.That(slam.radii.y, Is.EqualTo(4.6f).Within(.01f));
+            Assert.That(slam.center.x, Is.EqualTo((58f - 65.5f) / 24f).Within(.01f), "its left side just behind her middle");
+            Assert.That(slam.radii.x, Is.EqualTo(1f).Within(.01f)); Assert.That(slam.radii.y, Is.EqualTo(4.65f).Within(.01f));
             Assert.That(live.SweepFor(PlayerAttack.Strong, 1, false).HasValue, Is.False, "the strong strike has its own crescent");
             Assert.That(PlayerCombatTuning.SweepReplacesBox(PlayerAttack.Air) && PlayerCombatTuning.SweepReplacesBox(PlayerAttack.Side), Is.True);
             Assert.That(PlayerCombatTuning.SweepReplacesBox(PlayerAttack.Lift) || PlayerCombatTuning.SweepReplacesBox(PlayerAttack.Slam), Is.False);
@@ -147,18 +151,19 @@ namespace ActionPlatformer.Tests
             Assert.That(dummy.DamageVersion != before, Is.EqualTo(sweeps), sweeps ? "the crescent reaches it" : "the box alone does not");
         }
 
-        // The slam strikes its landing blade as she lands (a tall blade on the floor just ahead of her, user sketch): a
-        // monster ahead of her, out of the dive's box (1.6 either side of her), is struck on landing only with the drawn
-        // slashes on.
+        // The slam strikes its landing blade as she lands (a tall blade rising through her middle, 4.65 high): a monster
+        // hanging above where she dove from, which the dive's box (below her as she falls) never reaches, is struck on
+        // landing only with the drawn slashes on.
         [UnityTest] public IEnumerator TheSlamStrikesItsLandingCrescent([Values(true, false)] bool sweeps)
         {
             Setup(sweeps);
             var below = Dummy(.0f);   // under her: the slam's target
-            var behind = Dummy(1.7f);   // ahead, past the dive's box; further than the one below, so the slam picks that one
+            var behind = Dummy(.1f);   // just ahead of her middle, lifted above her head: inside the tall blade only
             behind.GetComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
-            behind.transform.position += Vector3.up * .3f;   // a little off the floor, inside the blade's sweep
+            behind.transform.position += Vector3.up * 3.6f;   // its feet 3.6 above the floor, above her head at the start
             below.transform.position += Vector3.right * .3f;
-            player.Motor.Teleport(new Vector2(player.Motor.Position.x, FloorY + .5f + 1.8f + 1.5f + .8f));
+            // Just above the one below, so it is nearer than the one overhead (the slam picks it, not a lift).
+            player.Motor.Teleport(new Vector2(player.Motor.Position.x, FloorY + .5f + 1.8f + .85f));
             Physics2D.SyncTransforms();
             yield return Step;
             uint before = behind.DamageVersion;

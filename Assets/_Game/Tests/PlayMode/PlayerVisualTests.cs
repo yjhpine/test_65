@@ -366,6 +366,64 @@ namespace ActionPlatformer.Tests
             Assert.That(InAnimation(visual, "JumpApex"), Is.False);
         }
 
+        // 2026-12-02 (user: vfx도 따라가야함): the lift's arch, drawn by the lift and the emergence, rides on her as she rises;
+        // the other crescents stay where their swing struck.
+        [UnityTest] public IEnumerator TheLiftArchRidesOnHerWhileOtherCrescentsStay()
+        {
+            var state = new State(); var visual = Visual(state, new Vector3(0f, 50f, 0f));
+            var holder = visual.transform.parent;
+            yield return RenderFrame();
+            SpriteRenderer Playing() => System.Array.Find(new[] { visual.EffectsRoot.Find("Ground arc 0").GetComponent<SpriteRenderer>(),
+                visual.EffectsRoot.Find("Ground arc 1").GetComponent<SpriteRenderer>() }, a => a.enabled);
+            foreach (var (kind, rides) in new[] { (PlayerAttack.Lift, true), (PlayerAttack.Emergence, true), (PlayerAttack.Side, false) })
+            {
+                yield return new WaitForSeconds(.5f);   // the last crescent plays out
+                holder.position = new Vector3(0f, 50f, 0f);
+                Attack(state, kind, 1, false, PlayerAttackPhase.Windup, .5f);
+                yield return RenderFrame();
+                Attack(state, kind, 1, false, PlayerAttackPhase.Active, .2f);
+                yield return RenderFrame();
+                var arc = Playing();
+                Assert.That(arc, Is.Not.Null, kind + " draws its crescent");
+                float startY = arc.transform.position.y;
+                holder.position = new Vector3(0f, 52f, 0f);
+                yield return null;
+                Assert.That(arc.transform.position.y - startY, Is.EqualTo(rides ? 2f : 0f).Within(.01f),
+                    rides ? kind + ": the arch rises with her" : kind + ": the crescent stays where it struck");
+                Attack(state, kind, 1, false, PlayerAttackPhase.Ready);
+            }
+        }
+
+        // 2026-12-02 (front-on kneeling landing, animation session): the slam's landing blade rises through her middle, so
+        // it is drawn behind her sprite; the other crescents in front.
+        [UnityTest] public IEnumerator TheSlamBladeIsDrawnBehindHer()
+        {
+            var state = new State(); var visual = Visual(state);
+            var sprite = visual.GetComponent<SpriteRenderer>();
+            yield return RenderFrame();
+            SpriteRenderer Playing() => System.Array.Find(new[] { visual.EffectsRoot.Find("Ground arc 0").GetComponent<SpriteRenderer>(),
+                visual.EffectsRoot.Find("Ground arc 1").GetComponent<SpriteRenderer>() }, a => a.enabled);
+            Attack(state, PlayerAttack.Slam, 1, true, PlayerAttackPhase.Windup);
+            yield return RenderFrame();
+            Attack(state, PlayerAttack.Slam, 1, true, PlayerAttackPhase.Descending);
+            yield return RenderFrame();
+            Attack(state, PlayerAttack.Slam, 1, false, PlayerAttackPhase.Active, .2f);
+            yield return RenderFrame();
+            AssertFrame(visual, "SlamLand", "hero_slam_land_front");
+            var blade = Playing();
+            Assert.That(blade, Is.Not.Null, "the landing blade");
+            Assert.That(blade.sortingOrder, Is.LessThan(sprite.sortingOrder), "behind her");
+            Attack(state, PlayerAttack.Slam, 1, false, PlayerAttackPhase.Ready);
+            yield return new WaitForSeconds(.5f);   // the blade plays out
+            Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Windup, .5f);
+            yield return RenderFrame();
+            Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Active, .2f);
+            yield return RenderFrame();
+            var crescent = Playing();
+            Assert.That(crescent, Is.Not.Null);
+            Assert.That(crescent.sortingOrder, Is.GreaterThan(sprite.sortingOrder), "a ground swing's crescent in front of her");
+        }
+
         [UnityTest] public IEnumerator TurningInTheAirPlaysTheAirTurn()
         {
             var state = new State { IsGrounded = false, Velocity = new Vector2(0f, -3f) }; var visual = Visual(state);
@@ -487,8 +545,9 @@ namespace ActionPlatformer.Tests
             Assert.That(InAnimation(visual, "Run"), Is.True, "moving cuts it");
         }
 
-        // 2026-12-01 evening: an air swing or an emergence that ends in the air breaks its sword into the fall (AirAttack1
-        // and 3 share the first, AirAttack2 its own), then falls; landing, a glitch, an attack or hanging cut it.
+        // 2026-12-01 evening: an air swing that ends in the air breaks its sword into the fall (AirAttack1 and 3 share the
+        // first, AirAttack2 its own), then falls; landing, a glitch, an attack or hanging cut it. Since 12-02 the emergence
+        // swings the lift's motion and, like the lift, goes straight to the fall.
         [UnityTest] public IEnumerator SwingsEndingInTheAirBreakTheirSwordIntoTheFall()
         {
             var state = new State { IsGrounded = false }; var visual = Visual(state);
@@ -511,7 +570,7 @@ namespace ActionPlatformer.Tests
             yield return EndInAir(PlayerAttack.Air, now + .2, "AirAttack2", "AirFall2", 2);   // the combo's second swing
             yield return new WaitForSeconds(.2f); yield return null;
             Assert.That(InAnimation(visual, "Fall"), Is.True, "then the fall");
-            yield return EndInAir(PlayerAttack.Emergence, Time.timeAsDouble, "Emergence", "EmergenceFall");
+            yield return EndInAir(PlayerAttack.Emergence, Time.timeAsDouble, "Lift", "Fall");
             yield return new WaitForSeconds(.12f); yield return null;
             Assert.That(InAnimation(visual, "Fall"), Is.True);
 
@@ -843,7 +902,7 @@ namespace ActionPlatformer.Tests
             foreach (float facing in new[] { -1f, 1f })
             // Air swings 1 and 3 draw ground 1's crescent (user: 공중 1,3타는 지상 1타꺼 써); the second its own.
             foreach (var (kind, label, quick) in new[] { (PlayerAttack.Air, "ground1", false), (PlayerAttack.Air, "air2", true),
-                (PlayerAttack.Lift, "lift", false), (PlayerAttack.Emergence, "emergence", false), (PlayerAttack.Slam, "slam", false) })
+                (PlayerAttack.Lift, "lift", false), (PlayerAttack.Emergence, "lift", false), (PlayerAttack.Slam, "slam", false) })
             {
                 state.Facing = facing;
                 bool airborne = kind == PlayerAttack.Air || kind == PlayerAttack.Slam;
@@ -860,6 +919,9 @@ namespace ActionPlatformer.Tests
                 }
                 if (!quick)
                 {
+                    // The emergence draws the lift's arch (12-02): let the lift's own arch play out before it winds up.
+                    float waited = 0f;
+                    while (Drawing(label) != null && waited < 1f) { yield return null; waited += Time.deltaTime; }
                     Phase(PlayerAttackPhase.Windup, .5f);
                     yield return RenderFrame();
                     Assert.That(Drawing(label), Is.Null, label + ": nothing while she winds up");
@@ -1065,16 +1127,18 @@ namespace ActionPlatformer.Tests
             // Pixel hero (user decision 2026-11-24): she dives holding one wind-up pose, so the looping clip has one frame.
             for (int i=0; i<15; i++) { yield return new WaitForFixedUpdate(); AssertFrame(visual, "SlamFall", "hero_slam_fall_01"); }
             Attack(state, PlayerAttack.Slam, 1, false, PlayerAttackPhase.Active);
-            // The landing crescent is an effect now (12-02): the sprite lands straight into its landed pose.
-            yield return RenderFrame(); AssertFrame(visual, "SlamLand", "hero_slam_land_03");
+            // The landing crescent is an effect now (12-02): the sprite lands straight into its landed pose, one kneeling
+            // frame held to the end (front-on landing, same day).
+            yield return RenderFrame(); AssertFrame(visual, "SlamLand", "hero_slam_land_front");
             Attack(state, PlayerAttack.Slam, 1, false, PlayerAttackPhase.Recovery, .8f);
-            yield return RenderFrame(); AssertFrame(visual, "SlamLand", "hero_slam_land_05");
+            yield return RenderFrame(); AssertFrame(visual, "SlamLand", "hero_slam_land_front");
             Attack(state, PlayerAttack.Slam, 1, true, PlayerAttackPhase.Recovery);
             yield return RenderFrame();
             Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Fall"), Is.True, "No landing pose when descent timed out in midair.");
             Assert.That(animator.GetBool("ActionOverride"), Is.False);
+            // The emergence swings the lift's motion (12-02, user: 띄우기 공격이랑 같은 모션).
             Attack(state, PlayerAttack.Emergence, 2, false, PlayerAttackPhase.Active);
-            yield return RenderFrame(); AssertFrame(visual, "Emergence", "hero_smear_emergence_01");
+            yield return RenderFrame(); AssertFrame(visual, "Lift", "hero_smear_lift_01");
             Attack(state, PlayerAttack.Lift, 3, false, PlayerAttackPhase.Active);
             yield return RenderFrame(); AssertFrame(visual, "Lift", "hero_smear_lift_01");
             state.IsUnderground = true;

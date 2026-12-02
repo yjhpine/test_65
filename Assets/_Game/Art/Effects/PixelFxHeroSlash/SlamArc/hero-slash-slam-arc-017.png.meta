@@ -8,6 +8,15 @@ TextureImporter:
   - first:
       213: -752774913837111485
     second: hero-slash-slam-arc-017_1
+  - first:
+      213: 2670775791250611674
+    second: hero-slash-slam-arc-017_2
+  - first:
+      213: -5192209771293211412
+    second: hero-slash-slam-arc-017_3
+  - first:
+      213: 7644009203295861301
+    second: hero-slash-slam-arc-017_4
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -106,10 +115,10 @@ TextureImporter:
       name: hero-slash-slam-arc-017_0
       rect:
         serializedVersion: 2
-        x: 234
-        y: 125
-        width: 14
-        height: 82
+        x: 174
+        y: 201
+        width: 10
+        height: 24
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -128,10 +137,10 @@ TextureImporter:
       name: hero-slash-slam-arc-017_1
       rect:
         serializedVersion: 2
-        x: 240
-        y: 83
-        width: 10
-        height: 42
+        x: 176
+        y: 185
+        width: 8
+        height: 14
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -142,6 +151,72 @@ TextureImporter:
       bones: []
       spriteID: 347e9e8443b9d85f0800000000000000
       internalID: -752774913837111485
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-slam-arc-017_2
+      rect:
+        serializedVersion: 2
+        x: 182
+        y: 157
+        width: 8
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: add94388e60801520800000000000000
+      internalID: 2670775791250611674
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-slam-arc-017_3
+      rect:
+        serializedVersion: 2
+        x: 182
+        y: 129
+        width: 10
+        height: 24
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ce481c6f8b091f7b0800000000000000
+      internalID: -5192209771293211412
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-slam-arc-017_4
+      rect:
+        serializedVersion: 2
+        x: 188
+        y: 91
+        width: 6
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 53a3446eed9f41a60800000000000000
+      internalID: 7644009203295861301
       vertices: []
       indices: 
       edges: []
@@ -162,6 +237,9 @@ TextureImporter:
     nameFileIdTable:
       hero-slash-slam-arc-017_0: -1350472497954956672
       hero-slash-slam-arc-017_1: -752774913837111485
+      hero-slash-slam-arc-017_2: 2670775791250611674
+      hero-slash-slam-arc-017_3: -5192209771293211412
+      hero-slash-slam-arc-017_4: 7644009203295861301
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

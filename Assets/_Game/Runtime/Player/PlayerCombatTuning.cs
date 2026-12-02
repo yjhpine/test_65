@@ -86,13 +86,12 @@ namespace ActionPlatformer.Player
         [Tooltip("Second air swing: from low behind her, under, up her front and over her head (air2 arc).")]
         [SerializeField] private SwingSweep airSecondSweep = new SwingSweep { center = new Vector2(.063f, .304f), radii = new Vector2(2.667f, 1.173f), from = 130f, to = -150f };
         [Tooltip("Lift (user sketch, 12-02): a tall arch round her, from her front at hip height over her head to her back " +
-            "(lift arc), besides its box above.")]
+            "(lift arc), besides its box above. The emergence swings the same motion and strikes the same arch (12-02).")]
         [SerializeField] private SwingSweep liftSweep = new SwingSweep { center = new Vector2(.063f, -.383f), radii = new Vector2(.875f, 2.625f), from = 180f, to = 0f };
-        [Tooltip("Emergence: over her head and down her front (emergence arc), besides its box.")]
-        [SerializeField] private SwingSweep emergenceSweep = new SwingSweep { center = new Vector2(.471f, -.083f), radii = new Vector2(2.667f, 1.173f), from = 155f, to = -34f };
-        [Tooltip("The slam's landing (user sketch, 12-02): a very tall blade rising from the floor right in front of her face " +
-            "(slam arc), struck when she lands.")]
-        [SerializeField] private SwingSweep slamSweep = new SwingSweep { center = new Vector2(.854f, -.8f), radii = new Vector2(1f, 4.6f), from = 94.8f, to = 0f };
+        [Tooltip("The slam's landing (user sketch, 12-02; re-centred the same day for the front-on kneeling landing): a very " +
+            "tall blade rising from the floor through her middle (slam arc, centre x 58 = 0.31 behind her centre), struck " +
+            "when she lands.")]
+        [SerializeField] private SwingSweep slamSweep = new SwingSweep { center = new Vector2(-.3125f, -.8f), radii = new Vector2(1f, 4.65f), from = 99.6f, to = 0f };
         [SerializeField, Min(0f)] private float emergenceSpeed = 10f;
         [SerializeField, Min(0.01f)] private float forcedDuration = 0.35f;
         [SerializeField, Min(0f)] private float hitStun = 0.25f;
@@ -195,8 +194,8 @@ namespace ActionPlatformer.Player
             {
                 case PlayerAttack.Side: sweep = finisher ? spinSweep : even ? secondSwingSweep : firstSwingSweep; break;
                 case PlayerAttack.Air: sweep = even ? airSecondSweep : firstSwingSweep; break;
-                case PlayerAttack.Lift: sweep = liftSweep; break;
-                case PlayerAttack.Emergence: sweep = emergenceSweep; break;
+                case PlayerAttack.Lift:
+                case PlayerAttack.Emergence: sweep = liftSweep; break;
                 case PlayerAttack.Slam: sweep = slamSweep; break;
                 default: return null;
             }
@@ -256,7 +255,7 @@ namespace ActionPlatformer.Player
             NonNegative(damageKnockbackLift) && NonNegative(lightHitGlitchDelay) &&
             NonNegative(sideStepDistance) && NonNegative(sideStepTime) && NonNegative(strongStepDistance) && NonNegative(strongStepTime) &&
             ValidSweep(firstSwingSweep) && ValidSweep(secondSwingSweep) && ValidSweep(spinSweep) && ValidSweep(airSecondSweep) &&
-            ValidSweep(liftSweep) && ValidSweep(emergenceSweep) && ValidSweep(slamSweep) &&
+            ValidSweep(liftSweep) && ValidSweep(slamSweep) &&
             NonNegative(recoilSpeed) && NonNegative(recoilDuration) && NonNegative(finisherRecoilSpeed) &&
             NonNegative(finisherRecoilDuration) && NonNegative(airRecoilMultiplier) && airRecoilMultiplier <= 1f &&
             NonNegative(hitStopDuration) && NonNegative(heavyHitStopDuration) && NonNegative(slamHitStopDuration) &&

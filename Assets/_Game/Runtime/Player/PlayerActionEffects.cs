@@ -45,6 +45,13 @@ namespace ActionPlatformer.Player
         private readonly float[] arcAge = new float[2];
         private readonly Vector2[] arcOrigin = new Vector2[2];
         private readonly bool[] arcFlip = new bool[2], arcPlaying = new bool[2];
+        // The lift's arch rides on her instead of staying put (12-02, user: vfx도 따라가야함): the lift and the emergence (which
+        // swings the lift's motion) carry her up while it plays.
+        private readonly bool[] arcFollow = new bool[2];
+        // The slam's landing blade rises through her middle (12-02, front-on kneeling landing, animation session): it is
+        // drawn behind her sprite; every other crescent in front.
+        private readonly bool[] arcBehind = new bool[2];
+        private readonly int arcFrontOrder, arcBehindOrder;
         private readonly float arcFps;
         private uint arcVersion;
 
@@ -86,6 +93,8 @@ namespace ActionPlatformer.Player
             strongSlash.GetPropertyBlock(block); block.SetColor("_PrimaryColor", Color.white); block.SetColor("_AccentColor", Color.white);
             strongSlash.SetPropertyBlock(block);
             arcFps = Mathf.Max(1f, profile != null ? profile.GroundArcFps : 60f);
+            arcFrontOrder = source.sortingOrder + 3;
+            arcBehindOrder = source.sortingOrder - 1;
             for (int i = 0; i < arcs.Length; i++)
             {
                 arcs[i] = Create("Ground arc " + i, source, effectMaterial);
@@ -234,6 +243,8 @@ namespace ActionPlatformer.Player
                 arcAge[started] = 0f;
                 arcOrigin[started] = owner.position;
                 arcFlip[started] = actions.Facing < 0f;
+                arcFollow[started] = attack.Kind == PlayerAttack.Lift || attack.Kind == PlayerAttack.Emergence;
+                arcBehind[started] = attack.Kind == PlayerAttack.Slam;
             }
             for (int i = 0; i < arcs.Length; i++)
             {
@@ -244,7 +255,8 @@ namespace ActionPlatformer.Player
                 if (!arcPlaying[i]) continue;
                 arcs[i].sprite = arcFrames[i][frame];
                 arcs[i].flipX = arcFlip[i];
-                PlaceNative(arcs[i], arcOrigin[i]);
+                arcs[i].sortingOrder = arcBehind[i] ? arcBehindOrder : arcFrontOrder;
+                PlaceNative(arcs[i], arcFollow[i] ? (Vector2)owner.position : arcOrigin[i]);
             }
         }
 
@@ -281,6 +293,14 @@ namespace ActionPlatformer.Player
             float distance=Vector2.Distance(glitchFrom,glitchTo);
             // With the streak only the two endpoint bursts remain; the line itself fills the path.
             sparkCount=!HasFrames(sparkFrames)?0:distance<.001f?1:Streaking?2:Mathf.Clamp(Mathf.CeilToInt(distance/sparkSpacing)+1,2,sparks.Length);
+        }
+
+        // A pooled bank handed to a new owner (a new player after a reload) forgets the attack versions it last drew: the
+        // new owner's attacks count from 1 again and its first swing must still draw its crescent.
+        public void ForgetAttacks()
+        {
+            arcVersion = 0;
+            strongVersion = 0;
         }
 
         public void Reset(uint glitchVersion)

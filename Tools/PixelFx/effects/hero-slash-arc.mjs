@@ -32,22 +32,22 @@ export const ARCS = {
     size: [448, 256], origin: [192, 136] },
   // The other sword swings (2026-12-02, user: "검기 없는 공격모션들에 이제 검기 추가하자"): each keeps the centre and the
   // turn of the trail drawn into its sprite (hero-slash.mjs TRAILS) at the ground swings' size and flattening (radius
-  // 64, 0.44). The emergence and the slam's landing chop over her head and down her front (clockwise); air 2 and the
-  // lift cut up from low behind her (counterclockwise). Air 1 and 3 draw ground 1's crescent (user: 공중 1,3타는 지상
-  // 1타꺼 써), so there is no air-1 arc.
+  // 64, 0.44). The slam's landing chops down her middle (clockwise); air 2 and the lift cut up from low behind her
+  // (counterclockwise). Air 1 and 3 draw ground 1's crescent (user: 공중 1,3타는 지상 1타꺼 써), so there is no air-1
+  // arc; the emergence swings the lift's motion and draws its arch (user: 잠복 후에 튀어 나오는 공격도 띄우기 공격이랑 같은
+  // 모션), so there is no emergence arc.
   air2: { k: 0.5, T: 0.72, center: [67, 93.5], R: 64, W: 26, sq: 0.44, a0: 210, a1: 490, lead: 0.49, ccw: true },
   // The lift (user sketch, 12-02 "띄우기 이런 느낌으로"): a tall arch round her, rising from her front at hip height, over
   // her head (its top about twice her height above her soles) and down behind her; about as wide as she is tall, thick at
   // the top and thin at the ends.
   lift: { k: 0.5, T: 0.72, center: [67, 110], R: 21, W: 6, sq: 3, a0: 0, a1: 180, lead: 0.49, ccw: true },
-  emergence: { k: 0.5, T: 0.72, center: [76.8, 102.8], R: 64, W: 26, sq: 0.44, a0: 155, a1: -34, lead: 0.49, ccw: false },
-  // The slam's landing (user sketch, 12-02 "내려찍기는 이런 느낌", 구도는 애님 세션이 스케치에 맞춤): a very tall blade rising
-  // straight from the floor right in front of her face, cut from its tip down to the floor. The front-upper quarter of a
-  // tall ellipse whose centre sits on the floor at x 86 (the front of her face in the landed crouch, hero_slam_land_03):
-  // its left side stands straight up there (W >= R fills the lower part to the centre line), only the right side bulges,
-  // the base runs x 86 to 110, and the tip leans back over her head to x 84, 110 px above the floor (about 3.5 times her
-  // crouched height). On a taller canvas.
-  slam: { k: 0.5, T: 0.72, center: [86, 120], R: 24, W: 26, sq: 4.6, a0: 94.8, a1: 0, lead: 0.15, ccw: false,
+  // The slam's landing (user sketch, 12-02 "내려찍기는 이런 느낌"; re-centred the same day for the front-on kneeling landing,
+  // user "검기가 거의 중앙에 오게", values from the animation session): a very tall blade rising straight from the floor,
+  // cut from its tip down to the floor. The front-upper quarter of a tall ellipse whose centre sits on the floor at x 58:
+  // its left side stands straight up there, the base runs x 58 to 82 with its middle on the landing pose's sword (x 67-68),
+  // and the tip leans back to x 54, row 10. It passes through her middle, so the game draws it behind her. On a taller
+  // canvas.
+  slam: { k: 0.5, T: 0.72, center: [58, 120], R: 24, W: 26, sq: 4.65, a0: 99.6, a1: 0, lead: 0.15, ccw: false,
     size: [384, 448], origin: [160, 336] }
 };
 

@@ -295,7 +295,8 @@ namespace ActionPlatformer.Tests
                 ("AirAttack2", new[] { 0f, .36f }, new[] { "hero_smear_air2_01", "hero_smear_air2_04" }),
                 ("Lift", new[] { 0f, .36f }, new[] { "hero_smear_lift_01", "hero_smear_lift_04" }),
                 ("Emergence", new[] { 0f, .36f }, new[] { "hero_smear_emergence_01", "hero_smear_emergence_04" }),
-                ("SlamLand", new[] { 0f, .6f, .744f }, new[] { "hero_slam_land_03", "hero_slam_land_04", "hero_slam_land_05" }) })
+                // The front-on kneeling landing (12-02, user: 1,4 프레임만): one frame from the landing to the end.
+                ("SlamLand", new[] { 0f }, new[] { "hero_slam_land_front" }) })
             {
                 var clip = (AnimationClip)controller.layers[0].stateMachine.states.Single(s => s.state.name == name).state.motion;
                 var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
@@ -303,9 +304,10 @@ namespace ActionPlatformer.Tests
                 Assert.That(keys.Select(k => k.value.name), Is.EqualTo(sprites), name);
             }
             var profile = AssetDatabase.LoadAssetAtPath<ActionPlatformer.Presentation.PlayerVfxProfile>("Assets/_Game/Data/Presentation/PlayerVfx.asset");
-            // Air swings 1 and 3 draw ground 1's crescent (user: 공중 1,3타는 지상 1타꺼 써).
+            // Air swings 1 and 3 draw ground 1's crescent (user: 공중 1,3타는 지상 1타꺼 써); the emergence the lift's arch
+            // (user: 잠복 후에 튀어 나오는 공격도 띄우기 공격이랑 같은 모션).
             foreach (var (kind, variant, label) in new[] { (PlayerAttack.Air, 0, "ground1"), (PlayerAttack.Air, 1, "air2"),
-                (PlayerAttack.Lift, 0, "lift"), (PlayerAttack.Emergence, 0, "emergence"), (PlayerAttack.Slam, 0, "slam") })
+                (PlayerAttack.Lift, 0, "lift"), (PlayerAttack.Emergence, 0, "lift"), (PlayerAttack.Slam, 0, "slam") })
             {
                 var frames = profile.AttackArcFrames(kind, variant);
                 Assert.That(frames, Has.Length.EqualTo(19), label);
