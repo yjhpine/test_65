@@ -394,9 +394,9 @@ namespace ActionPlatformer.Tests
             }
         }
 
-        // 2026-12-02 (front-on kneeling landing, animation session): the slam's landing blade rises through her middle, so
-        // it is drawn behind her sprite; the other crescents in front.
-        [UnityTest] public IEnumerator TheSlamBladeIsDrawnBehindHer()
+        // 2026-12-02 (front-on kneeling landing): the slam's landing blade rises through her middle and is drawn in front of
+        // everything, covering her (12-02 night, user: vfx가 제일 앞단에 보이게); the other crescents just in front of her.
+        [UnityTest] public IEnumerator TheSlamBladeIsDrawnInFrontOfEverything()
         {
             var state = new State(); var visual = Visual(state);
             var sprite = visual.GetComponent<SpriteRenderer>();
@@ -412,7 +412,8 @@ namespace ActionPlatformer.Tests
             AssertFrame(visual, "SlamLand", "hero_slam_land_front");
             var blade = Playing();
             Assert.That(blade, Is.Not.Null, "the landing blade");
-            Assert.That(blade.sortingOrder, Is.LessThan(sprite.sortingOrder), "behind her");
+            Assert.That(blade.sortingOrder, Is.GreaterThan(sprite.sortingOrder), "in front of her");
+            int bladeOrder = blade.sortingOrder;
             Attack(state, PlayerAttack.Slam, 1, false, PlayerAttackPhase.Ready);
             yield return new WaitForSeconds(.5f);   // the blade plays out
             Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Windup, .5f);
@@ -422,6 +423,7 @@ namespace ActionPlatformer.Tests
             var crescent = Playing();
             Assert.That(crescent, Is.Not.Null);
             Assert.That(crescent.sortingOrder, Is.GreaterThan(sprite.sortingOrder), "a ground swing's crescent in front of her");
+            Assert.That(bladeOrder, Is.GreaterThan(crescent.sortingOrder), "the slam's blade above even the other crescents");
         }
 
         [UnityTest] public IEnumerator TurningInTheAirPlaysTheAirTurn()
@@ -495,12 +497,23 @@ namespace ActionPlatformer.Tests
             Assert.That(InAnimation(visual, "IdleToAttack") || InAnimation(visual, "RunToAttack"), Is.False, "not in the air");
         }
 
-        // 2026-12-01 evening (animation session): the slam's landing and a lift that never rose end with their own returns.
+        // 2026-12-01 evening (animation session): a lift that never rose ends with its own return. The slam's kneeling landing
+        // shows only while it strikes: its recovery already plays its return (two frames, the sword lowered then gone; 12-02
+        // night, user), which runs on into idle.
         [UnityTest] public IEnumerator TheSlamAndTheLiftEndWithTheirOwnReturns()
         {
             var state = new State(); var visual = Visual(state);
             yield return RenderFrame();
-            foreach (var (kind, pose, settle) in new[] { (PlayerAttack.Slam, "SlamLand", "ReturnSlam"), (PlayerAttack.Lift, "Lift", "ReturnLift") })
+            Attack(state, PlayerAttack.Slam, 1, false, PlayerAttackPhase.Active, .5f);
+            yield return RenderFrame();
+            AssertFrame(visual, "SlamLand", "hero_slam_land_front");
+            Attack(state, PlayerAttack.Slam, 1, false, PlayerAttackPhase.Recovery, .1f);
+            yield return RenderFrame();
+            AssertFrame(visual, "ReturnSlam", "hero_bridge_return_slam_03");
+            state.AttackPhase = PlayerAttackPhase.Ready;
+            yield return new WaitForSeconds(.35f); yield return null;
+            Assert.That(InAnimation(visual, "Idle"), Is.True, "then idle");
+            foreach (var (kind, pose, settle) in new[] { (PlayerAttack.Lift, "Lift", "ReturnLift") })
             {
                 Attack(state, kind, 1, false, PlayerAttackPhase.Recovery, .9f);
                 yield return RenderFrame();
@@ -1130,8 +1143,9 @@ namespace ActionPlatformer.Tests
             // The landing crescent is an effect now (12-02): the sprite lands straight into its landed pose, one kneeling
             // frame held to the end (front-on landing, same day).
             yield return RenderFrame(); AssertFrame(visual, "SlamLand", "hero_slam_land_front");
+            // Its recovery plays the return (12-02 night): the sword lowered first.
             Attack(state, PlayerAttack.Slam, 1, false, PlayerAttackPhase.Recovery, .8f);
-            yield return RenderFrame(); AssertFrame(visual, "SlamLand", "hero_slam_land_front");
+            yield return RenderFrame(); AssertFrame(visual, "ReturnSlam", "hero_bridge_return_slam_03");
             Attack(state, PlayerAttack.Slam, 1, true, PlayerAttackPhase.Recovery);
             yield return RenderFrame();
             Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Fall"), Is.True, "No landing pose when descent timed out in midair.");

@@ -178,6 +178,35 @@ namespace ActionPlatformer.Tests
             Assert.That(behind.DamageVersion != before, Is.EqualTo(sweeps), sweeps ? "the landing blade reaches it" : "the dive's box does not");
         }
 
+        // 12-02 night (user: 방향 유지): a slam at a monster on her other side turns her toward it, and she keeps facing it
+        // once the slam is over (before, she snapped back to the way she faced before the slam).
+        [UnityTest] public IEnumerator ASlamKeepsTheWayItTurned()
+        {
+            Setup(true);
+            yield return Settle();
+            input.Command.Move = Vector2.left;
+            yield return null; yield return Step;
+            input.Command.Move = Vector2.zero;
+            yield return Settle();
+            Assert.That(player.Facing, Is.EqualTo(-1f), "facing left first");
+            var below = Dummy(.0f);   // below her and to her right
+            below.transform.position += Vector3.right * .3f;
+            player.Motor.Teleport(new Vector2(player.Motor.Position.x, FloorY + .5f + 1.8f + .85f));
+            Physics2D.SyncTransforms();
+            yield return Step;
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            yield return null;
+            input.Command.AttackHeld = false;
+            float until = Time.realtimeSinceStartup + 2f;
+            while (player.Combat.Attack != PlayerAttack.Slam && Time.realtimeSinceStartup < until) yield return Step;
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Slam));
+            Assert.That(player.Facing, Is.EqualTo(1f), "the slam turns her toward the monster");
+            until = Time.realtimeSinceStartup + 3f;
+            while (player.Combat.IsAttacking && Time.realtimeSinceStartup < until) yield return Step;
+            yield return Settle();
+            Assert.That(player.Facing, Is.EqualTo(1f), "and she keeps facing it after");
+        }
+
         // Just past the box's end (2.725 from her centre: half her width + reach 2.4), still inside the first crescent.
         [UnityTest] public IEnumerator TheFirstSwingReachesAsFarAsItsCrescent([Values(true, false)] bool sweeps)
         {

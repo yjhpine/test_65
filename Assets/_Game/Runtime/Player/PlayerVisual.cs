@@ -120,7 +120,9 @@ namespace ActionPlatformer.Player
         // Second bridge set (2026-12-01 evening, animation session): own returns after the slam and the lift, an air swing
         // ending in the air breaking its sword into the fall, and turning round on the ground (drawn turning left to right
         // through the front, played with the new facing's flip). The emergence's own fall (EmergenceFall) is no longer
-        // played: since 12-02 the emergence swings the lift's motion and ends like it.
+        // played: since 12-02 the emergence swings the lift's motion and ends like it. The slam's own return (ReturnSlam)
+        // is cut to its last two frames (the sword lowered, then gone; 12-02 night, user picked the three frames to drop)
+        // and starts as soon as the kneeling landing's recovery does (see UpdateAttackAnimation).
         private static readonly int ReturnSlam = Animator.StringToHash("Base Layer.ReturnSlam");
         private static readonly int ReturnLift = Animator.StringToHash("Base Layer.ReturnLift");
         private static readonly int AirFall1 = Animator.StringToHash("Base Layer.AirFall1");
@@ -488,6 +490,23 @@ namespace ActionPlatformer.Player
                 previousAttackVersion = attack.Version;
                 return;
             }
+            // The slam's kneeling landing shows only while it strikes: its recovery already plays the return (the sword
+            // lowered, then gone; 12-02 night, user). Game timing is unchanged; the return carries on past the recovery as
+            // a settle bridge (moving cuts it), then idle.
+            if (attack.Kind == PlayerAttack.Slam && phase == PlayerAttackPhase.Recovery && motionState.IsGrounded &&
+                clipLengths.TryGetValue(ReturnSlam, out float returnLength))
+            {
+                animator.SetBool(ActionOverride, true);
+                if (currentAction != ReturnSlam || attack.Version != previousAttackVersion)
+                {
+                    animator.Play(ReturnSlam, 0, 0f);
+                    bridgeUntil = Time.timeAsDouble + returnLength;
+                }
+                bridge = ReturnSlam;
+                currentAction = ReturnSlam;
+                previousAttackVersion = attack.Version;
+                return;
+            }
             int strike = SwingVariant(attack);
             // The strong strike has its own pose (windup, then the end pose held), whichever way it throws. Without that
             // state it reuses the side swing, or the lift when thrown upward.
@@ -603,8 +622,9 @@ namespace ActionPlatformer.Player
             return clipLengths.ContainsKey(HoldPose) ? HoldPose : 0;
         }
 
-        // Each ground swing's own return; the slam's landing, a lift that did not rise and an air swing that came down
-        // have their own (air 1 and 3 share the first), the rest the first ground swing's.
+        // Each ground swing's own return; the slam's landing (normally already into it during the recovery), a lift that did
+        // not rise and an air swing that came down have their own (air 1 and 3 share the first), the rest the first ground
+        // swing's.
         private int ReturnBridge(int endedAttack) => endedAttack == Strike ? ReturnStrike
             : endedAttack == GroundAttacks[2] ? ReturnSpin
             : endedAttack == GroundAttacks[1] ? ReturnIdle2

@@ -48,10 +48,10 @@ namespace ActionPlatformer.Player
         // The lift's arch rides on her instead of staying put (12-02, user: vfx도 따라가야함): the lift and the emergence (which
         // swings the lift's motion) carry her up while it plays.
         private readonly bool[] arcFollow = new bool[2];
-        // The slam's landing blade rises through her middle (12-02, front-on kneeling landing, animation session): it is
-        // drawn behind her sprite; every other crescent in front.
-        private readonly bool[] arcBehind = new bool[2];
-        private readonly int arcFrontOrder, arcBehindOrder;
+        // The slam's landing blade rises through her middle (12-02, front-on kneeling landing) and is drawn in front of
+        // everything, covering her (12-02 night, user: vfx가 제일 앞단에 보이게); every other crescent just in front of her.
+        private readonly bool[] arcOnTop = new bool[2];
+        private readonly int arcFrontOrder, arcTopOrder;
         private readonly float arcFps;
         private uint arcVersion;
 
@@ -94,7 +94,7 @@ namespace ActionPlatformer.Player
             strongSlash.SetPropertyBlock(block);
             arcFps = Mathf.Max(1f, profile != null ? profile.GroundArcFps : 60f);
             arcFrontOrder = source.sortingOrder + 3;
-            arcBehindOrder = source.sortingOrder - 1;
+            arcTopOrder = source.sortingOrder + 4;
             for (int i = 0; i < arcs.Length; i++)
             {
                 arcs[i] = Create("Ground arc " + i, source, effectMaterial);
@@ -244,7 +244,7 @@ namespace ActionPlatformer.Player
                 arcOrigin[started] = owner.position;
                 arcFlip[started] = actions.Facing < 0f;
                 arcFollow[started] = attack.Kind == PlayerAttack.Lift || attack.Kind == PlayerAttack.Emergence;
-                arcBehind[started] = attack.Kind == PlayerAttack.Slam;
+                arcOnTop[started] = attack.Kind == PlayerAttack.Slam;
             }
             for (int i = 0; i < arcs.Length; i++)
             {
@@ -255,7 +255,7 @@ namespace ActionPlatformer.Player
                 if (!arcPlaying[i]) continue;
                 arcs[i].sprite = arcFrames[i][frame];
                 arcs[i].flipX = arcFlip[i];
-                arcs[i].sortingOrder = arcBehind[i] ? arcBehindOrder : arcFrontOrder;
+                arcs[i].sortingOrder = arcOnTop[i] ? arcTopOrder : arcFrontOrder;
                 PlaceNative(arcs[i], arcFollow[i] ? (Vector2)owner.position : arcOrigin[i]);
             }
         }

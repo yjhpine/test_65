@@ -221,7 +221,7 @@ namespace ActionPlatformer.Tests
                 ("RunStop", 2, .16f), ("LandIdle", 2, .15f),
                 ("RunStart", 1, .06f), ("IdleToAttack", 1, .04f), ("RunToAttack", 1, .04f),
                 // Second set (12-01 evening): own returns after the slam and the lift, air endings into the fall, turns.
-                ("ReturnSlam", 4, .28f), ("ReturnLift", 4, .28f), ("EmergenceFall", 1, .06f), ("AirFall1", 2, .12f),
+                ("ReturnSlam", 2, .14f), ("ReturnLift", 4, .28f), ("EmergenceFall", 1, .06f), ("AirFall1", 2, .12f),
                 ("AirFall2", 2, .12f), ("TurnIdle", 2, .1f), ("TurnRun", 2, .1f),
                 // Picking up and throwing an enemy (12-01 night); holding loops (below).
                 ("Grab", 3, .33f), ("Throw", 4, .51f),

@@ -801,6 +801,9 @@ namespace ActionPlatformer.Player
         private void FixedUpdate()
         {
             StepPhysics();
+            // An attack keeps the way it turned once it ends (12-02, user: 방향 유지): the lift, the slam and the emergence
+            // turn toward their target, so she stays facing it after (side and air swings already keep their start).
+            if (Combat != null && Combat.IsAttacking) facing = Combat.Facing;
             CarryHeld();
         }
 
