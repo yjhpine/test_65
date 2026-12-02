@@ -389,7 +389,7 @@ namespace ActionPlatformer.Player
             if (!sweep.HasValue) return null;
             var s = sweep.Value;
             Vector2 center = (Vector2)body.bounds.center + new Vector2(s.center.x * Facing, s.center.y);
-            return new PlayerLaunchStrike.CrescentReach { Center = center, Radii = s.radii, From = s.from, To = s.to, Facing = Facing };
+            return new PlayerLaunchStrike.CrescentReach { Center = center, Radii = s.radii, From = s.from, To = s.to, Facing = Facing, Lean = s.lean };
         }
 
         // The ground finisher's spin: its ring goes round her.
@@ -404,7 +404,9 @@ namespace ActionPlatformer.Player
         // Adds the monsters inside the sweep (those not already listed).
         private void AddSweepCandidates(PlayerLaunchStrike.CrescentReach sweep)
         {
-            Physics2D.OverlapCircle(sweep.Center, Mathf.Max(sweep.Radii.x, sweep.Radii.y), UnitPhysics2D.Filter(tuning.TargetMask), sweepCandidates);
+            // A leaning slash reaches its lean further back at its top.
+            float reach = Mathf.Max(sweep.Radii.x, sweep.Radii.y) + Mathf.Abs(sweep.Lean) * sweep.Radii.y;
+            Physics2D.OverlapCircle(sweep.Center, reach, UnitPhysics2D.Filter(tuning.TargetMask), sweepCandidates);
             for (int i = 0; i < sweepCandidates.Count; i++)
                 if (!candidates.Contains(sweepCandidates[i]) && sweep.Contains(sweepCandidates[i])) candidates.Add(sweepCandidates[i]);
         }

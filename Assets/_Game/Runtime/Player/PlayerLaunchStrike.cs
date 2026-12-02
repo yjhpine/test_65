@@ -19,13 +19,32 @@ namespace ActionPlatformer.Player
             public Vector2 Radii;
             public float From, To;
             public float Facing;
+            // A leaning ellipse (the slam's blade, 12-02): every unit above the center moves this far back, away from
+            // the facing. 0 = upright.
+            public float Lean;
 
-            // A body is inside when its point nearest the ellipse's center is.
+            // A body is inside when its point nearest the ellipse's center is. With a lean, the body's bounds are taken
+            // into the upright ellipse's space (each row shifted forward by Lean per unit up): its row nearest the
+            // center, then that row's point nearest the center. That point is part of the body, so a hit is never a
+            // body outside the blade; with no lean it is the same nearest point as before.
             public bool Contains(Collider2D body)
             {
                 if (!(Radii.x > 0f) || !(Radii.y > 0f)) return false;
-                Vector2 offset = body.ClosestPoint(Center) - Center;
-                var local = new Vector2(offset.x * (Facing < 0f ? -1f : 1f) / Radii.x, offset.y / Radii.y);
+                float side = Facing < 0f ? -1f : 1f;
+                Vector2 offset;
+                if (Lean == 0f)
+                {
+                    offset = body.ClosestPoint(Center) - Center;
+                    offset.x *= side;
+                }
+                else
+                {
+                    Bounds bounds = body.bounds;
+                    float up = Mathf.Clamp(Center.y, bounds.min.y, bounds.max.y) - Center.y;
+                    float a = (bounds.min.x - Center.x) * side + up * Lean, b = (bounds.max.x - Center.x) * side + up * Lean;
+                    offset = new Vector2(Mathf.Clamp(0f, Mathf.Min(a, b), Mathf.Max(a, b)), up);
+                }
+                var local = new Vector2(offset.x / Radii.x, offset.y / Radii.y);
                 if (local.sqrMagnitude > 1f + 1e-4f) return false;
                 if (local.sqrMagnitude < 1e-8f) return true;
                 float angle = Mathf.Atan2(local.y, local.x) * Mathf.Rad2Deg;

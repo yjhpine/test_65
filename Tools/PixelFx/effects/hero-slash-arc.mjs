@@ -42,12 +42,13 @@ export const ARCS = {
   // the top and thin at the ends.
   lift: { k: 0.5, T: 0.72, center: [67, 110], R: 21, W: 6, sq: 3, a0: 0, a1: 180, lead: 0.49, ccw: true },
   // The slam's landing (user sketch, 12-02 "내려찍기는 이런 느낌"; re-centred the same day for the front-on kneeling landing,
-  // user "검기가 거의 중앙에 오게", values from the animation session): a very tall blade rising straight from the floor,
-  // cut from its tip down to the floor. The front-upper quarter of a tall ellipse whose centre sits on the floor at x 58:
-  // its left side stands straight up there, the base runs x 58 to 82 with its middle on the landing pose's sword (x 67-68),
-  // and the tip leans back to x 54, row 10. It passes through her middle, so the game draws it behind her. On a taller
-  // canvas.
-  slam: { k: 0.5, T: 0.72, center: [58, 120], R: 24, W: 26, sq: 4.65, a0: 99.6, a1: 0, lead: 0.15, ccw: false,
+  // user "검기가 거의 중앙에 오게", then "내려찍기 검기 칼에 맞춰줘", values from the animation session): a very tall blade
+  // shooting up out of the landing pose's sword, cut from its tip down to the floor. The front-upper quarter of a tall
+  // ellipse whose centre sits on the floor at the sword's tip (x 70), sheared along the sword's 10-degree tilt (lean =
+  // tan 10: x moves 0.176 px left per px up): its straight side rises from the sword tip along the blade, the base runs
+  // x 70 to 94, and the tip leans back to about x 51, row 10. The game draws it in front of everything (her included).
+  // On a taller canvas.
+  slam: { k: 0.5, T: 0.72, center: [70, 120], R: 24, W: 26, sq: 4.65, a0: 95, a1: 0, lead: 0.15, ccw: false, lean: 0.176,
     size: [384, 448], origin: [160, 336] }
 };
 
@@ -55,6 +56,8 @@ export function makeArc(name) {
   const A = ARCS[name], k = A.k, T = A.T;
   const c = A.center ?? [PIVOT[0] + (A.c[0] - PIVOT[0]) * k, PIVOT[1] + (A.c[1] - PIVOT[1]) * k];
   const R = A.R ?? 128 * k, W = A.W ?? 52 * k, sq = A.sq, lead = A.lead;
+  // lean: a horizontal shear about the centre row - every px above it moves lean px to the left (0 = no lean).
+  const lean = A.lean ?? 0;
   // Parts of the sweep that show: all of it, or all but the stretch behind her body.
   const hidden = s => !!A.hide && s > A.hide[0] && s < A.hide[1];
   const parts = (s0, s1) => !A.hide ? [[s0, s1]]
@@ -73,7 +76,8 @@ export function makeArc(name) {
   // point on the arc at progress s (0 trailing end, 1 head), radius r in sprite px, in art space
   const at = (s, r, dx = 0, dy = 0) => {
     const th = (A.a0 + dir * SPAN * s) * Math.PI / 180;
-    return [(c[0] + Math.cos(th) * r - PIVOT[0]) * S + dx, (c[1] - Math.sin(th) * r * sq - PIVOT[1]) * S + dy];
+    const y = c[1] - Math.sin(th) * r * sq;
+    return [(c[0] + Math.cos(th) * r - (c[1] - y) * lean - PIVOT[0]) * S + dx, (y - PIVOT[1]) * S + dy];
   };
   function band(p, s0, s1, r, width, color, alpha, dx = 0, dy = 0) {
     for (const [a, b] of parts(s0, s1)) bandPart(p, a, b, r, width, color, alpha, dx, dy);
@@ -90,8 +94,9 @@ export function makeArc(name) {
   }
   function crescent(p, tail, head, thin, keep, dash, cols) {
     for (let sy = Math.floor(c[1] - R * sq) - 1; sy <= Math.ceil(c[1] + R * sq) + 1; sy++) {
-      for (let sx = Math.floor(c[0] - R) - 1; sx <= Math.ceil(c[0] + R) + 1; sx++) {
-        const dx = sx + 0.5 - c[0], dy = (c[1] - (sy + 0.5)) / sq, r = Math.hypot(dx, dy);
+      const shift = (c[1] - (sy + 0.5)) * lean;
+      for (let sx = Math.floor(c[0] - R - Math.max(0, shift)) - 1; sx <= Math.ceil(c[0] + R - Math.min(0, shift)) + 1; sx++) {
+        const dx = sx + 0.5 + shift - c[0], dy = (c[1] - (sy + 0.5)) / sq, r = Math.hypot(dx, dy);
         if (r > R) continue;
         const th = Math.atan2(dy, dx) * 180 / Math.PI;
         const d = A.ccw ? ((th - A.a0) % 360 + 360) % 360 : ((A.a0 - th) % 360 + 360) % 360;

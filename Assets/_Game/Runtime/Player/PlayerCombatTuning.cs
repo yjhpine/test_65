@@ -68,6 +68,8 @@ namespace ActionPlatformer.Player
             public Vector2 radii;
             public float from;
             public float to;
+            [Tooltip("Lean of the slash: every unit above its centre moves this far back (toward behind her); 0 = upright.")]
+            public float lean;
             public bool On => radii.x > 0f && radii.y > 0f;
         }
         [Header("Ground swing reach: the drawn slash (radii 0 turns one off)")]
@@ -88,10 +90,10 @@ namespace ActionPlatformer.Player
         [Tooltip("Lift (user sketch, 12-02): a tall arch round her, from her front at hip height over her head to her back " +
             "(lift arc), besides its box above. The emergence swings the same motion and strikes the same arch (12-02).")]
         [SerializeField] private SwingSweep liftSweep = new SwingSweep { center = new Vector2(.063f, -.383f), radii = new Vector2(.875f, 2.625f), from = 180f, to = 0f };
-        [Tooltip("The slam's landing (user sketch, 12-02; re-centred the same day for the front-on kneeling landing): a very " +
-            "tall blade rising from the floor through her middle (slam arc, centre x 58 = 0.31 behind her centre), struck " +
-            "when she lands.")]
-        [SerializeField] private SwingSweep slamSweep = new SwingSweep { center = new Vector2(-.3125f, -.8f), radii = new Vector2(1f, 4.65f), from = 99.6f, to = 0f };
+        [Tooltip("The slam's landing (user sketch, 12-02; then lined up with the landing pose's sword, user: 내려찍기 검기 칼에 " +
+            "맞춰줘): a very tall blade shooting up out of the sword from its tip on the floor (slam arc, centre x 70 = 0.19 " +
+            "ahead of her centre), leaning back along the sword's 10-degree tilt (lean tan 10), struck when she lands.")]
+        [SerializeField] private SwingSweep slamSweep = new SwingSweep { center = new Vector2(.1875f, -.8f), radii = new Vector2(1f, 4.65f), from = 95f, to = 0f, lean = .176f };
         [SerializeField, Min(0f)] private float emergenceSpeed = 10f;
         [SerializeField, Min(0.01f)] private float forcedDuration = 0.35f;
         [SerializeField, Min(0f)] private float hitStun = 0.25f;
@@ -271,6 +273,7 @@ namespace ActionPlatformer.Player
         private static bool Positive(float value) => value > 0f && !float.IsInfinity(value);
         private static bool NonNegative(float value) => value >= 0f && !float.IsInfinity(value);
         private static bool ValidSweep(SwingSweep sweep) => NonNegative(sweep.radii.x) && NonNegative(sweep.radii.y) &&
-            sweep.from >= sweep.to && !float.IsInfinity(sweep.center.x) && !float.IsInfinity(sweep.center.y);
+            sweep.from >= sweep.to && !float.IsInfinity(sweep.center.x) && !float.IsInfinity(sweep.center.y) &&
+            !float.IsNaN(sweep.lean) && !float.IsInfinity(sweep.lean);
     }
 }

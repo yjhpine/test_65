@@ -17,8 +17,8 @@
     0.4166666666666667,
     0.25
   ],
-  "rgbaSha256": "9764d311134e16fdcda86e6ecd3470c76af492a114bf5efdad7a6762f81f732d",
+  "rgbaSha256": "24a4555f2f8d34ab7b4a164eeb2364d1a204166ca5afe039239028824fd57c6d",
   "deterministic": true,
   "edgePixels": 0,
-  "lastFrameEmpty": true
+  "lastFrameEmpty": false
 }

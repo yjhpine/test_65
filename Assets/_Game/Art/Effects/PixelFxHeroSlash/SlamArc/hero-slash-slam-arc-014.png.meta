@@ -121,10 +121,10 @@ TextureImporter:
       name: hero-slash-slam-arc-014_0
       rect:
         serializedVersion: 2
-        x: 167
-        y: 72
-        width: 43
-        height: 225
+        x: 155
+        y: 198
+        width: 39
+        height: 87
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -143,10 +143,10 @@ TextureImporter:
       name: hero-slash-slam-arc-014_1
       rect:
         serializedVersion: 2
-        x: 173
+        x: 175
         y: 192
         width: 13
-        height: 19
+        height: 13
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -166,9 +166,9 @@ TextureImporter:
       rect:
         serializedVersion: 2
         x: 177
-        y: 184
-        width: 7
-        height: 9
+        y: 142
+        width: 33
+        height: 55
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -187,10 +187,10 @@ TextureImporter:
       name: hero-slash-slam-arc-014_3
       rect:
         serializedVersion: 2
-        x: 181
-        y: 156
-        width: 9
-        height: 19
+        x: 193
+        y: 140
+        width: 11
+        height: 7
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -209,10 +209,10 @@ TextureImporter:
       name: hero-slash-slam-arc-014_4
       rect:
         serializedVersion: 2
-        x: 181
-        y: 126
-        width: 11
-        height: 29
+        x: 194
+        y: 147
+        width: 6
+        height: 8
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -231,10 +231,10 @@ TextureImporter:
       name: hero-slash-slam-arc-014_5
       rect:
         serializedVersion: 2
-        x: 186
-        y: 100
-        width: 8
-        height: 11
+        x: 193
+        y: 72
+        width: 41
+        height: 69
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -253,10 +253,10 @@ TextureImporter:
       name: hero-slash-slam-arc-014_6
       rect:
         serializedVersion: 2
-        x: 188
-        y: 86
-        width: 6
-        height: 15
+        x: 197
+        y: 112
+        width: 13
+        height: 17
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}

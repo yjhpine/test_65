@@ -8,9 +8,6 @@ TextureImporter:
   - first:
       213: -5922570018613684202
     second: hero-slash-slam-arc-009_1
-  - first:
-      213: -1761744406735682798
-    second: hero-slash-slam-arc-009_2
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -109,10 +106,10 @@ TextureImporter:
       name: hero-slash-slam-arc-009_0
       rect:
         serializedVersion: 2
-        x: 155
-        y: 284
-        width: 17
-        height: 11
+        x: 143
+        y: 276
+        width: 21
+        height: 17
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -131,10 +128,10 @@ TextureImporter:
       name: hero-slash-slam-arc-009_1
       rect:
         serializedVersion: 2
-        x: 157
-        y: 71
-        width: 53
-        height: 214
+        x: 151
+        y: 70
+        width: 81
+        height: 209
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -145,28 +142,6 @@ TextureImporter:
       bones: []
       spriteID: 618172b72fdcecda0800000000000000
       internalID: -5922570018613684202
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: hero-slash-slam-arc-009_2
-      rect:
-        serializedVersion: 2
-        x: 192
-        y: 124
-        width: 12
-        height: 37
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 2130d73dbc60d87e0800000000000000
-      internalID: -1761744406735682798
       vertices: []
       indices: 
       edges: []
@@ -187,7 +162,6 @@ TextureImporter:
     nameFileIdTable:
       hero-slash-slam-arc-009_0: -6063672348238349134
       hero-slash-slam-arc-009_1: -5922570018613684202
-      hero-slash-slam-arc-009_2: -1761744406735682798
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

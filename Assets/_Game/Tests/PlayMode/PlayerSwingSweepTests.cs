@@ -121,13 +121,15 @@ namespace ActionPlatformer.Tests
             var emergence = live.SweepFor(PlayerAttack.Emergence, 1, false).Value;
             Assert.That(emergence.center, Is.EqualTo(lift.center)); Assert.That(emergence.radii, Is.EqualTo(lift.radii));
             Assert.That(emergence.from, Is.EqualTo(lift.from)); Assert.That(emergence.to, Is.EqualTo(lift.to));
-            // The slam's landing blade (user sketch, re-centred for the front-on kneeling landing): rising from the floor
-            // through her middle, 4.65 high.
+            // The slam's landing blade (user sketch, then lined up with the landing's sword, 내려찍기 검기 칼에 맞춰줘): shooting
+            // up from the sword's tip on the floor, 4.65 high, leaning back along the sword's 10-degree tilt.
             var slam = live.SweepFor(PlayerAttack.Slam, 1, false).Value;
-            Assert.That(slam.from, Is.EqualTo(99.6f)); Assert.That(slam.to, Is.EqualTo(0f));
+            Assert.That(slam.from, Is.EqualTo(95f)); Assert.That(slam.to, Is.EqualTo(0f));
             Assert.That(slam.center.y, Is.EqualTo(-.8f).Within(.01f), "its foot on the floor");
-            Assert.That(slam.center.x, Is.EqualTo((58f - 65.5f) / 24f).Within(.01f), "its left side just behind her middle");
+            Assert.That(slam.center.x, Is.EqualTo((70f - 65.5f) / 24f).Within(.01f), "its foot at the sword's tip");
             Assert.That(slam.radii.x, Is.EqualTo(1f).Within(.01f)); Assert.That(slam.radii.y, Is.EqualTo(4.65f).Within(.01f));
+            Assert.That(slam.lean, Is.EqualTo(Mathf.Tan(10f * Mathf.Deg2Rad)).Within(.001f), "the sword's tilt");
+            Assert.That(first.lean, Is.EqualTo(0f), "the other slashes stand upright");
             Assert.That(live.SweepFor(PlayerAttack.Strong, 1, false).HasValue, Is.False, "the strong strike has its own crescent");
             Assert.That(PlayerCombatTuning.SweepReplacesBox(PlayerAttack.Air) && PlayerCombatTuning.SweepReplacesBox(PlayerAttack.Side), Is.True);
             Assert.That(PlayerCombatTuning.SweepReplacesBox(PlayerAttack.Lift) || PlayerCombatTuning.SweepReplacesBox(PlayerAttack.Slam), Is.False);
@@ -176,6 +178,38 @@ namespace ActionPlatformer.Tests
             until = Time.realtimeSinceStartup + 3f;
             while (player.Combat.IsAttacking && Time.realtimeSinceStartup < until) yield return Step;
             Assert.That(behind.DamageVersion != before, Is.EqualTo(sweeps), sweeps ? "the landing blade reaches it" : "the dive's box does not");
+        }
+
+        // 12-02 night (user: 내려찍기 검기 칼에 맞춰줘): the landing blade rises out of the sword's tip just ahead of her and
+        // leans back along the sword, so 4 above the floor it is behind her middle: a monster hanging there just behind her
+        // is struck, one just ahead of her is not (an upright blade from the same foot would do the opposite).
+        [UnityTest] public IEnumerator TheSlamBladeLeansBackLikeTheSword()
+        {
+            Setup(true);
+            var below = Dummy(.0f);   // under her: the slam's target
+            below.transform.position += Vector3.right * .3f;
+            var behind = Dummy(-.1f);
+            var ahead = Dummy(.15f);
+            foreach (var hung in new[] { behind, ahead })
+            {
+                hung.GetComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
+                hung.transform.position += Vector3.up * 4f;   // its feet 4 above the floor
+            }
+            player.Motor.Teleport(new Vector2(player.Motor.Position.x, FloorY + .5f + 1.8f + .85f));
+            Physics2D.SyncTransforms();
+            yield return Step;
+            uint behindBefore = behind.DamageVersion, aheadBefore = ahead.DamageVersion;
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            yield return null;
+            input.Command.AttackHeld = false;
+            float until = Time.realtimeSinceStartup + 2f;
+            while (player.Combat.Attack != PlayerAttack.Slam && Time.realtimeSinceStartup < until) yield return Step;
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Slam), "a slam at the monster below");
+            Assert.That(player.Facing, Is.EqualTo(1f));
+            until = Time.realtimeSinceStartup + 3f;
+            while (player.Combat.IsAttacking && Time.realtimeSinceStartup < until) yield return Step;
+            Assert.That(behind.DamageVersion != behindBefore, Is.True, "high up, the leaning blade is behind her middle");
+            Assert.That(ahead.DamageVersion != aheadBefore, Is.False, "and no longer ahead of it");
         }
 
         // 12-02 night (user: 방향 유지): a slam at a monster on her other side turns her toward it, and she keeps facing it

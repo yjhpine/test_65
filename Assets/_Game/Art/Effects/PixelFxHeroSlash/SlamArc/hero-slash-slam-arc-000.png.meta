@@ -103,8 +103,8 @@ TextureImporter:
       name: hero-slash-slam-arc-000_0
       rect:
         serializedVersion: 2
-        x: 125
-        y: 261
+        x: 117
+        y: 263
         width: 25
         height: 25
       alignment: 0
