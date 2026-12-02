@@ -74,8 +74,9 @@ namespace ActionPlatformer.Player
                 var body = UnitPhysics2D.Body(target);
                 if (body == null) continue;
                 Vector2 point = body.ClosestPoint(center);
-                // Gathered wider for the crescent: keep only those in the radius or inside the crescent.
-                if (crescent.HasValue && (point - center).magnitude > radius + 1e-4f && !crescent.Value.Contains(body)) continue;
+                // Gathered wider for the crescent: keep only those in the radius (none when it is 0) or inside the crescent.
+                bool inRadius = radius > 0f && (point - center).magnitude <= radius + 1e-4f;
+                if (crescent.HasValue && !inRadius && !crescent.Value.Contains(body)) continue;
                 struck.Add(target);
                 if (!UnitPhysics2D.HasSolidSight(center, point, obstacleMask, rays)) continue;
                 Vector2 outward = (Vector2)body.bounds.center - center;

@@ -15,7 +15,7 @@ MonoBehaviour:
   chargeTime: 0.3
   indicatorDelay: 0.12
   maxChargeTime: 1
-  radius: 2.4
+  radius: 0
   damage: 20
   launchSpeed: 22
   launchLift: 8

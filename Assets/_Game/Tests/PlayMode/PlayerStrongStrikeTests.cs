@@ -302,34 +302,43 @@ namespace ActionPlatformer.Tests
             while (unit.CurrentHealth == before && Time.realtimeSinceStartup < until) yield return null;
         }
 
+        // Both in front (12-03: nothing behind her is struck): one beside her, one over her head, whose outward
+        // direction is straight up, so it shows the launch follows the cursor.
         [UnityTest] public IEnumerator ChargedReleaseLaunchesEveryEnemyInReachTowardTheCursor()
         {
             yield return ChargeUp(new Vector2(4f, 3f));
             var right = Patrol(1.5f);
-            var left = Patrol(-1.5f);
+            var above = Patrol(.5f, 153.3f);
+            Body(above).gravityScale = 0f;
             yield return null; yield return Step;
             input.Command.AttackHeld = false;
-            yield return UntilHit(left);
+            yield return UntilHit(above);
             Assert.That(right.CurrentHealth, Is.EqualTo(30));
-            Assert.That(left.CurrentHealth, Is.EqualTo(30));
-            foreach (var enemy in new[] { right, left })
+            Assert.That(above.CurrentHealth, Is.EqualTo(30));
+            foreach (var enemy in new[] { right, above })
             {
                 Assert.That(Body(enemy).linearVelocity.x, Is.GreaterThan(5f), "toward the cursor, not outward");
                 Assert.That(Body(enemy).linearVelocity.y, Is.GreaterThan(1f));
             }
         }
 
-        // Out of reach: behind her past the radius, and in front past the crescent's tip.
+        // Out of reach: behind her, even right behind (12-03, user: 파란 원을 제거 — no circle round her any more), and in
+        // front past the crescent's tip. The one beside her in front shows the strike went off.
         [UnityTest] public IEnumerator EnemiesOutsideReachAreUntouched()
         {
             yield return ChargeUp(new Vector2(4f, 0f));
+            var front = Patrol(1.5f);
+            var nearBehind = Patrol(-1.5f);
             var behind = Patrol(-3.5f);
             // 12-01: she steps 0.75 forward before the strike lands, so "past the crescent" is measured from there.
             var beyond = Patrol(6.8f + .75f);
             yield return null; yield return Step;
             yield return Release();
             yield return new WaitForSeconds(.4f);
-            Assert.That(behind.CurrentHealth, Is.EqualTo(50), "behind, past the radius");
+            // Launched right, it may die crashing into the far one; either way it was struck.
+            Assert.That(front.CurrentHealth, Is.LessThan(50), "in front, struck");
+            Assert.That(nearBehind.CurrentHealth, Is.EqualTo(50), "right behind her: no circle round her");
+            Assert.That(behind.CurrentHealth, Is.EqualTo(50), "behind");
             Assert.That(beyond.CurrentHealth, Is.EqualTo(50), "past the crescent");
         }
 
@@ -375,16 +384,25 @@ namespace ActionPlatformer.Tests
             Assert.That(enemy.IsAlive, Is.False);
         }
 
+        // Both in front of her (12-03: nothing behind her is struck): the soldier facing her, so its front shield is
+        // toward her, and the boss past it.
         [UnityTest] public IEnumerator ShieldSoldierFrontAndBossFollowTheBurstRules()
         {
-            yield return ChargeUp(new Vector2(0f, 4f));
             var soldier = Enemy("Enemies/ShieldSoldier", new Vector2(10f, 151.31f), true);
             yield return null;
             float facing = soldier.GetComponent<EnemyCombat2D>().Facing;
             soldier.Owner.Fsm.Stop();
-            Body(soldier).position = new Vector2(-facing * 1.5f, 151.31f);
+            float side = -facing;   // where the soldier stands so it faces her; she faces it
+            input.Command.Move = new Vector2(side, 0f);
+            yield return Step; yield return Step;
+            input.Command.Move = Vector2.zero;
+            yield return new WaitForSeconds(.15f);
+            Assert.That(player.Facing, Is.EqualTo(side));
+            yield return ChargeUp(new Vector2(0f, 4f));   // straight up keeps her facing
+            float x = PlayerCenter.x;
+            Body(soldier).position = new Vector2(x + side * 1.5f, 151.31f);
             soldier.transform.position = Body(soldier).position;
-            var boss = Enemy("Bosses/TestBoss", new Vector2(facing * 2f, 151.72f));
+            var boss = Enemy("Bosses/TestBoss", new Vector2(x + side * 3.5f, 151.72f));
             yield return null;
             Physics2D.SyncTransforms();
             Vector2 bossAt = Body(boss).position;
@@ -397,18 +415,20 @@ namespace ActionPlatformer.Tests
             Assert.That(Mathf.Abs(Body(boss).position.x - bossAt.x), Is.LessThan(.05f));
         }
 
+        // The target stands past the swing's reach but inside the strike's crescent (12-03: it used to stand behind her,
+        // in the circle the strike no longer has).
         [UnityTest] public IEnumerator ReleaseDuringASwingFiresWhenReady()
         {
             yield return ChargeUp(new Vector2(4f, 0f));
-            var left = Patrol(-1.5f);
+            var far = Patrol(4.5f);
             yield return null; yield return Step;
-            Assert.That(player.Combat.TryAttack(null, 1f, false, Now), Is.True, "a swing that cannot reach the left side");
+            Assert.That(player.Combat.TryAttack(null, 1f, false, Now), Is.True, "a swing that cannot reach it");
             input.Command.AttackHeld = false;
             yield return null;
             Assert.That(player.Combat.Phase, Is.Not.EqualTo(PlayerAttackPhase.Ready), "released mid-swing");
-            Assert.That(left.CurrentHealth, Is.EqualTo(50));
+            Assert.That(far.CurrentHealth, Is.EqualTo(50));
             yield return new WaitForSeconds(.6f);
-            Assert.That(left.CurrentHealth, Is.EqualTo(30));
+            Assert.That(far.CurrentHealth, Is.EqualTo(30));
         }
 
         [UnityTest] public IEnumerator BurrowingDropsAReleasedStrike()
@@ -417,7 +437,8 @@ namespace ActionPlatformer.Tests
             yield return null;
             for (int i = 0; i < 10; i++) yield return Step;
             yield return ChargeUp(new Vector2(4f, 0f));
-            var left = Patrol(-1.5f);
+            // Past the swing's reach and the dummy, inside the strike's crescent had it gone off (12-03: no circle behind her).
+            var far = Patrol(5.2f);
             yield return null; yield return Step;
             Assert.That(player.Combat.TryAttack(null, 1f, false, Now), Is.True);
             input.Command.AttackHeld = false;
@@ -426,7 +447,7 @@ namespace ActionPlatformer.Tests
             yield return new WaitForSeconds(.4f);
             player.Glitch.CancelUnderground();
             yield return new WaitForSeconds(.5f);
-            Assert.That(left.CurrentHealth, Is.EqualTo(50), "no strike after the burrow");
+            Assert.That(far.CurrentHealth, Is.EqualTo(50), "no strike after the burrow");
             Assert.That(player.Combat.Attack, Is.Not.EqualTo(PlayerAttack.Strong));
         }
 

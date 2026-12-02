@@ -14,7 +14,9 @@ namespace ActionPlatformer.Player
         [Tooltip("Seconds held after which the strike goes off by itself.")]
         [SerializeField, Min(0.01f)] private float maxChargeTime = 1f;
         [Header("Strike")]
-        [SerializeField, Min(0.1f)] private float radius = 2.4f;
+        [Tooltip("A circle round her body center that is struck too, behind her included. 0 = none: only the crescent " +
+            "strikes (2026-12-03, user: 파란 원을 제거). Needs the crescent when 0.")]
+        [SerializeField, Min(0f)] private float radius = 0f;
         [SerializeField, Min(1)] private int damage = 20;
         [SerializeField, Min(0f)] private float launchSpeed = 22f;
         [Tooltip("Smallest upward speed unless aimed downward, so ground enemies fly.")]
@@ -61,7 +63,7 @@ namespace ActionPlatformer.Player
         public LayerMask ObstacleMask => obstacleMask;
 
         public bool TryValidate() => chargeTime > 0f && indicatorDelay >= 0f && indicatorDelay <= chargeTime &&
-            maxChargeTime >= chargeTime && radius > 0f &&
+            maxChargeTime >= chargeTime && radius >= 0f && (radius > 0f || HasCrescent) &&
             damage >= 1 && launchSpeed >= 0f && launchLift >= 0f && launchMaxDuration > 0f && windup >= 0f &&
             activeDuration > 0f && recovery >= 0f && chaseWindow >= 0f &&
             crescentRadii.x >= 0f && crescentRadii.y >= 0f && crescentFrom >= crescentTo;

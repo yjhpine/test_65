@@ -421,7 +421,7 @@ namespace ActionPlatformer.Player
             // Unless aimed down, a little lift so ground enemies fly.
             var velocity = new Vector2(direction.x * speed,
                 direction.y > -.3f ? Mathf.Max(direction.y * speed, strongTuning.LaunchLift) : direction.y * speed);
-            // Everything in the radius, and in front everything the long crescent sweeps over.
+            // Everything the long crescent sweeps over in front (and in the radius round her, when it is not 0; 0 since 12-03).
             Vector2 center = BodyCenter;
             float side = Combat.Facing < 0f ? -1f : 1f;
             PlayerLaunchStrike.CrescentReach? crescent = strongTuning.HasCrescent
