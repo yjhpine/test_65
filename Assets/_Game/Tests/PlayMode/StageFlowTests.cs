@@ -280,19 +280,19 @@ namespace ActionPlatformer.Tests
             }
         }
 
-        [UnityTest] public IEnumerator CameraTracksAcrossStageClampsEdgesAndRestoresDamageOffsets()
+        // 12-03 (user: 카메라 이동 제한 구역 기능 그냥 없애): the camera follows her x even at the level's ends (its
+        // height follows too, StageCameraVerticalTests).
+        [UnityTest] public IEnumerator CameraTracksAcrossStageAndRestoresDamageOffsets()
         {
             var camera = Camera.main;
             var rig = camera.transform.parent;
-            float halfWidth = camera.orthographicSize * camera.aspect;
             foreach (float x in new[] { 3f, StageWidth / 2f, StageWidth - 2f })
             {
                 player.Motor.Teleport(new Vector2(x, 5f));
                 yield return new WaitForFixedUpdate();
                 yield return null;
                 yield return null;
-                Assert.That(rig.position.x, Is.EqualTo(Mathf.Clamp(x, halfWidth, StageWidth - halfWidth)).Within(.03f));
-                Assert.That(rig.position.y, Is.EqualTo(3.4f).Within(.001f));
+                Assert.That(rig.position.x, Is.EqualTo(x).Within(.03f));
             }
             player.Feedback.PlayDamage(Vector2.right, Time.unscaledTimeAsDouble);
             yield return null;
@@ -328,13 +328,10 @@ namespace ActionPlatformer.Tests
             Assert.That(player.IsUnderground, Is.True);
         }
 
+        // The camera is on this x (no level edge stops it since 12-03; its height follows the marker or body).
         private void AssertCameraX(float expected)
         {
-            var camera = Camera.main;
-            float halfWidth = 8f * camera.aspect;
-            Assert.That(camera.transform.parent.position.x,
-                Is.EqualTo(Mathf.Clamp(expected, halfWidth, StageWidth - halfWidth)).Within(.03f));
-            Assert.That(camera.transform.parent.position.y, Is.EqualTo(3.4f).Within(.001f));
+            Assert.That(Camera.main.transform.parent.position.x, Is.EqualTo(expected).Within(.03f));
         }
 
         [UnityTest] public IEnumerator CameraFollowsUndergroundMovementAndReturnsOnCancel()

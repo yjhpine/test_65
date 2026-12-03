@@ -9,6 +9,9 @@ using UnityEngine.TestTools;
 
 namespace ActionPlatformer.Tests
 {
+    // 2026-12-03 (user: 카메라 이동 제한 구역 기능 그냥 없애 → 위아래 데드존, 위아래 한도, 좌우 경계 모두): the stage camera
+    // follows the player everywhere, up and down from the start framing (smoothed) and sideways exactly, with no dead zone,
+    // no rise or drop limit and no level edge.
     public sealed class StageCameraVerticalTests
     {
         private PlayerUnit player;
@@ -29,49 +32,39 @@ namespace ActionPlatformer.Tests
             startPlayerY = player.transform.position.y;
         }
 
-        // Holds the player in the air at a height above the start, like a jump apex or a glitch chain.
-        private IEnumerator HoldAirborne(float climb, float seconds)
+        // Holds the player at a place (x and the climb above the start), like a jump apex or a glitch chain.
+        private IEnumerator HoldAt(float x, float climb, float seconds)
         {
             body.bodyType = RigidbodyType2D.Kinematic;
             float until = Time.time + seconds;
             while (Time.time < until)
             {
                 // The motor may restore its own body mode, so pin the player every frame.
-                body.position = new Vector2(player.transform.position.x, startPlayerY + climb);
+                body.position = new Vector2(x, startPlayerY + climb);
                 player.transform.position = body.position;
                 body.linearVelocity = Vector2.zero;
                 yield return null;
             }
         }
 
-        private IEnumerator StandOnLedge(float top)
+        private IEnumerator HoldAirborne(float climb, float seconds) => HoldAt(player.transform.position.x, climb, seconds);
+
+        [UnityTest]
+        public IEnumerator EvenAJumpMovesTheCamera()
         {
-            var ledge = new GameObject("Camera test ledge");
-            ledge.transform.position = new Vector3(player.transform.position.x, startPlayerY - .82f + top - .25f, 0f);
-            ledge.AddComponent<BoxCollider2D>().size = new Vector2(6f, .5f);
-            body.bodyType = RigidbodyType2D.Dynamic;
-            player.Motor.Teleport(new Vector2(player.transform.position.x, startPlayerY + top + .3f));
-            Physics2D.SyncTransforms();
-            float deadline = Time.time + 2f;
-            while (!player.Motor.IsGrounded && Time.time < deadline) yield return new WaitForFixedUpdate();
-            Assert.That(player.Motor.IsGrounded, Is.True, "the player lands on the test ledge");
-            yield return new WaitForSeconds(1.2f);
+            yield return HoldAirborne(4f, 1f);
+            Assert.That(follow.transform.position.y - startRigY, Is.EqualTo(4f).Within(.05f), "no dead zone");
         }
 
         [UnityTest]
-        public IEnumerator CameraFollowsClimbUpToFortyAndBackgroundCoversTheView()
+        public IEnumerator TheCameraFollowsAnyClimbAndTheBackgroundCoversTheLevelsHeight()
         {
             var camera = follow.GetComponentInChildren<Camera>();
+            yield return HoldAirborne(60f, 1.5f);
+            Assert.That(follow.transform.position.y - startRigY, Is.EqualTo(60f).Within(.05f), "no rise limit");
 
-            // A normal jump height must not move the camera.
-            yield return HoldAirborne(4f, .7f);
-            Assert.That(follow.transform.position.y, Is.EqualTo(startRigY).Within(0.01f));
-
-            // Far above the limit: the climb is capped at 40 above the start height, framed like the start floor.
-            yield return HoldAirborne(60f, 2.5f);
-            Assert.That(follow.transform.position.y - startRigY, Is.EqualTo(40f).Within(.05f));
-
-            // Every layer's stacked images must cover the visible top and bottom edges.
+            // The background still covers the view as high as the level goes (its old 40 cap).
+            yield return HoldAirborne(40f, 1.5f);
             // Layers follow in the camera's render callback, which batch runs never reach, so apply that step directly.
             var apply = typeof(ParallaxLayer2D).GetMethod("ApplyCameraPosition",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
@@ -91,31 +84,20 @@ namespace ActionPlatformer.Tests
             }
         }
 
-        // Past the dead zone the camera gains on the player until the headroom matches the start floor.
         [UnityTest]
-        public IEnumerator AirborneClimbPastTheDeadZoneCatchesUpToTheStandingFraming()
+        public IEnumerator TheCameraFollowsAnyDrop()
         {
-            yield return HoldAirborne(6f, 1.5f);
-            float partway = follow.transform.position.y - startRigY;
-            Assert.That(partway, Is.GreaterThan(1.5f + .5f), "faster than the old dead-zone lag (1.5)");
-            Assert.That(partway, Is.LessThan(6f - .5f), "not yet fully caught up");
-            yield return HoldAirborne(12f, 1.5f);
-            Assert.That(follow.transform.position.y - startRigY, Is.EqualTo(12f).Within(.05f));
+            yield return HoldAirborne(-30f, 1f);
+            Assert.That(follow.transform.position.y - startRigY, Is.EqualTo(-30f).Within(.05f), "no drop limit");
         }
 
-        // Ground above the dead zone is framed like the start floor; low ledges and jumps keep the view still.
         [UnityTest]
-        public IEnumerator HighGroundIsFramedLikeTheStartFloorAndJumpsThereKeepTheView()
+        public IEnumerator TheCameraFollowsPastTheLevelsEnds()
         {
-            yield return StandOnLedge(3f);
-            Assert.That(follow.transform.position.y, Is.EqualTo(startRigY).Within(.05f), "a low ledge keeps the start framing");
-
-            yield return StandOnLedge(7f);
-            float climb = player.transform.position.y - startPlayerY;
-            Assert.That(follow.transform.position.y - startRigY, Is.EqualTo(climb).Within(.05f), "standing high is framed like the floor");
-
-            yield return HoldAirborne(climb + 4f, .8f);
-            Assert.That(follow.transform.position.y - startRigY, Is.EqualTo(climb).Within(.05f), "a jump from the ledge does not move the view");
+            yield return HoldAt(-20f, 0f, .3f);
+            Assert.That(follow.transform.position.x, Is.EqualTo(-20f).Within(.01f), "past the left end");
+            yield return HoldAt(260f, 0f, .3f);
+            Assert.That(follow.transform.position.x, Is.EqualTo(260f).Within(.01f), "past the right end (217)");
         }
     }
 }
