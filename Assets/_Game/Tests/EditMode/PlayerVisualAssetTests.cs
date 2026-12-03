@@ -148,7 +148,7 @@ namespace ActionPlatformer.Tests
             var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
             var machine = controller.layers[0].stateMachine;
             foreach (var (name, frames, seconds) in new[] { ("WallCling", 4, 1f), ("WallSlide", 2, .18f), ("CeilingHang", 4, 1f),
-                ("WallSprint", 8, .64f), ("CeilingCrawl", 8, .8f) })
+                ("WallSprint", 8, .8f), ("CeilingCrawl", 8, .8f) })
             {
                 var state = machine.states.Single(s => s.state.name == name).state;
                 Assert.That(state.timeParameterActive, Is.False, name);
@@ -159,6 +159,10 @@ namespace ActionPlatformer.Tests
                 Assert.That(clip.length, Is.EqualTo(seconds).Within(.02f), name);
                 var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
                 Assert.That(keys, Has.Length.EqualTo(frames), name);
+                // 2026-12-03 (user): the wall climb holds each cut for six 60 fps frames (100 ms).
+                if (name == "WallSprint")
+                    for (int i = 0; i < keys.Length; i++)
+                        Assert.That(keys[i].time, Is.EqualTo(i * 6f / 60f).Within(1e-4f), name + " cut " + i);
                 foreach (var key in keys)
                 {
                     var sprite = (Sprite)key.value;

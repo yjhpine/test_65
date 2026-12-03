@@ -783,7 +783,10 @@ namespace ActionPlatformer.Tests
             state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.right, Motion = .1f };
             yield return RenderFrame();
             Assert.That(InState("WallSprint"), Is.True, "sprinting up");
-            Assert.That(animator.speed, Is.EqualTo(.1f / Time.fixedDeltaTime / 2.6f).Within(.01f), "played at the real climb");
+            Assert.That(animator.speed, Is.EqualTo(1f), "six frames a cut, whatever the climb speed");
+            state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.right, Motion = .3f };
+            yield return RenderFrame();
+            Assert.That(animator.speed, Is.EqualTo(1f), "a faster climb does not speed it up");
             state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.down };
             yield return RenderFrame();
             Assert.That(InState("CeilingHang"), Is.True, "still on a ceiling");

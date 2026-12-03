@@ -93,10 +93,9 @@ namespace ActionPlatformer.Player
         private static readonly int WallCling = Animator.StringToHash("Base Layer.WallCling");
         private static readonly int WallSlide = Animator.StringToHash("Base Layer.WallSlide");
         private static readonly int CeilingHang = Animator.StringToHash("Base Layer.CeilingHang");
-        // Sprinting up a wall (8 x 80 ms): the planted foot slides down about 5 sprite px a frame, so it stays put at
-        // 2.6 units/s; the clip is sped up or slowed to the real climb so her feet never skate.
+        // Sprinting up a wall: 8 cuts, each held six 60 fps frames (100 ms, 2026-12-03 user), at that pace whatever the
+        // climb speed. (Before, the 80 ms clip was sped up to the real climb, nearly 3x, and read as too fast.)
         private static readonly int WallSprint = Animator.StringToHash("Base Layer.WallSprint");
-        private const float WallSprintNativeSpeed = 2.6f;
         // Crawling along a ceiling hand over hand (8 frames, 110/90 ms, drawn moving right): the gripping hand slides back
         // about 20 sprite px a step, so it holds still at 2.1 units/s; sped up or slowed to the real crawl the same way.
         private static readonly int CeilingCrawl = Animator.StringToHash("Base Layer.CeilingCrawl");
@@ -427,11 +426,10 @@ namespace ActionPlatformer.Player
                     animator.SetBool(ActionOverride, true);
                     if (currentAction != cling) animator.Play(cling, 0, 0f);
                     currentAction = cling;
-                    if (cling == WallSprint || cling == CeilingCrawl)
+                    if (cling == CeilingCrawl)
                     {
                         float speed = Mathf.Abs(actions?.ClingPresentation.Motion ?? 0f) / Mathf.Max(Time.fixedDeltaTime, 1e-4f);
-                        float native = cling == WallSprint ? WallSprintNativeSpeed : CeilingCrawlNativeSpeed;
-                        animator.speed = Mathf.Clamp(speed / native, .25f, 4f);
+                        animator.speed = Mathf.Clamp(speed / CeilingCrawlNativeSpeed, .25f, 4f);
                     }
                     return;
                 }
