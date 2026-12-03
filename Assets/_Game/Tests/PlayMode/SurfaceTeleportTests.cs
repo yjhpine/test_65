@@ -983,6 +983,9 @@ namespace ActionPlatformer.Tests
             yield return Step;
             Assert.That(player.Cling.IsClinging, Is.True);
             Assert.That(player.Cling.Normal, Is.EqualTo(Vector2.left));
+            // No cursor (the keyboard alone) from here: a wall jump is the plain kick away (12-03; with a cursor it
+            // goes toward it, see TheWallJumpGoesTowardTheCursor).
+            input.Command.HasAim = false;
         }
 
         private float kickPeak;
@@ -1014,6 +1017,48 @@ namespace ActionPlatformer.Tests
             float peak = PlayerCenter.y;
             for (int i = 0; i < 80 && player.Motor.Velocity.y >= 0f; i++) { yield return Step; peak = Mathf.Max(peak, PlayerCenter.y); }
             Assert.That(peak - start, Is.EqualTo(4f).Within(.15f), "a held jump's height");
+        }
+
+        // 2026-12-03 (user: 벽에서 점프 시 마우스 방향으로): with a cursor the kick goes toward it, within the plain kick's
+        // sideways speed and a jump's speed, facing the way it goes, and its sideways speed holds through the lock.
+        [UnityTest] public IEnumerator TheWallJumpGoesTowardTheCursor()
+        {
+            yield return ClingToBareWall();
+            yield return Aim(PlayerCenter + new Vector2(-3f, 3f));   // up and away at 45 degrees
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            yield return null; yield return Step;
+            AssertReleased();
+            Assert.That(player.Motor.Velocity.x, Is.EqualTo(-15f).Within(.01f), "sideways at the plain kick's speed");
+            Assert.That(player.Motor.Velocity.y, Is.InRange(12f, 15f), "up as fast, less a step of gravity");
+            Assert.That(player.Facing, Is.EqualTo(-1f), "facing the way it goes");
+            yield return Step;
+            Assert.That(player.Motor.Velocity.x, Is.EqualTo(-15f).Within(.01f), "held through the lock");
+        }
+
+        [UnityTest] public IEnumerator AimingIntoTheWallJumpsUpAlongIt()
+        {
+            yield return ClingToBareWall();
+            float start = PlayerCenter.y, x = PlayerCenter.x;
+            yield return Aim(PlayerCenter + new Vector2(2f, 1f));   // into the wall, a little up
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            yield return null; yield return Step;
+            AssertReleased();
+            Assert.That(player.Motor.Velocity.x, Is.EqualTo(0f).Within(.01f), "nothing into the wall");
+            float peak = PlayerCenter.y;
+            for (int i = 0; i < 80 && player.Motor.Velocity.y >= 0f; i++) { yield return Step; peak = Mathf.Max(peak, PlayerCenter.y); }
+            Assert.That(peak - start, Is.EqualTo(4f).Within(.15f), "a held jump's height, up along the wall");
+            Assert.That(PlayerCenter.x, Is.EqualTo(x).Within(.05f), "stayed beside the wall");
+        }
+
+        [UnityTest] public IEnumerator AimingDownLeapsDownAndAway()
+        {
+            yield return ClingToBareWall(224f);
+            yield return Aim(PlayerCenter + new Vector2(-3f, -3f));
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            yield return null; yield return Step;
+            AssertReleased();
+            Assert.That(player.Motor.Velocity.x, Is.EqualTo(-15f).Within(.01f), "away at the plain kick's speed");
+            Assert.That(player.Motor.Velocity.y, Is.LessThan(-14f), "down as fast");
         }
 
         [UnityTest] public IEnumerator ATappedWallJumpIsLow()

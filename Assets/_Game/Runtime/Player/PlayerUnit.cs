@@ -64,8 +64,11 @@ namespace ActionPlatformer.Player
         // Space while hanging on a wall (2026-12-02, user: 벽에 붙었을때 스페이스로 점프): it lets go and is queued, then jumps
         // where a normal jump does (after contacts are refreshed, so a wall that reaches the floor does not swallow it). The
         // kick's sideways speed then holds for WallJumpLock, ignoring the stick.
-        private bool pendingWallJump, wallJumpQueued;
-        private float wallKickSide, wallKickRemaining;
+        // With a cursor it kicks toward it (12-03, user: 벽에서 점프 시 마우스 방향으로; MovementMath.AimedWallKick), aimed
+        // when Space is pressed; without one, the plain kick away from the wall.
+        private bool pendingWallJump, wallJumpQueued, wallKickAimed;
+        private Vector2 wallKickAim, wallKick;
+        private float wallKickRemaining;
         public bool IsWallKicking => wallJumpQueued || wallKickRemaining > 0f;
         // Set while the world is stopped (pause, not a hit stop): a button let go meanwhile ends the charge.
         private bool chargeSuspended;
@@ -285,16 +288,22 @@ namespace ActionPlatformer.Player
         };
 
         // From the body center toward the cursor; without a cursor, straight ahead.
-        private Vector2 AimDirection(PlayerCommand command)
+        private Vector2 AimDirection(PlayerCommand command) =>
+            TryAimDirection(command, out Vector2 direction) ? direction : new Vector2(Facing, 0f);
+
+        // From the body center toward the cursor; false without a cursor or with it on her middle.
+        private bool TryAimDirection(PlayerCommand command, out Vector2 direction)
         {
-            var ahead = new Vector2(Facing, 0f);
-            if (!command.HasAim || aimCamera == null) return ahead;
+            direction = default;
+            if (!command.HasAim || aimCamera == null) return false;
             Ray ray = Feedback != null ? Feedback.ScreenPointToRay(command.AimScreenPosition) :
                 aimCamera.ScreenPointToRay(command.AimScreenPosition);
             var plane = new Plane(Vector3.forward, new Vector3(0f, 0f, transform.position.z));
-            if (!plane.Raycast(ray, out float distance)) return ahead;
+            if (!plane.Raycast(ray, out float distance)) return false;
             Vector2 offset = (Vector2)ray.GetPoint(distance) - BodyCenter;
-            return offset.sqrMagnitude > .01f ? offset.normalized : ahead;
+            if (offset.sqrMagnitude <= .01f) return false;
+            direction = offset.normalized;
+            return true;
         }
 
         // F picks up an enemy, or puts down the held one; attack throws it.
@@ -429,7 +438,11 @@ namespace ActionPlatformer.Player
             if (Combat != null && Combat.BlocksMovement(false)) return;
             float side = Mathf.Sign(Cling.Normal.x);
             LetGoOfSurface();
-            wallKickSide = side;
+            wallKick = wallKickAimed
+                ? MovementMath.AimedWallKick(wallKickAim, side, tuning.WallJumpSpeed, tuning.JumpSpeed)
+                : new Vector2(side * tuning.WallJumpSpeed, tuning.JumpSpeed);
+            // Facing the way it goes (straight up or down along the wall, still away from it).
+            facing = Mathf.Abs(wallKick.x) > .01f ? Mathf.Sign(wallKick.x) : side;
             wallJumpQueued = true;
         }
 
@@ -645,7 +658,11 @@ namespace ActionPlatformer.Player
             {
                 // Space kicks off a wall (12-02; there is no plain letting go of a wall) and lets go of a ceiling, the
                 // ceiling even during an attack that locks movement.
-                if (IsClinging) { if (command.JumpPressed) { if (Cling.Normal.x != 0f) pendingWallJump = true; else pendingDrop = true; } }
+                if (IsClinging && command.JumpPressed)
+                {
+                    if (Cling.Normal.x == 0f) pendingDrop = true;
+                    else { pendingWallJump = true; wallKickAimed = TryAimDirection(command, out wallKickAim); }
+                }
                 else if (command.JumpPressed && (Combat == null || !Combat.BlocksMovement(Motor.IsGrounded))) RequestJump();
                 // Releasing an existing jump still cuts its height during an air swing.
                 if (command.JumpReleased && (Combat == null || !Combat.BlocksMovement(Motor.IsGrounded)))
@@ -1067,7 +1084,7 @@ namespace ActionPlatformer.Player
             if (wallJumpQueued)
             {
                 wallJumpQueued = false;
-                Motor.Jump(wallKickSide * tuning.WallJumpSpeed);
+                Motor.Jump(wallKick);
                 wallKickRemaining = tuning.WallJumpLock;
                 jumpGraceAvailable = false;
                 jumpBuffer.Clear();
@@ -1083,7 +1100,7 @@ namespace ActionPlatformer.Player
             {
                 // The kick's sideways speed replaces the stick; gravity and the jump's held/let-go height still apply.
                 wallKickRemaining -= Time.fixedDeltaTime;
-                Motor.SimulateRecoil(wallKickSide * tuning.WallJumpSpeed, jumpHeld, Time.fixedDeltaTime);
+                Motor.SimulateRecoil(wallKick.x, jumpHeld, Time.fixedDeltaTime);
                 return;
             }
             Motor.Simulate(horizontalInput, jumpHeld, Time.fixedDeltaTime);

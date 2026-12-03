@@ -85,11 +85,15 @@ namespace ActionPlatformer.Player
         public void Jump() => Jump(Velocity.x);
 
         // A jump that also sets the sideways speed (a wall jump's kick).
-        public void Jump(float horizontalVelocity)
+        public void Jump(float horizontalVelocity) => Jump(new Vector2(horizontalVelocity, tuning.JumpSpeed));
+
+        // A jump at a given velocity (a wall jump toward the cursor, 2026-12-03): rising, it is a held jump (letting go
+        // cuts it like any jump); level or downward, a plain fall from that speed.
+        public void Jump(Vector2 velocity)
         {
-            body.linearVelocity = new Vector2(horizontalVelocity, tuning.JumpSpeed);
+            body.linearVelocity = velocity;
             IsGrounded = false;
-            jumpPhase = JumpPhase.HeldRise;
+            jumpPhase = velocity.y > 0f ? JumpPhase.HeldRise : JumpPhase.None;
             pendingDrop = 0f;
         }
 
