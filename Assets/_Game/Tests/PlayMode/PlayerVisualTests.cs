@@ -1019,132 +1019,68 @@ namespace ActionPlatformer.Tests
             yield return RenderFrame(); Assert.That(slash.enabled, Is.False);
         }
 
-        // The straight PixelFX streak joins the two endpoint bursts: it shoots from the departure, the arrival bursts when
-        // it gets there, and it pulls in from the departure side before vanishing. Tile pixels keep their art size.
-        [UnityTest] public IEnumerator GlitchStreakJoinsTheEndpointBurstsThenPullsInFromTheDeparture()
+        // 2026-12-03 (user: 글리치 시 시작 -> 끝 위치로 이어지는 선 vfx 제거): a teleport bursts at the departure and the
+        // arrival at once and draws nothing between them (no streak, no row of sparks along the path). The bursts finish
+        // even during a pause and clear when the visual is disabled or she dies.
+        [UnityTest] public IEnumerator AGlitchBurstsAtBothEndsWithNoLineBetween()
         {
             var state = new State(); var visual = Visual(state);
             yield return RenderFrame();
             var root = visual.EffectsRoot;
-            var streak = root.Find("Glitch streak").GetComponent<SpriteRenderer>();
+            Assert.That(root.Find("Glitch streak"), Is.Null, "no streak renderer");
             var sparks = new List<SpriteRenderer>();
             foreach (var renderer in root.GetComponentsInChildren<SpriteRenderer>(true))
                 if (renderer.name.StartsWith("Glitch spark ")) sparks.Add(renderer);
-            Assert.That(streak.enabled, Is.False);
-            Assert.That(streak.drawMode, Is.EqualTo(SpriteDrawMode.Tiled));
-            state.IsUnderground = true;
-            visual.transform.parent.position = new Vector3(20, 10, 0);
-            visual.transform.parent.localScale = Vector3.one * 1.25f;
-            visual.transform.parent.rotation = Quaternion.Euler(0, 0, 17);
-            var from = new Vector2(-3, 2); var to = new Vector2(3, 4.5f);
-            float distance = Vector2.Distance(from, to); Vector2 direction = (to - from) / distance;
-            state.GlitchPresentation = new PlayerGlitchPresentation { Version = 1, From = from, To = to };
-            visual.SendMessage("LateUpdate"); ActionPlatformer.Presentation.EffectsRuntime.Vfx.SendMessage("LateUpdate");
-            Assert.That(sparks[0].enabled, Is.True, "The departure bursts at once.");
-            Assert.That(Vector2.Distance(sparks[0].transform.position, from), Is.LessThan(.001f));
-            Assert.That(sparks[1].enabled, Is.False, "The arrival waits for the streak to reach it.");
-            float lastTail = -1f; bool reachedArrival = false, pulledIn = false;
-            float until = Time.realtimeSinceStartup + .6f;
-            while (Time.realtimeSinceStartup < until)
-            {
-                yield return null;
-                for (int i = 2; i < sparks.Count; i++) Assert.That(sparks[i].enabled, Is.False, "No small sparks along the path.");
-                if (!streak.enabled) continue;
-                Assert.That(streak.sprite.name, Does.StartWith("codixel-glitch-streak-"));
-                Assert.That(Mathf.DeltaAngle(streak.transform.eulerAngles.z, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg), Is.EqualTo(0f).Within(.05f));
-                Assert.That(streak.transform.lossyScale.x, Is.EqualTo(1f).Within(1e-3f), "art-pixel size under the scaled, turned owner");
-                Assert.That(streak.transform.lossyScale.y, Is.EqualTo(1f).Within(1e-3f));
-                Assert.That(streak.size.y, Is.EqualTo(16f / 24f).Within(1e-3f), "16 px on the 24 PPU hero grid (2026-12-01)");
-                Vector2 start = streak.transform.position, end = start + direction * streak.size.x;
-                float tail = Vector2.Dot(start - from, direction) / distance;
-                Assert.That(tail, Is.GreaterThanOrEqualTo(lastTail - 1e-4f), "the tail only moves toward the arrival");
-                lastTail = tail;
-                if (Vector2.Distance(end, to) < .01f) reachedArrival = true;
-                if (tail > .05f) pulledIn = true;
-                if (reachedArrival && sparks[1].enabled) Assert.That(Vector2.Distance(sparks[1].transform.position, to), Is.LessThan(.001f));
-            }
-            Assert.That(reachedArrival, Is.True, "The streak reaches the arrival.");
-            Assert.That(pulledIn, Is.True, "It pulls in from the departure before vanishing.");
-            Assert.That(streak.enabled, Is.False, "Gone after its frames.");
-            state.GlitchPresentation = new PlayerGlitchPresentation { Version = 2, From = from, To = from };
-            visual.SendMessage("LateUpdate"); ActionPlatformer.Presentation.EffectsRuntime.Vfx.SendMessage("LateUpdate");
-            yield return RenderFrame();
-            Assert.That(streak.enabled, Is.False, "A zero-length teleport has no streak.");
-            state.GlitchPresentation = new PlayerGlitchPresentation { Version = 3, From = from, To = to };
-            yield return new WaitForSecondsRealtime(.03f); yield return RenderFrame();
-            Assert.That(streak.enabled, Is.True);
-            visual.gameObject.SetActive(false); visual.gameObject.SetActive(true);
-            yield return RenderFrame();
-            Assert.That(streak.enabled, Is.False, "Disabling the visual clears the streak.");
-        }
-
-        // Without streak frames the older look stays: a row of small sparks pops along the path between the endpoints.
-        [UnityTest] public IEnumerator GlitchSparksFillThePathWhenThereIsNoStreak()
-        {
-            var state = new State(); var visual = Visual(state);
-            // Separate the bursts enough to observe their order even at a low Editor frame rate.
-            var settings = new SerializedObject(visual);
-            var profile = Object.Instantiate(settings.FindProperty("vfxProfile").objectReferenceValue);
-            created.Add(profile);
-            settings.FindProperty("vfxProfile").objectReferenceValue=profile;
-            settings.ApplyModifiedPropertiesWithoutUndo();
-            var profileData=new SerializedObject(profile);
-            profileData.FindProperty("glitchTrailInterval").floatValue=.06f;
-            profileData.FindProperty("glitchStreakFrames").arraySize=0;
-            profileData.ApplyModifiedPropertiesWithoutUndo();
-            yield return RenderFrame();
-            Assert.That(visual.transform.Find("Glitch teleport line"), Is.Null);
-            var sparks = new List<SpriteRenderer>();
-            foreach (var renderer in visual.EffectsRoot.GetComponentsInChildren<SpriteRenderer>())
-                if (renderer.name.StartsWith("Glitch spark ")) sparks.Add(renderer);
-            Assert.That(sparks.Count, Is.EqualTo(16), "A bounded pool is reused for every teleport.");
+            Assert.That(sparks.Count, Is.EqualTo(2), "one burst for each end");
             foreach (var spark in sparks) Assert.That(spark.enabled, Is.False);
             state.IsUnderground = true;
             visual.transform.parent.position = new Vector3(20, 10, 0);
             visual.transform.parent.localScale = Vector3.one * 1.25f;
             visual.transform.parent.rotation = Quaternion.Euler(0, 0, 17);
             var from = new Vector2(-3, 2);
-            foreach (var to in new[] { new Vector2(0, 2), new Vector2(-3, 5), new Vector2(-4.8f, -.4f) })
+            foreach (var to in new[] { new Vector2(3, 4.5f), new Vector2(-3, 5), new Vector2(-4.8f, -.4f) })
             {
                 state.GlitchPresentation = new PlayerGlitchPresentation {
                     Version = state.GlitchPresentation.Version + 1, From = from, To = to };
                 visual.SendMessage("LateUpdate"); ActionPlatformer.Presentation.EffectsRuntime.Vfx.SendMessage("LateUpdate");
-                int count = Mathf.CeilToInt(Vector2.Distance(from, to) / .6f) + 1;
-                Assert.That(sparks[0].enabled && sparks[count - 1].enabled, Is.True, "Both original endpoint bursts start immediately.");
-                Assert.That(sparks[1].enabled, Is.False, "Interior bursts are delayed.");
-                Assert.That(Vector2.Distance(sparks[0].transform.position, from), Is.LessThan(.001f));
-                Assert.That(Vector2.Distance(sparks[count - 1].transform.position, to), Is.LessThan(.001f));
-                yield return new WaitForSecondsRealtime(.09f);
-                yield return RenderFrame();
-                Assert.That(sparks[1].enabled, Is.True);
-                Assert.That(sparks[1].sprite.name, Does.StartWith("codixel-glitch-burst-"));
-                Assert.That(sparks[0].sprite, Is.Not.EqualTo(sparks[1].sprite), "Each spark plays its own staggered animation.");
-                for (int i = 0; i < count; i++)
-                    if (sparks[i].enabled)
-                        Assert.That(Vector2.Distance(sparks[i].transform.position, Vector2.Lerp(from, to, (float)i / (count - 1))), Is.LessThan(.001f));
+                Assert.That(sparks[0].enabled && sparks[1].enabled, Is.True, "both ends burst at once");
+                Assert.That(Vector2.Distance(sparks[0].transform.position, from), Is.LessThan(.001f), "at the departure");
+                Assert.That(Vector2.Distance(sparks[1].transform.position, to), Is.LessThan(.001f), "at the arrival");
+                float until = Time.realtimeSinceStartup + .3f;
+                while (Time.realtimeSinceStartup < until)
+                {
+                    yield return null;
+                    foreach (var renderer in root.GetComponentsInChildren<SpriteRenderer>())
+                    {
+                        if (!renderer.enabled || !renderer.name.StartsWith("Glitch")) continue;
+                        Assert.That(renderer.name, Does.StartWith("Glitch spark "), "nothing else drawn for the teleport");
+                        float atFrom = Vector2.Distance(renderer.transform.position, from), atTo = Vector2.Distance(renderer.transform.position, to);
+                        Assert.That(Mathf.Min(atFrom, atTo), Is.LessThan(.001f), "only at the two ends, nothing along the path");
+                    }
+                }
             }
             float savedTime = Time.timeScale;
             try
             {
                 Time.timeScale = 0;
                 yield return new WaitForSecondsRealtime(1f);
-                foreach (var spark in sparks) Assert.That(spark.enabled, Is.False, "All scheduled bursts finish even during hitstop or pause.");
+                foreach (var spark in sparks) Assert.That(spark.enabled, Is.False, "the bursts finish even during hit stop or pause");
             }
             finally { Time.timeScale = savedTime; }
-            state.GlitchPresentation = new PlayerGlitchPresentation { Version = 4, From = from, To = from };
+            state.GlitchPresentation = new PlayerGlitchPresentation { Version = 10, From = from, To = from };
             visual.SendMessage("LateUpdate"); ActionPlatformer.Presentation.EffectsRuntime.Vfx.SendMessage("LateUpdate");
-            Assert.That(sparks[0].enabled, Is.True, "A zero-length teleport plays one local burst.");
-            for (int i = 1; i < sparks.Count; i++) Assert.That(sparks[i].enabled, Is.False);
-            state.GlitchPresentation = new PlayerGlitchPresentation { Version = 5, From = from, To = Vector2.right };
+            Assert.That(sparks[0].enabled, Is.True, "a zero-length teleport plays one local burst");
+            Assert.That(sparks[1].enabled, Is.False);
+            state.GlitchPresentation = new PlayerGlitchPresentation { Version = 11, From = from, To = Vector2.right };
             yield return RenderFrame(); Assert.That(sparks[0].enabled, Is.True);
             visual.gameObject.SetActive(false); visual.gameObject.SetActive(true);
             yield return RenderFrame();
-            foreach (var spark in sparks) Assert.That(spark.enabled, Is.False);
-            state.GlitchPresentation = new PlayerGlitchPresentation { Version = 6, From = Vector2.left, To = Vector2.right };
+            foreach (var spark in sparks) Assert.That(spark.enabled, Is.False, "disabling the visual clears them");
+            state.GlitchPresentation = new PlayerGlitchPresentation { Version = 12, From = Vector2.left, To = Vector2.right };
             yield return RenderFrame(); Assert.That(sparks[0].enabled, Is.True);
             state.ReactionPresentation = new PlayerReactionPresentation { Kind = PlayerReaction.Die, Version = 1 };
             yield return RenderFrame();
-            foreach (var spark in sparks) Assert.That(spark.enabled, Is.False);
+            foreach (var spark in sparks) Assert.That(spark.enabled, Is.False, "death clears them");
         }
 
         [UnityTest] public IEnumerator GroundComboAndOrdinaryAirAttacksSampleImpactAndRecovery()

@@ -7,17 +7,13 @@ namespace ActionPlatformer.Player
     {
         private readonly Transform owner;
         private readonly ActionPlatformer.Presentation.PlayerVfxProfile profile;
-        private const int MaxGlitchSparks = 16;
+        // A teleport bursts at its departure and its arrival only: nothing is drawn between them (2026-12-03, user: 글리치
+        // 시 시작 -> 끝 위치로 이어지는 선 vfx 제거 — the streak and the older row of sparks along the path are gone).
+        private const int MaxGlitchSparks = 2;
         private readonly Sprite[] slashFrames, sparkFrames;
-        private readonly float slashSize, sparkSize, sparkFps, sparkSpacing, sparkInterval;
+        private readonly float slashSize, sparkSize, sparkFps;
         private readonly SpriteRenderer slash;
         private readonly SpriteRenderer[] sparks = new SpriteRenderer[MaxGlitchSparks];
-        // The straight streak between the endpoints (PixelFX tile, left-edge pivot, +x = travel). Without its frames
-        // the older row of small sparks fills the path instead.
-        private readonly Sprite[] streakFrames;
-        private readonly float streakFps, streakDrawTime, streakRetract;
-        private readonly SpriteRenderer streak;
-        private bool Streaking => HasFrames(streakFrames);
         private Vector2 glitchFrom, glitchTo;
         private float glitchAge;
         private int sparkCount;
@@ -66,22 +62,11 @@ namespace ActionPlatformer.Player
             this.slashSize = Mathf.Max(.01f, slashSize);
             this.sparkSize = Mathf.Max(.01f, sparkSize);
             this.sparkFps = Mathf.Max(1, sparkFps);
-            this.sparkSpacing = Mathf.Max(.1f, sparkSpacing);
-            this.sparkInterval = Mathf.Max(.001f, sparkInterval);
+            // sparkSpacing and sparkInterval spaced the old sparks along the path; nothing uses them now.
             slash = Create("Basic attack slash", source, effectMaterial);
             for (int i = 0; i < sparks.Length; i++) sparks[i] = Create("Glitch spark " + i, source, effectMaterial);
-            streakFrames = profile?.GlitchStreakFrames;
-            streakFps = Mathf.Max(1f, profile != null ? profile.GlitchStreakFps : 30f);
-            streakDrawTime = Mathf.Max(0f, profile != null ? profile.GlitchStreakDrawTime : 0f);
-            streakRetract = Mathf.Clamp01(profile != null ? profile.GlitchStreakRetractStart : .6f);
-            streak = Create("Glitch streak", source, effectMaterial);
-            // Tiled at art-pixel size along the path, under the endpoint bursts.
-            streak.drawMode = SpriteDrawMode.Tiled; streak.tileMode = SpriteTileMode.Continuous;
-            streak.sortingOrder = source.sortingOrder + 2;
-            // Authored teal/red pixels carry their own palette: neutralize the shared material's tint on this renderer only.
+            // Authored pixels carry their own palette: neutralize the shared material's tint on that renderer only.
             var block = new MaterialPropertyBlock();
-            streak.GetPropertyBlock(block); block.SetColor("_PrimaryColor", Color.white); block.SetColor("_AccentColor", Color.white);
-            streak.SetPropertyBlock(block);
             for (int i = 0; i < transferSparks.Length; i++)
             {
                 transferSparks[i] = Create("Transfer spark " + i, source, effectMaterial);
@@ -190,19 +175,13 @@ namespace ActionPlatformer.Player
             {
                 var spark = sparks[i];
                 if (i >= sparkCount) { spark.enabled = false; continue; }
-                // The departure bursts at once. With the streak, the arrival bursts as the line reaches it; without it,
-                // the arrival is immediate too and smaller sparks pop along the path in order.
-                bool endpoint = i == 0 || i == sparkCount - 1;
-                float delay = !endpoint ? i * sparkInterval : Streaking && i > 0 ? streakDrawTime : 0f;
-                float age = glitchAge - delay;
-                int frame = Mathf.FloorToInt(age * sparkFps);
+                // Both ends burst at once: the departure (0) and the arrival (1).
+                int frame = Mathf.FloorToInt(glitchAge * sparkFps);
                 spark.enabled = frame >= 0 && frame < sparkFrames.Length;
                 if (!spark.enabled) continue;
                 spark.sprite = sparkFrames[frame];
-                float along = sparkCount == 1 ? 0 : (float)i / (sparkCount - 1);
-                Place(spark, Vector2.Lerp(glitchFrom, glitchTo, along), sparkSize * (endpoint ? 1f : .5f));
+                Place(spark, i == 0 ? glitchFrom : glitchTo, sparkSize);
             }
-            RenderStreak();
         }
 
         // A new strike (by its attack version) restarts the crescent; a running one plays on whatever she does next.
@@ -260,39 +239,14 @@ namespace ActionPlatformer.Player
             }
         }
 
-        // Shoots from the departure to the arrival in the draw time (fast start), plays its frames, and once
-        // RetractStart of them has passed pulls its tail in from the departure side until it is gone.
-        private void RenderStreak()
-        {
-            float distance = Vector2.Distance(glitchFrom, glitchTo);
-            float life = Streaking ? streakFrames.Length / streakFps : 0f;
-            streak.enabled = Streaking && glitchStartedFrame >= 0 && distance > .001f && glitchAge < life;
-            if (!streak.enabled) return;
-            streak.sprite = streakFrames[Mathf.Min(streakFrames.Length - 1, Mathf.FloorToInt(glitchAge * streakFps))];
-            float head = streakDrawTime <= 0f ? 1f : Mathf.Clamp01(glitchAge / streakDrawTime);
-            head = 1f - (1f - head) * (1f - head);
-            float retractFrom = life * streakRetract;
-            float tail = life <= retractFrom ? 0f : Mathf.Clamp01((glitchAge - retractFrom) / (life - retractFrom));
-            float length = (head - tail) * distance;
-            if (length <= .001f) { streak.enabled = false; return; }
-            Vector2 direction = (glitchTo - glitchFrom) / distance, start = glitchFrom + direction * (tail * distance);
-            var t = streak.transform;
-            t.SetPositionAndRotation(new Vector3(start.x, start.y, owner.position.z),
-                Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg));
-            // Cancel the owner's scale so the tile keeps its art-pixel size and the streak is exactly the path long.
-            var scale = owner.lossyScale;
-            t.localScale = new Vector3(Inverse(scale.x), Inverse(scale.y), 1f);
-            streak.size = new Vector2(length, streak.sprite.bounds.size.y);
-        }
-
         private static float Inverse(float scale) => Mathf.Abs(scale) < 1e-4f ? 1f : 1f / Mathf.Abs(scale);
 
         public void PlayGlitch(PlayerGlitchPresentation glitch)
         {
             glitchFrom=glitch.From; glitchTo=glitch.To; glitchAge=0; glitchStartedFrame=Time.frameCount;
             float distance=Vector2.Distance(glitchFrom,glitchTo);
-            // With the streak only the two endpoint bursts remain; the line itself fills the path.
-            sparkCount=!HasFrames(sparkFrames)?0:distance<.001f?1:Streaking?2:Mathf.Clamp(Mathf.CeilToInt(distance/sparkSpacing)+1,2,sparks.Length);
+            // One burst at each end (one for a teleport that goes nowhere); nothing between them.
+            sparkCount=!HasFrames(sparkFrames)?0:distance<.001f?1:2;
         }
 
         // A pooled bank handed to a new owner (a new player after a reload) forgets the attack versions it last drew: the
@@ -311,7 +265,6 @@ namespace ActionPlatformer.Player
             strongPlaying = false;
             for (int i = 0; i < arcs.Length; i++) { arcs[i].enabled = false; arcPlaying[i] = false; }
             foreach (var spark in sparks) spark.enabled = false;
-            streak.enabled = false;
             glitchAge = 0;
             sparkCount = 0;
             for (int i = 0; i < transferSparks.Length; i++)
