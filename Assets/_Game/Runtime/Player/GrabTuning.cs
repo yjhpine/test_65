@@ -33,8 +33,10 @@ namespace ActionPlatformer.Player
         [Header("Surface teleport")]
         [Tooltip("How near the cursor a floor, wall or ceiling face must be for Shift while holding.")]
         [SerializeField, Min(0.1f)] private float surfaceAimRadius = 1.5f;
-        [Tooltip("Speed along a wall or ceiling while hanging on it.")]
+        [Tooltip("Speed along a wall or ceiling while hanging on it (climbing a wall, either way on a ceiling).")]
         [SerializeField, Min(0f)] private float surfaceCrawlSpeed = 7.5f;
+        [Tooltip("Speed down a wall while hanging on it: twice the crawl (2026-12-03, user: 벽 내려가기 속도 2배로).")]
+        [SerializeField, Min(0f)] private float wallSlideSpeed = 15f;
 
         public float Reach => reach;
         public float HoldDuration => holdDuration;
@@ -50,8 +52,10 @@ namespace ActionPlatformer.Player
         public LayerMask ObstacleMask => obstacleMask;
         public float SurfaceAimRadius => surfaceAimRadius;
         public float SurfaceCrawlSpeed => surfaceCrawlSpeed;
+        public float WallSlideSpeed => wallSlideSpeed;
 
         public bool TryValidate() => reach > 0f && holdDuration > 0f && throwDelay >= 0f && throwDamage >= 0 &&
-            throwSpeed >= 0f && throwLift >= 0f && launchMaxDuration > 0f && surfaceAimRadius > 0f && surfaceCrawlSpeed >= 0f;
+            throwSpeed >= 0f && throwLift >= 0f && launchMaxDuration > 0f && surfaceAimRadius > 0f && surfaceCrawlSpeed >= 0f &&
+            wallSlideSpeed >= 0f;
     }
 }

@@ -245,6 +245,16 @@ namespace ActionPlatformer.Player
             EndJump();
         }
 
+        // Moves a held body to position through the coming physics step (MovePosition), so the drawn body glides there
+        // between steps as a velocity move does instead of jumping (12-03, user: 벽 내려가기가 끊기는 기분). Position and
+        // colliders change during the step, not now; a Relocate before the step cancels it.
+        public void Glide(Vector2 position)
+        {
+            if (!IsHeld || !body.simulated) { Relocate(position, Vector2.zero); return; }
+            ClearDroppedPlatforms();
+            body.MovePosition(position);
+        }
+
         public void StopHorizontal()
         {
             body.linearVelocity = new Vector2(0f, Velocity.y);

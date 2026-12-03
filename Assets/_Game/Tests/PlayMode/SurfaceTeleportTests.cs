@@ -480,6 +480,108 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Cling.IsClinging, Is.True);
         }
 
+        // ── 2026-12-03 (user: 이어지게 바꾸는데 순간이동 갈 수 있는 타일도 갱신되게): the hang carries on wherever the
+        // wall goes on beside her, across separate boxes too; gaps, one-way platforms and closed gates still end it. ──
+
+        private GameObject lowerWall;
+
+        // Hanging on the left face of a wall box over y 220.5..225.5; `above` builds what sits on top of it first.
+        private IEnumerator HangOnLowerWall(System.Action above = null)
+        {
+            yield return Arena(false);
+            lowerWall = Block(new Vector2(6f, 223f), new Vector2(1f, 5f));
+            above?.Invoke();
+            yield return Shift(new Vector2(WallX - .3f, 223f));
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True);
+        }
+
+        [UnityTest] public IEnumerator CrawlCrossesStackedBoxes()
+        {
+            yield return HangOnLowerWall(() => Link(Block(new Vector2(6f, 227f), new Vector2(1f, 3f)), 2));
+            yield return Hold(Vector2.up, 1f);
+            Assert.That(PlayerCenter.y, Is.EqualTo(228.5f - HalfHeight - Clearance).Within(.05f), "climbs onto the box above");
+            Assert.That(player.Cling.Group, Is.EqualTo(2), "the colour of the box she is touching now");
+        }
+
+        [UnityTest] public IEnumerator CrawlStopsAtAGapBetweenWalls()
+        {
+            yield return HangOnLowerWall(() => Block(new Vector2(6f, 227.05f), new Vector2(1f, 3f)));
+            yield return Hold(Vector2.up, 1f);
+            Assert.That(PlayerCenter.y, Is.EqualTo(225.5f - HalfHeight - Clearance).Within(.05f));
+        }
+
+        [UnityTest] public IEnumerator CrawlDoesNotRideAOneWayPlatform()
+        {
+            yield return HangOnLowerWall(() => Block(new Vector2(6f, 227f), new Vector2(1f, 3f), oneWay: true));
+            yield return Hold(Vector2.up, 1f);
+            Assert.That(PlayerCenter.y, Is.EqualTo(225.5f - HalfHeight - Clearance).Within(.05f));
+        }
+
+        [UnityTest] public IEnumerator CrawlDoesNotRideAClosedGate()
+        {
+            yield return HangOnLowerWall(() => Block(new Vector2(6f, 227f), new Vector2(1f, 3f)).AddComponent<Barrier>());
+            yield return Hold(Vector2.up, 1f);
+            Assert.That(PlayerCenter.y, Is.EqualTo(225.5f - HalfHeight - Clearance).Within(.05f));
+        }
+
+        [UnityTest] public IEnumerator RemovingTheWallBesideHerLetsGo()
+        {
+            yield return HangOnLowerWall();
+            lowerWall.SetActive(false);
+            yield return Step;
+            yield return Step;
+            AssertReleased();
+        }
+
+        // The side of a box shorter than her (the arena's 1-unit ledge): she hangs there as before, but cannot crawl.
+        [UnityTest] public IEnumerator AShortBoxFaceStillHolds()
+        {
+            yield return Arena();
+            yield return Shift(new Vector2(3.7f, 224f));   // the ledge's left side, x 4, y 223.5..224.5
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True);
+            Assert.That(player.Cling.Normal, Is.EqualTo(Vector2.left));
+            float y = PlayerCenter.y;
+            input.Command.Move = Vector2.down;
+            for (int i = 0; i < 15; i++) yield return Step;
+            input.Command.Move = Vector2.zero;
+            Assert.That(player.Cling.IsClinging, Is.True, "still hanging on the short face");
+            Assert.That(PlayerCenter.y, Is.EqualTo(y).Within(.001f), "too short to crawl along");
+        }
+
+        [UnityTest] public IEnumerator ABoxChangingColourChangesTheGroup()
+        {
+            yield return HangOnLowerWall();
+            Assert.That(player.Cling.Group, Is.EqualTo(0));
+            Link(lowerWall, 3);
+            yield return Step;
+            yield return Step;
+            Assert.That(player.Cling.Group, Is.EqualTo(3));
+        }
+
+        // 12-03 (user: 벽 내려가기 속도 2배로): down a wall goes at WallSlideSpeed (15), twice the climb; climbing and the
+        // ceiling keep the crawl speed (7.5).
+        [UnityTest] public IEnumerator SlidingDownAWallIsTwiceTheClimb()
+        {
+            var tuning = AssetDatabase.LoadAssetAtPath<GrabTuning>("Assets/_Game/Data/GrabTuning.asset");
+            Assert.That(tuning.SurfaceCrawlSpeed, Is.EqualTo(7.5f));
+            Assert.That(tuning.WallSlideSpeed, Is.EqualTo(15f));
+            var defaults = ScriptableObject.CreateInstance<GrabTuning>();
+            created.Add(defaults);
+            Assert.That(defaults.WallSlideSpeed, Is.EqualTo(15f), "the code default matches the asset");
+            yield return ClingToWall();
+            input.Command.Move = Vector2.up;
+            yield return null; yield return Step; yield return Step;
+            float up = player.Cling.LastMove;
+            input.Command.Move = Vector2.down;
+            yield return null; yield return Step; yield return Step;
+            float down = player.Cling.LastMove;
+            input.Command.Move = Vector2.zero;
+            Assert.That(up, Is.EqualTo(7.5f * Time.fixedDeltaTime).Within(1e-4f), "climbing keeps the crawl speed");
+            Assert.That(down, Is.EqualTo(-15f * Time.fixedDeltaTime).Within(1e-4f), "sliding down is twice as fast");
+        }
+
         [UnityTest] public IEnumerator CeilingSlidesWithLeftAndRight()
         {
             yield return ClingArena();
@@ -520,6 +622,50 @@ namespace ActionPlatformer.Tests
             yield return Hold(Vector2.up, .15f);
             yield return Step;
             Assert.That(CarriedAt.y, Is.GreaterThan(before + .5f));
+        }
+
+        // 12-03 (user: 벽 내려가기가 꾹 눌렀을 때 끊기는 기분): the crawl moves the body through the physics step, so the
+        // drawn body glides in the frames between steps as a run does, instead of jumping 0.15 a step and holding still.
+        [UnityTest] public IEnumerator CrawlingGlidesBetweenPhysicsSteps()
+        {
+            yield return ClingToWall();
+            yield return Hold(Vector2.up, .2f);
+            input.Command.Move = Vector2.down;
+            yield return Step;
+            yield return Step;
+            int frames = 0, steps = 0, glides = 0;
+            double lastStep = Time.fixedTimeAsDouble;
+            float lastY = player.transform.position.y;
+            while (steps < 6 && frames < 5000)
+            {
+                yield return null;
+                frames++;
+                float y = player.transform.position.y;
+                if (Time.fixedTimeAsDouble != lastStep) { steps++; lastStep = Time.fixedTimeAsDouble; }
+                else if (y < lastY - 1e-4f) glides++;
+                lastY = y;
+            }
+            bool sliding = player.Cling.LastMove < 0f;
+            input.Command.Move = Vector2.zero;
+            Assert.That(sliding, Is.True, "still sliding down the wall when measured");
+            if (frames <= steps + 1) Assert.Inconclusive($"{frames} frames for {steps} physics steps: no frame between them");
+            Assert.That(glides, Is.GreaterThan(0), $"{frames} frames, {steps} steps: the drawn body moved only on physics steps");
+        }
+
+        // The carried enemy goes where she will be after the step, so it keeps its place beside her while she crawls.
+        [UnityTest] public IEnumerator CarriedEnemyKeepsItsPlaceDuringTheCrawl()
+        {
+            yield return ClingToWall();
+            yield return Settle(2);
+            Vector2 rest = CarriedAt - PlayerCenter;
+            input.Command.Move = Vector2.up;
+            for (int i = 0; i < 4; i++) yield return Step;
+            Vector2 moving = CarriedAt - PlayerCenter;
+            bool crawling = player.Cling.LastMove > 0f;
+            input.Command.Move = Vector2.zero;
+            Assert.That(crawling, Is.True, "still climbing when measured");
+            Assert.That(moving.x, Is.EqualTo(rest.x).Within(.02f));
+            Assert.That(moving.y, Is.EqualTo(rest.y).Within(.02f));
         }
 
         [UnityTest] public IEnumerator ArrivingOnAWallHangsFacingAway()

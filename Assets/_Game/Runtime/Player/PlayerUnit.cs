@@ -354,7 +354,7 @@ namespace ActionPlatformer.Player
             if (aim.Normal != Vector2.up)
             {
                 if (aim.Normal.x != 0f) facing = Mathf.Sign(aim.Normal.x);
-                Cling.Begin(aim);
+                Cling.Begin(aim, GetComponent<CapsuleCollider2D>(), TerrainMask);
                 // A follow-up or strong strike kept from before the hang would fire on letting go: drop them.
                 Combat?.ClearBufferedAttack();
                 strongBuffered = false;
@@ -373,7 +373,9 @@ namespace ActionPlatformer.Player
         {
             if (IsUnderground) Grab?.Release();
             if (Grab == null || Motor == null || ReferenceEquals(Grab.Held, null)) return;
-            Grab.Carry(BodyCenter, facing, Time.timeAsDouble, Motor.Velocity * Time.fixedDeltaTime,
+            // A crawl along a wall or ceiling moves her during the step too (it glides), not by velocity.
+            Vector2 crawl = IsClinging ? Cling.LastStep : Vector2.zero;
+            Grab.Carry(BodyCenter, facing, Time.timeAsDouble, Motor.Velocity * Time.fixedDeltaTime + crawl,
                 IsClinging && Cling.Normal == Vector2.down);
         }
 
@@ -384,7 +386,9 @@ namespace ActionPlatformer.Player
             bool ceiling = Cling.Normal == Vector2.down;
             float input = ceiling ? horizontalInput : verticalInput;
             if (ceiling && Mathf.Abs(horizontalInput) > .01f) facing = Mathf.Sign(horizontalInput);
-            Cling.Crawl(input, grabTuning.SurfaceCrawlSpeed, glitchTuning.Clearance, Time.fixedDeltaTime,
+            // Down a wall is faster than the climb (12-03, user: 벽 내려가기 속도 2배로).
+            float speed = !ceiling && input < 0f ? grabTuning.WallSlideSpeed : grabTuning.SurfaceCrawlSpeed;
+            Cling.Crawl(input, speed, glitchTuning.Clearance, Time.fixedDeltaTime,
                 GetComponent<CapsuleCollider2D>(), glitchTuning.ObstacleMask);
         }
 
@@ -610,6 +614,8 @@ namespace ActionPlatformer.Player
                 facing = Mathf.Sign(command.Move.x);
             // A glitch lock-on wins over movement and the cursor: the player keeps facing the target (backpedaling).
             ApplyLockOn();
+            // The colour hung on is current before the aim below reads it (a box may have been recoloured since the step).
+            if (IsClinging) Cling.Refresh(GetComponent<CapsuleCollider2D>(), TerrainMask);
             if (IsUnderground)
             {
                 if (command.JumpPressed) pendingCancel = true;
@@ -731,6 +737,8 @@ namespace ActionPlatformer.Player
         private bool CanReposition(double now) => Combat == null || Combat.CanReposition(now);
         // The colour under the feet, or of the wall or ceiling hung on; -1 (no face matches) in the air.
         private int StandingGroup => IsClinging ? Cling.Group : Motor != null && Motor.Ground != null ? GroundGroup() : -1;
+        // The terrain a hang reads along its face (the glitch's obstacles; Default without glitch tuning).
+        private int TerrainMask => glitchTuning != null ? glitchTuning.ObstacleMask : 1;
 
         // The type under the feet: the ground collider's, or on a tilemap the tile under the middle of the feet
         // (else under either edge, when the middle is over a gap).
@@ -828,7 +836,7 @@ namespace ActionPlatformer.Player
             if (IsScriptedTransferring) return;
             StepShield(now);
             StepGrab(now);
-            Cling?.Check();
+            Cling?.Check(GetComponent<CapsuleCollider2D>(), TerrainMask);
             bool teleported = StepSurfaceTeleport(now);
             if (health != null && !health.IsAlive) return;
             if (pendingDrop) { pendingDrop = false; LetGoOfSurface(); }
