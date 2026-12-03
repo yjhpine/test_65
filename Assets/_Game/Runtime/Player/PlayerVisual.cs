@@ -96,6 +96,11 @@ namespace ActionPlatformer.Player
         // Sprinting up a wall: 8 cuts, each held six 60 fps frames (100 ms, 2026-12-03 user), at that pace whatever the
         // climb speed. (Before, the 80 ms clip was sped up to the real climb, nearly 3x, and read as too fast.)
         private static readonly int WallSprint = Animator.StringToHash("Base Layer.WallSprint");
+        // Vaulting over the top (2026-12-03, animation session, px39_ledgevault: 4 cuts 80/80/120/160 ms, read by the
+        // vault's progress). Drawn with the wall on the left: its face at x 54 (11.5 px left of the pivot), its top at
+        // row 87 (13 px above the pivot); the climb's own motion is in the frames.
+        private static readonly int LedgeVault = Animator.StringToHash("Base Layer.LedgeVault");
+        private const float VaultFaceToPivot = 11.5f / 24f, VaultTopAbovePivot = 13f / 24f;
         // Crawling along a ceiling hand over hand (8 frames, 110/90 ms, drawn moving right): the gripping hand slides back
         // about 20 sprite px a step, so it holds still at 2.1 units/s; sped up or slowed to the real crawl the same way.
         private static readonly int CeilingCrawl = Animator.StringToHash("Base Layer.CeilingCrawl");
@@ -254,12 +259,17 @@ namespace ActionPlatformer.Player
                 alternation.Begin(attack.Kind, attack.StartedAt, SpinFinisher(attack));
             }
             spriteRenderer.enabled = !underground;
+            var cling = actions?.ClingPresentation ?? default;
             if (underground)
                 transform.position = new Vector3(actions.UndergroundPosition.x, actions.UndergroundPosition.y, transform.position.z);
+            // The ledge vault's drawing carries her motion over the corner, so it is drawn at the corner (the face 11.5
+            // px beside the pivot, the top 13 px above it) while the body moves on underneath.
+            else if (cling.Vaulting && cling.Normal.x != 0f)
+                transform.position = new Vector3(cling.Ledge.x + Mathf.Sign(cling.Normal.x) * VaultFaceToPivot,
+                    cling.Ledge.y - VaultTopAbovePivot, transform.position.z);
             else transform.localPosition = originalPosition;
             Vector2 velocity = motionState.Velocity;
             bool moving = Mathf.Abs(velocity.x) > 0.1f;
-            var cling = actions?.ClingPresentation ?? default;
             // The wall poses are drawn with the wall on the left: flip exactly when the wall is on the right, even
             // if a lock-on has turned the facing.
             if (cling.Clinging && cling.Normal.x != 0f) spriteRenderer.flipX = cling.Normal.x < 0f;
@@ -271,7 +281,8 @@ namespace ActionPlatformer.Player
             animator.SetBool(Grounded, motionState.IsGrounded);
             animator.SetBool(Rising, velocity.y > 0.1f);
             UpdateAttackAnimation(underground, moving, velocity.y > 0.1f);
-            wasGrounded = motionState.IsGrounded || underground;   // coming up from underground is not a landing
+            // Coming up from underground is not a landing, nor is the vault ending on its feet.
+            wasGrounded = motionState.IsGrounded || underground || cling.Vaulting;
             wasRising = velocity.y > 0.1f && !motionState.IsGrounded && !underground;
             wasMoving = moving;
             lastFacing = actions != null ? Mathf.Sign(actions.Facing) : 0f;
@@ -426,6 +437,8 @@ namespace ActionPlatformer.Player
                     animator.SetBool(ActionOverride, true);
                     if (currentAction != cling) animator.Play(cling, 0, 0f);
                     currentAction = cling;
+                    if (cling == LedgeVault)
+                        animator.SetFloat(ActionTime, Mathf.Min(actions.ClingPresentation.VaultProgress, .999f));
                     if (cling == CeilingCrawl)
                     {
                         float speed = Mathf.Abs(actions?.ClingPresentation.Motion ?? 0f) / Mathf.Max(Time.fixedDeltaTime, 1e-4f);
@@ -668,6 +681,7 @@ namespace ActionPlatformer.Player
         {
             var cling = actions?.ClingPresentation ?? default;
             if (!cling.Clinging) return 0;
+            if (cling.Vaulting && cling.Normal.x != 0f && animator.HasState(0, LedgeVault)) return LedgeVault;
             const float still = 1e-4f;
             int state = cling.Normal.x != 0f
                 ? (cling.Motion < -still ? WallSlide : cling.Motion > still ? WallSprint : WallCling)

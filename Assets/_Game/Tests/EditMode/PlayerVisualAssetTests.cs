@@ -216,6 +216,32 @@ namespace ActionPlatformer.Tests
         }
 
         // 2026-12-01 (animation session): bridges between actions, played once by time on the hero's sprite grid.
+        // 2026-12-03 (animation session, user: 벽타기 중 끝에서 위로 올라가는 애님): the one-hand ledge vault, 4 cuts
+        // 80/80/120/160 ms played once, read by ActionTime (the climb-over's progress) on the hero's grid.
+        [Test] public void TheLedgeVaultIsAOneShotHeroClipReadByActionTime()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            var state = controller.layers[0].stateMachine.states.Single(s => s.state.name == "LedgeVault").state;
+            Assert.That(state.timeParameterActive, Is.True);
+            Assert.That(state.timeParameter, Is.EqualTo("ActionTime"));
+            Assert.That(state.transitions, Is.Empty);
+            var clip = (AnimationClip)state.motion;
+            Assert.That(clip.isLooping, Is.False);
+            Assert.That(clip.length, Is.EqualTo(.44f).Within(.005f));
+            var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+            Assert.That(keys.Select(k => k.time), Is.EqualTo(new[] { 0f, .08f, .16f, .28f }).Within(1e-4f));
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var sprite = (Sprite)keys[i].value;
+                Assert.That(sprite.name, Is.EqualTo($"hero_ledge_vault_{i + 1:00}"));
+                Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(128f, 128f)));
+                Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f));
+                Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)));
+                Assert.That(AssetDatabase.GetAssetPath(sprite), Does.StartWith("Assets/Art/PixelHero/ledge_vault/"));
+            }
+        }
+
         [Test] public void BridgesAreOneShotHeroClips()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");

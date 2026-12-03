@@ -37,9 +37,10 @@ namespace ActionPlatformer.Player
         [SerializeField, Min(0f)] private float surfaceCrawlSpeed = 7.5f;
         [Tooltip("Speed down a wall while hanging on it: twice the crawl (2026-12-03, user: 벽 내려가기 속도 2배로).")]
         [SerializeField, Min(0f)] private float wallSlideSpeed = 15f;
-        [Tooltip("Seconds to climb over the top of a wall: up past its edge, then onto it (2026-12-03, user: 벽 끝에서 타고 " +
+        [Tooltip("Seconds of the vault over the top of a wall, after rising to the corner at the crawl speed: the drawn " +
+            "one-hand ledge vault, 80+80+120+160 ms (2026-12-03, user: 벽 끝에서 타고 " +
             "올라가기, B 짧게 넘어가기).")]
-        [SerializeField, Min(0.01f)] private float wallMantleTime = .2f;
+        [SerializeField, Min(0.01f)] private float wallMantleTime = .44f;
 
         public float Reach => reach;
         public float HoldDuration => holdDuration;

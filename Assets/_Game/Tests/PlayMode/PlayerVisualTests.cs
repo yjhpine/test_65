@@ -808,6 +808,54 @@ namespace ActionPlatformer.Tests
             Assert.That(InState("Fall"), Is.True, "let go");
         }
 
+        // 2026-12-03 (animation session, user: 벽타기 중 끝에서 위로 올라가는 애님): climbing over the top of a wall plays
+        // the one-hand ledge vault by the climb's progress. Its body motion is drawn in the frames, so the sprite stays
+        // pinned to the corner (the wall face 11.5 px beside the pivot, the top 13 px above it) while the body moves on
+        // underneath, mirrored for a wall on the right, and is put back on the body afterwards without a landing crouch.
+        [UnityTest] public IEnumerator TheLedgeVaultPlaysPinnedToTheCorner()
+        {
+            var state = new State { IsGrounded = false, Facing = -1f }; var visual = Visual(state, new Vector3(10f, 5f, 0f));
+            var animator = visual.GetComponent<Animator>(); var sprite = visual.GetComponent<SpriteRenderer>();
+            var holder = visual.transform.parent;
+            yield return RenderFrame();
+            bool InState(string name) => animator.GetCurrentAnimatorStateInfo(0).IsName(name);
+            void AssertAt(Vector2 expected, string because)
+            {
+                Assert.That(visual.transform.position.x, Is.EqualTo(expected.x).Within(1e-4f), because);
+                Assert.That(visual.transform.position.y, Is.EqualTo(expected.y).Within(1e-4f), because);
+            }
+            // The wall on her left (its face at x 9.5, its top at y 5.6).
+            var ledge = new Vector2(9.5f, 5.6f);
+            var pinned = new Vector2(ledge.x + 11.5f / 24f, ledge.y - 13f / 24f);
+            foreach (var (progress, cut) in new[] { (.1f, 1), (.5f, 3), (.99f, 4) })
+            {
+                state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.right, Motion = .1f,
+                    Vaulting = true, VaultProgress = progress, Ledge = ledge };
+                holder.position += new Vector3(-.2f, .4f, 0f);   // the body moves on underneath
+                yield return RenderFrame();
+                Assert.That(InState("LedgeVault"), Is.True, "vaulting at " + progress);
+                Assert.That(animator.GetFloat("ActionTime"), Is.EqualTo(progress).Within(1e-4f));
+                Assert.That(sprite.sprite.name, Is.EqualTo($"hero_ledge_vault_{cut:00}"), "the cut at " + progress);
+                Assert.That(sprite.flipX, Is.False, "the wall on the left: as drawn");
+                AssertAt(pinned, "pinned to the corner at " + progress);
+            }
+            // Done: standing on the top, the sprite back on the body, straight into idle.
+            state.ClingPresentation = default;
+            state.IsGrounded = true;
+            yield return RenderFrame();
+            Assert.That(visual.transform.localPosition, Is.EqualTo(Vector3.zero), "back on the body");
+            Assert.That(InState("LandIdle"), Is.False, "no landing crouch after the vault");
+            Assert.That(InAnimation(visual, "Idle"), Is.True, "idle");
+            // The wall on her right: mirrored, pinned on the other side of the face.
+            state.IsGrounded = false;
+            state.Facing = 1f;
+            state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.left, Motion = .1f,
+                Vaulting = true, VaultProgress = .3f, Ledge = new Vector2(12f, 5.6f) };
+            yield return RenderFrame();
+            Assert.That(sprite.flipX, Is.True, "the wall on the right: mirrored");
+            AssertAt(new Vector2(12f - 11.5f / 24f, 5.6f - 13f / 24f), "pinned to the right-hand corner");
+        }
+
         // 2026-11-30 (user): the charged strike draws its own long crescent from the end of the windup. It stays where it
         // was cut, faces the way she struck, and plays to its end even after the attack is over.
         [UnityTest] public IEnumerator StrongStrikeDrawsItsLongCrescentPastTheAttack()

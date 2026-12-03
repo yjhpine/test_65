@@ -74,24 +74,38 @@ namespace ActionPlatformer.Player
             LastStep = Vector2.zero;
             Surface = null;
             IsMantling = false;
+            rising = false;
             touched.Begin(0, System.Array.Empty<GroupTouch>());
             motor.Release();
         }
 
         // ── Climbing over the top of a wall (2026-12-03, user: 벽 끝에서 타고 올라가기, B 짧게 넘어가기) ──
-        // How near her top must be to the face's top end (beyond the hang's gap), how far her feet clear the top while
-        // passing over it, and how far onto the top her body ends.
-        private const float MantleSlack = .02f, MantleClearance = .02f, MantleInset = .05f;
+        // How near her top must be to the face's top end (beyond the hang's gap), and how far her feet clear the top while
+        // passing over it.
+        private const float MantleSlack = .02f, MantleClearance = .02f;
+        // The drawn one-hand ledge vault (px39_ledgevault, 12-03, animation session) grabs the corner at her stomach, 0.575
+        // above her middle (the top at sprite row 87, the pivot at row 100 and 0.033 above her middle), and its last cut
+        // stands with her middle 11 sprite px past the face (her feet at x 43, the face at x 54). The rise to the grip
+        // and the landing follow it, so the drawing joins the climb before it and the idle after it.
+        private const float VaultGrip = .575f, VaultLanding = 11f / 24f;
         private readonly List<RaycastHit2D> rays = new List<RaycastHit2D>(4);
         private Vector2 mantleStart, mantleCorner, mantleEnd;
-        private float mantleTime, mantleDuration;
+        private float mantleTime, mantleDuration, riseSpeed;
+        private bool rising;
 
-        // Gliding up past the wall's top edge, then onto it; still held (clinging) until StepMantle says it is there.
+        // Rising on to the grip, then vaulting up past the wall's top edge and onto it; still held (clinging) until
+        // StepMantle says she is there.
         public bool IsMantling { get; private set; }
+        // The vault itself, after the rise: its progress 0..1 over the vault's time, and the corner gone over (x the
+        // face, y the top).
+        public bool IsVaulting => IsMantling && !rising;
+        public float VaultProgress => IsVaulting ? mantleTime / mantleDuration : 0f;
+        public Vector2 Ledge { get; private set; }
 
-        // Starts climbing over when she is at the top end of the wall, there is room for her on its top (at the corner
-        // above the edge and where she ends), and the top is ground. False otherwise (she just stays at the end).
-        public bool TryMantle(CapsuleCollider2D body, float gap, float duration, int obstacleMask)
+        // Starts climbing over when she is at the top end of the wall, there is room for her beside it at the grip, at
+        // the corner above the edge and where she ends, and the top is ground. False otherwise (she stays at the end).
+        // She rises to the grip at riseSpeed, then vaults over in duration.
+        public bool TryMantle(CapsuleCollider2D body, float gap, float riseSpeed, float duration, int obstacleMask)
         {
             if (!IsClinging || IsMantling || body == null || Normal.x == 0f) return false;
             Bounds bounds = body.bounds;
@@ -102,43 +116,60 @@ namespace ActionPlatformer.Player
             if (!FaceCover.Joined(segments, mid - .01f, mid + .01f, out _, out float top)) return false;
             if (bounds.max.y < top - gap - MantleSlack) return false;   // stopped short of the end (a ledge), not at it
             float into = -Mathf.Sign(Normal.x);
-            float endX = line + into * (bounds.extents.x + MantleInset);
+            float endX = line + into * Mathf.Max(bounds.extents.x + MantleClearance, VaultLanding);
             Vector2 root = motor.Position;
+            Vector2 grip = new Vector2(root.x, top - VaultGrip - (bounds.center.y - root.y));
             Vector2 corner = root + Vector2.up * (top + MantleClearance - motor.LowestY);
             Vector2 end = corner + Vector2.right * (endX - bounds.center.x);
-            if (!GlitchUtility.SpaceFree(body, root, corner, obstacleMask, overlaps) ||
+            if (!GlitchUtility.SpaceFree(body, root, grip, obstacleMask, overlaps) ||
+                !GlitchUtility.SpaceFree(body, root, corner, obstacleMask, overlaps) ||
                 !GlitchUtility.SpaceFree(body, root, end, obstacleMask, overlaps)) return false;
             // The top must be ground under where she ends.
             Physics2D.Raycast(new Vector2(endX, top + .1f), Vector2.down, UnitPhysics2D.Filter(obstacleMask), rays, .2f);
             bool ground = false;
             foreach (var hit in rays) if (hit.normal.y > .9f && Mathf.Abs(hit.point.y - top) < .03f) { ground = true; break; }
             if (!ground) return false;
-            mantleStart = root;
+            mantleStart = grip;
             mantleCorner = corner;
             mantleEnd = end;
             mantleTime = 0f;
             mantleDuration = Mathf.Max(duration, 1e-3f);
+            this.riseSpeed = Mathf.Max(riseSpeed, 1e-3f);
+            rising = Vector2.Distance(root, grip) > 1e-4f;
+            Ledge = new Vector2(line, top);
             IsMantling = true;
             return true;
         }
 
-        // One physics step of the climb: glides to the next point along start → corner → end. True once she is already
-        // at the end (nothing moved this step), so the caller lets go with her standing there.
+        // One physics step of the climb: rises on to the grip at the climb's speed, then glides to the next point along
+        // grip → corner → end over the vault's time. True once she is already at the end (nothing moved this step), so
+        // the caller lets go with her standing there.
         public bool StepMantle(float deltaTime)
         {
             LastMove = 0f;
             LastStep = Vector2.zero;
             if (!IsMantling) return false;
-            if (mantleTime >= mantleDuration) return true;
-            mantleTime = Mathf.Min(mantleTime + deltaTime, mantleDuration);
-            // Summed steps fall a hair short of the duration (0.02 × 10 < 0.2): snap, or one extra step sits still.
-            if (mantleDuration - mantleTime < 1e-4f) mantleTime = mantleDuration;
-            float up = Vector2.Distance(mantleStart, mantleCorner), over = Vector2.Distance(mantleCorner, mantleEnd);
-            float along = mantleTime / mantleDuration * (up + over);
-            Vector2 target = along <= up && up > 0f
-                ? Vector2.Lerp(mantleStart, mantleCorner, along / up)
-                : Vector2.Lerp(mantleCorner, mantleEnd, over > 0f ? (along - up) / over : 1f);
-            Vector2 now = motor.Position;
+            Vector2 now = motor.Position, target;
+            if (rising)
+            {
+                // The last bit is taken with the step before it, so no step barely moves.
+                Vector2 toGrip = mantleStart - now;
+                float step = riseSpeed * deltaTime;
+                target = toGrip.magnitude <= step + 1e-3f ? mantleStart : now + toGrip.normalized * step;
+                if (target == mantleStart) rising = false;   // the vault starts with the next step
+            }
+            else
+            {
+                if (mantleTime >= mantleDuration) return true;
+                mantleTime = Mathf.Min(mantleTime + deltaTime, mantleDuration);
+                // Summed steps fall a hair short of the duration (0.02 × 22 < 0.44): snap, or one extra step sits still.
+                if (mantleDuration - mantleTime < 1e-4f) mantleTime = mantleDuration;
+                float up = Vector2.Distance(mantleStart, mantleCorner), over = Vector2.Distance(mantleCorner, mantleEnd);
+                float along = mantleTime / mantleDuration * (up + over);
+                target = along <= up && up > 0f
+                    ? Vector2.Lerp(mantleStart, mantleCorner, along / up)
+                    : Vector2.Lerp(mantleCorner, mantleEnd, over > 0f ? (along - up) / over : 1f);
+            }
             motor.Glide(target);
             LastStep = target - now;
             LastMove = LastStep.magnitude;   // positive: the climbing pose plays

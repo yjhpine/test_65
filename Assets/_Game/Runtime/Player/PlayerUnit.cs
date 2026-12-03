@@ -181,7 +181,8 @@ namespace ActionPlatformer.Player
         // A jam shot: teleporting (enemy, terrain, burrow, chase) locked for a while; walking, jumping and attacking stay.
         public bool IsJammed => Time.timeAsDouble < jammedUntil;
         public ClingPresentation ClingPresentation => IsClinging
-            ? new ClingPresentation { Clinging = true, Normal = Cling.Normal, Motion = Cling.LastMove } : default;
+            ? new ClingPresentation { Clinging = true, Normal = Cling.Normal, Motion = Cling.LastMove,
+                Vaulting = Cling.IsVaulting, VaultProgress = Cling.VaultProgress, Ledge = Cling.Ledge } : default;
         public void Jam(float seconds)
         {
             if (!(seconds > 0f) || float.IsInfinity(seconds) || Glitch == null) return;
@@ -401,8 +402,13 @@ namespace ActionPlatformer.Player
             // (12-03, user: 벽 끝에 도달하면 타고 올라가거나 바닥에 내려가는 기능, B 짧게 넘어가기).
             // Not during a throw's wind-up: it keeps the facing it was aimed with.
             if (input > .5f && !throwWindingUp &&
-                Cling.TryMantle(body, glitchTuning.Clearance, grabTuning.WallMantleTime, glitchTuning.ObstacleMask))
+                Cling.TryMantle(body, glitchTuning.Clearance, grabTuning.SurfaceCrawlSpeed, grabTuning.WallMantleTime,
+                    glitchTuning.ObstacleMask))
+            {
                 facing = -Mathf.Sign(Cling.Normal.x);
+                // Its first step goes with this one, so the sprint runs straight into it (no still hang in between).
+                Cling.StepMantle(Time.fixedDeltaTime);
+            }
             // At the bottom end, holding down lets go: onto the floor there, or falling where there is none.
             else if (input < -.5f) LetGoOfSurface();
         }

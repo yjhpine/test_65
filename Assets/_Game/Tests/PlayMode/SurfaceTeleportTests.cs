@@ -603,14 +603,65 @@ namespace ActionPlatformer.Tests
             input.Command.Move = Vector2.zero;
         }
 
-        [UnityTest] public IEnumerator TheClimbOverTakesAFifthOfASecond()
+        // 2026-12-03: the vault over the top takes as long as its drawing (the one-hand ledge vault, 80+80+120+160 ms).
+        [UnityTest] public IEnumerator TheVaultOverTakesItsDrawnTime()
         {
             var tuning = AssetDatabase.LoadAssetAtPath<GrabTuning>("Assets/_Game/Data/GrabTuning.asset");
-            Assert.That(tuning.WallMantleTime, Is.EqualTo(.2f));
+            Assert.That(tuning.WallMantleTime, Is.EqualTo(.44f));
             var defaults = ScriptableObject.CreateInstance<GrabTuning>();
             created.Add(defaults);
-            Assert.That(defaults.WallMantleTime, Is.EqualTo(.2f), "the code default matches the asset");
+            Assert.That(defaults.WallMantleTime, Is.EqualTo(.44f), "the code default matches the asset");
             yield break;
+        }
+
+        // 2026-12-03: at the top she sprints on up until the corner is at her stomach (where the drawn vault grabs it, 0.575
+        // above her middle), then vaults: the presentation says so with its progress and the corner, and she ends with her
+        // middle 11 sprite px past the face (where the drawing's last cut stands).
+        [UnityTest] public IEnumerator TheClimbRisesToTheCornerThenVaults()
+        {
+            yield return HangOnLowerWall(lid: false);   // the wall's left face x 5.5, its top y 225.5
+            input.Command.Move = Vector2.up;
+            for (int i = 0; i < 100 && !player.ClingPresentation.Vaulting; i++) yield return Step;
+            var cling = player.ClingPresentation;
+            Assert.That(cling.Vaulting, Is.True, "vaulting");
+            Assert.That(cling.Ledge.x, Is.EqualTo(WallX).Within(1e-3f), "the face");
+            Assert.That(cling.Ledge.y, Is.EqualTo(225.5f).Within(1e-3f), "the top");
+            Assert.That(cling.VaultProgress, Is.EqualTo(0f).Within(1e-4f));
+            Assert.That(PlayerCenter.y, Is.EqualTo(225.5f - .575f).Within(.01f), "risen until the corner is at her stomach");
+            float last = 0f;
+            int steps = 0;
+            while (player.Cling.IsClinging && steps++ < 60)
+            {
+                yield return Step;
+                cling = player.ClingPresentation;
+                if (!cling.Vaulting) break;
+                Assert.That(cling.VaultProgress, Is.GreaterThanOrEqualTo(last), "the vault only goes forward");
+                last = cling.VaultProgress;
+            }
+            input.Command.Move = Vector2.zero;
+            Assert.That(last, Is.EqualTo(1f).Within(1e-4f), "the vault played to its end");
+            Assert.That(steps * Time.fixedDeltaTime, Is.InRange(.44f, .5f), "for as long as its drawing");
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.False);
+            Assert.That(PlayerCenter.x, Is.EqualTo(WallX + 11f / 24f).Within(.01f), "11 sprite px past the face");
+            Assert.That(Lowest, Is.EqualTo(225.5f).Within(.05f));
+        }
+
+        // 2026-12-03: held up, the sprint runs straight into the climb over: no step stands still (that step showed the
+        // still hang between the sprint and the vault).
+        [UnityTest] public IEnumerator TheSprintRunsStraightIntoTheClimbOver()
+        {
+            yield return HangOnLowerWall(lid: false);
+            input.Command.Move = Vector2.up;
+            bool moved = false;
+            for (int i = 0; i < 100 && !player.Cling.IsVaulting; i++)
+            {
+                yield return Step;
+                if (player.Cling.LastMove != 0f) moved = true;
+                else if (moved) Assert.Fail("stood still at step " + i + " (mantling " + player.Cling.IsMantling + ")");
+            }
+            input.Command.Move = Vector2.zero;
+            Assert.That(player.Cling.IsVaulting, Is.True);
         }
 
         [UnityTest] public IEnumerator HoldingUpAtTheTopClimbsOntoIt()
@@ -619,7 +670,7 @@ namespace ActionPlatformer.Tests
             yield return ClimbOver();
             Assert.That(climbBegan, Is.GreaterThanOrEqualTo(0), "began climbing over");
             Assert.That(climbEnded, Is.GreaterThanOrEqualTo(0), "let go on top");
-            Assert.That(climbEnded - climbBegan, Is.InRange(.15, .3));
+            Assert.That(climbEnded - climbBegan, Is.InRange(.45, .6), "the rise to the corner and the vault");
             yield return Step; yield return Step;
             Assert.That(player.IsGrounded, Is.True, "standing on the wall top");
             Assert.That(Lowest, Is.EqualTo(225.5f).Within(.05f));

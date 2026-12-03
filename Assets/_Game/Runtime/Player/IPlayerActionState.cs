@@ -104,6 +104,11 @@ namespace ActionPlatformer.Player
         public bool Clinging;
         public Vector2 Normal;   // away from the face: +-x a wall, down a ceiling
         public float Motion;     // movement along the face in the last physics step: + up/right, - down/left, 0 still
+        // Vaulting over the top of the wall (2026-12-03): its progress 0..1 and the corner gone over (x the face, y the
+        // top). The vault's drawing carries the body's motion, so the visual is drawn at the corner meanwhile.
+        public bool Vaulting;
+        public float VaultProgress;
+        public Vector2 Ledge;
     }
 
     public interface IPlayerActionState
