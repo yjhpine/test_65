@@ -162,7 +162,7 @@ namespace ActionPlatformer.Player
             {
                 if (mantleTime >= mantleDuration) return true;
                 mantleTime = Mathf.Min(mantleTime + deltaTime, mantleDuration);
-                // Summed steps fall a hair short of the duration (0.02 × 22 < 0.44): snap, or one extra step sits still.
+                // Summed steps fall a hair short of the duration (0.02 × 16 < 0.32): snap, or one extra step sits still.
                 if (mantleDuration - mantleTime < 1e-4f) mantleTime = mantleDuration;
                 float up = Vector2.Distance(mantleStart, mantleCorner), over = Vector2.Distance(mantleCorner, mantleEnd);
                 float along = mantleTime / mantleDuration * (up + over);

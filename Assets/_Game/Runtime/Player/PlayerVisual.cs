@@ -96,7 +96,7 @@ namespace ActionPlatformer.Player
         // Sprinting up a wall: 8 cuts, each held six 60 fps frames (100 ms, 2026-12-03 user), at that pace whatever the
         // climb speed. (Before, the 80 ms clip was sped up to the real climb, nearly 3x, and read as too fast.)
         private static readonly int WallSprint = Animator.StringToHash("Base Layer.WallSprint");
-        // Vaulting over the top (2026-12-03, animation session, px39_ledgevault: 4 cuts 80/80/120/160 ms, read by the
+        // Vaulting over the top (2026-12-03, animation session, px39_ledgevault: 3 cuts 80/80/160 ms, read by the
         // vault's progress). Drawn with the wall on the left: its face at x 54 (11.5 px left of the pivot), its top at
         // row 87 (13 px above the pivot); the climb's own motion is in the frames.
         private static readonly int LedgeVault = Animator.StringToHash("Base Layer.LedgeVault");

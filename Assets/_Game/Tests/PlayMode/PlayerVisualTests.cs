@@ -827,7 +827,7 @@ namespace ActionPlatformer.Tests
             // The wall on her left (its face at x 9.5, its top at y 5.6).
             var ledge = new Vector2(9.5f, 5.6f);
             var pinned = new Vector2(ledge.x + 11.5f / 24f, ledge.y - 13f / 24f);
-            foreach (var (progress, cut) in new[] { (.1f, 1), (.5f, 3), (.99f, 4) })
+            foreach (var (progress, cut) in new[] { (.1f, 1), (.4f, 2), (.99f, 3) })
             {
                 state.ClingPresentation = new ClingPresentation { Clinging = true, Normal = Vector2.right, Motion = .1f,
                     Vaulting = true, VaultProgress = progress, Ledge = ledge };

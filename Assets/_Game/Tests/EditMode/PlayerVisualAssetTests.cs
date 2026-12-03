@@ -216,8 +216,9 @@ namespace ActionPlatformer.Tests
         }
 
         // 2026-12-01 (animation session): bridges between actions, played once by time on the hero's sprite grid.
-        // 2026-12-03 (animation session, user: 벽타기 중 끝에서 위로 올라가는 애님): the one-hand ledge vault, 4 cuts
-        // 80/80/120/160 ms played once, read by ActionTime (the climb-over's progress) on the hero's grid.
+        // 2026-12-03 (animation session, user: 벽타기 중 끝에서 위로 올라가는 애님): the one-hand ledge vault, 3 cuts
+        // 80/80/160 ms played once (the landing crouch dropped, user: 이 프레임은 그냥 빼자), read by ActionTime (the
+        // climb-over's progress) on the hero's grid.
         [Test] public void TheLedgeVaultIsAOneShotHeroClipReadByActionTime()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
@@ -228,9 +229,9 @@ namespace ActionPlatformer.Tests
             Assert.That(state.transitions, Is.Empty);
             var clip = (AnimationClip)state.motion;
             Assert.That(clip.isLooping, Is.False);
-            Assert.That(clip.length, Is.EqualTo(.44f).Within(.005f));
+            Assert.That(clip.length, Is.EqualTo(.32f).Within(.005f));
             var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
-            Assert.That(keys.Select(k => k.time), Is.EqualTo(new[] { 0f, .08f, .16f, .28f }).Within(1e-4f));
+            Assert.That(keys.Select(k => k.time), Is.EqualTo(new[] { 0f, .08f, .16f }).Within(1e-4f));
             for (int i = 0; i < keys.Length; i++)
             {
                 var sprite = (Sprite)keys[i].value;

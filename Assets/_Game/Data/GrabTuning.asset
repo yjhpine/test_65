@@ -31,4 +31,4 @@ MonoBehaviour:
   surfaceAimRadius: 1.5
   surfaceCrawlSpeed: 7.5
   wallSlideSpeed: 15
-  wallMantleTime: 0.44
+  wallMantleTime: 0.32
