@@ -54,6 +54,16 @@ namespace ActionPlatformer.Tests
             Assert.That(touched.Current, Is.EqualTo(3));
         }
 
+        // Update says which touch took over (for the touched-tile log), or -1 when the kept type stays.
+        [Test] public void UpdateTellsWhichTouchTookOver()
+        {
+            var touched = new TouchedGroup();
+            touched.Begin(1, new[] { T(1, 0f, 0f) });
+            Assert.That(touched.Update(new[] { T(1, 1f, 0f), T(2, 0f, .5f) }), Is.EqualTo(1));
+            Assert.That(touched.Update(new[] { T(1, 1f, .5f), T(2, 0f, 0f) }), Is.EqualTo(-1), "straddling: no change");
+            Assert.That(touched.Update(new[] { T(1, 0f, 0f) }), Is.EqualTo(0), "type 2 lost: the nearest to her middle");
+        }
+
         [Test] public void AReturningGroupCountsAsNew()
         {
             var touched = new TouchedGroup();

@@ -383,13 +383,28 @@ namespace ActionPlatformer.Player
         private void CrawlAlongSurface()
         {
             if (grabTuning == null || glitchTuning == null) return;
+            var body = GetComponent<CapsuleCollider2D>();
+            // Climbing over a wall's top (12-03): glide on until there, then let go standing on it.
+            if (Cling.IsMantling)
+            {
+                if (Cling.StepMantle(Time.fixedDeltaTime)) { LetGoOfSurface(); Motor.RefreshContacts(); }
+                return;
+            }
             bool ceiling = Cling.Normal == Vector2.down;
             float input = ceiling ? horizontalInput : verticalInput;
             if (ceiling && Mathf.Abs(horizontalInput) > .01f) facing = Mathf.Sign(horizontalInput);
             // Down a wall is faster than the climb (12-03, user: 벽 내려가기 속도 2배로).
             float speed = !ceiling && input < 0f ? grabTuning.WallSlideSpeed : grabTuning.SurfaceCrawlSpeed;
-            Cling.Crawl(input, speed, glitchTuning.Clearance, Time.fixedDeltaTime,
-                GetComponent<CapsuleCollider2D>(), glitchTuning.ObstacleMask);
+            Cling.Crawl(input, speed, glitchTuning.Clearance, Time.fixedDeltaTime, body, glitchTuning.ObstacleMask);
+            if (ceiling || Cling.LastMove != 0f) return;
+            // At the top end of a wall, holding up climbs over onto its top when there is room, facing the way she goes
+            // (12-03, user: 벽 끝에 도달하면 타고 올라가거나 바닥에 내려가는 기능, B 짧게 넘어가기).
+            // Not during a throw's wind-up: it keeps the facing it was aimed with.
+            if (input > .5f && !throwWindingUp &&
+                Cling.TryMantle(body, glitchTuning.Clearance, grabTuning.WallMantleTime, glitchTuning.ObstacleMask))
+                facing = -Mathf.Sign(Cling.Normal.x);
+            // At the bottom end, holding down lets go: onto the floor there, or falling where there is none.
+            else if (input < -.5f) LetGoOfSurface();
         }
 
         // Lets go of the surface; a jump pressed while hanging never carries into a jump.
@@ -834,6 +849,14 @@ namespace ActionPlatformer.Player
                 return;
             }
             if (IsScriptedTransferring) return;
+            // Climbing over a wall's top takes no input until she stands on it (12-03): nothing is kept for after.
+            // Before the shield and grab steps, which read their presses themselves.
+            if (IsClinging && Cling.IsMantling)
+            {
+                pendingDrop = pendingWallJump = pendingAttack = pendingGlitch = bufferedGlitch = false;
+                pendingSurface = pendingThrow = pendingGrab = pendingShield = strongBuffered = false;
+                Charge?.Cancel();
+            }
             StepShield(now);
             StepGrab(now);
             Cling?.Check(GetComponent<CapsuleCollider2D>(), TerrainMask);

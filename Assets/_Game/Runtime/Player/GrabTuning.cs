@@ -37,6 +37,9 @@ namespace ActionPlatformer.Player
         [SerializeField, Min(0f)] private float surfaceCrawlSpeed = 7.5f;
         [Tooltip("Speed down a wall while hanging on it: twice the crawl (2026-12-03, user: 벽 내려가기 속도 2배로).")]
         [SerializeField, Min(0f)] private float wallSlideSpeed = 15f;
+        [Tooltip("Seconds to climb over the top of a wall: up past its edge, then onto it (2026-12-03, user: 벽 끝에서 타고 " +
+            "올라가기, B 짧게 넘어가기).")]
+        [SerializeField, Min(0.01f)] private float wallMantleTime = .2f;
 
         public float Reach => reach;
         public float HoldDuration => holdDuration;
@@ -53,9 +56,10 @@ namespace ActionPlatformer.Player
         public float SurfaceAimRadius => surfaceAimRadius;
         public float SurfaceCrawlSpeed => surfaceCrawlSpeed;
         public float WallSlideSpeed => wallSlideSpeed;
+        public float WallMantleTime => wallMantleTime;
 
         public bool TryValidate() => reach > 0f && holdDuration > 0f && throwDelay >= 0f && throwDamage >= 0 &&
             throwSpeed >= 0f && throwLift >= 0f && launchMaxDuration > 0f && surfaceAimRadius > 0f && surfaceCrawlSpeed >= 0f &&
-            wallSlideSpeed >= 0f;
+            wallSlideSpeed >= 0f && wallMantleTime > 0f;
     }
 }

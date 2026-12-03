@@ -219,6 +219,9 @@ namespace ActionPlatformer.Player
             droppedThrough.Clear();
         }
 
+        // The lowest point of the whole body (feet included), for placing her on a surface.
+        public float LowestY => FootY();
+
         // Lowest point of the whole body, so a thin foot collider counts as the feet.
         private float FootY()
         {

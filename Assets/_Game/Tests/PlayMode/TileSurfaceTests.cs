@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using ActionPlatformer.Environment;
 using ActionPlatformer.Flow;
 using ActionPlatformer.Player;
@@ -217,6 +218,7 @@ namespace ActionPlatformer.Tests
             Paint(one, -5, 14, -1, -1);
             Paint(one, 6, 6, 0, 3);
             Paint(two, 6, 6, 4, 8);
+            Paint(one, 6, 7, 10, 10);   // a lid: no room on the wall top (y 9), so climbing stops at its end (12-03)
             if (ledge) Paint(two, 1, 3, 6, 6);   // a type 2 ledge to the left, top at y 7
             Bake();
             yield return Spawn(0f);
@@ -330,6 +332,35 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Cling.Group, Is.EqualTo(1));
         }
 
+        // 12-03 (user: 플레이어가 마지막으로 닿은 타일맵 로그로 띄워줘): a Console line when the tile type she last touched
+        // changes — under her feet, or the tile that last set the kept type while hanging.
+        [UnityTest] public IEnumerator TheLastTouchedTileIsLogged()
+        {
+            LogAssert.Expect(LogType.Log, new Regex(@"^\[닿은 타일\] 바닥 · .*\(종류 1\) · 칸 \(-?\d+, -1\)"));
+            LogAssert.Expect(LogType.Log, new Regex(@"^\[닿은 타일\] 벽 · .*\(종류 1\) · 칸 \(6, [12]\)"));
+            LogAssert.Expect(LogType.Log, new Regex(@"^\[닿은 타일\] 벽 · .*\(종류 2\) · 칸 \(6, 4\)"));
+            yield return HangOnTwoTypeWall();
+            yield return ClimbUntilTypeTwo();
+            yield return null;
+        }
+
+        // Every new touch logs, not only a change of type (user: 콘솔에 로그 뜨게): landing again on the same tiles logs again.
+        [UnityTest] public IEnumerator LandingAgainLogsTheTileAgain()
+        {
+            var floor = new Regex(@"^\[닿은 타일\] 바닥 · .*\(종류 1\)");
+            LogAssert.Expect(LogType.Log, floor);
+            LogAssert.Expect(LogType.Log, floor);
+            Grid();
+            Paint(one, -5, 14, -1, -1);
+            Bake();
+            yield return Spawn(0f);
+            input.Command.JumpPressed = true;   // a tap jump
+            yield return null;
+            for (int i = 0; i < 40; i++) yield return Step;
+            Assert.That(player.IsGrounded, Is.True, "landed again");
+            yield return null;
+        }
+
         // The end of a one-tile-thick platform is shorter than her: she can hang there (as before) but not crawl.
         [UnityTest] public IEnumerator AShortTileFaceStillHolds()
         {
@@ -342,11 +373,31 @@ namespace ActionPlatformer.Tests
             yield return Step;
             Assert.That(player.Cling.IsClinging, Is.True);
             float y = PlayerCenter.y;
-            input.Command.Move = Vector2.up;
+            // Only waits: pressing along it now climbs over or steps off at its ends (12-03).
             for (int i = 0; i < 15; i++) yield return Step;
-            input.Command.Move = Vector2.zero;
             Assert.That(player.Cling.IsClinging, Is.True, "still hanging on the short face");
-            Assert.That(PlayerCenter.y, Is.EqualTo(y).Within(.001f), "too short to crawl along");
+            Assert.That(PlayerCenter.y, Is.EqualTo(y).Within(.001f));
+        }
+
+        // 12-03 (user: 끝에 도달하면 타고 올라가는 기능): holding up at the top of a tile wall with room on it climbs onto it.
+        [UnityTest] public IEnumerator ClimbingOntoATileWallTop()
+        {
+            Grid();
+            Paint(one, -5, 14, -1, -1);
+            Paint(one, 6, 6, 0, 3);       // a wall up to y 4, nothing above it
+            Bake();
+            yield return Spawn(0f);
+            yield return Shift(W(5.9f, 2f));
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True);
+            input.Command.Move = Vector2.up;
+            for (int i = 0; i < 100 && (player.Cling.IsClinging || i < 5); i++) yield return Step;
+            input.Command.Move = Vector2.zero;
+            yield return Step; yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.False);
+            Assert.That(player.IsGrounded, Is.True, "standing on the wall top");
+            Assert.That(PlayerCenter.x, Is.GreaterThan(6f));
+            Assert.That(Body.min.y, Is.EqualTo(304f).Within(.06f));
         }
 
         // Spec goal: a hang crosses a seam between tiles and a box stacked flush on them.
@@ -358,6 +409,9 @@ namespace ActionPlatformer.Tests
             var box = new GameObject("Tile test box"); created.Add(box);
             box.transform.position = W(6.5f, 6f);
             box.AddComponent<BoxCollider2D>().size = new Vector2(1f, 4f);   // ... then a box from y 4 to 8, flush with it
+            var lid = new GameObject("Tile test lid"); created.Add(lid);
+            lid.transform.position = W(6.5f, 9f);
+            lid.AddComponent<BoxCollider2D>().size = new Vector2(1f, 1f);   // no room on the box top (12-03)
             Bake();
             yield return Spawn(0f);
             yield return Shift(W(5.9f, 2f));

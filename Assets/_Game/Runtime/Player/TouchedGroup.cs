@@ -28,8 +28,10 @@ namespace ActionPlatformer.Player
             Remember(touches);
         }
 
-        public void Update(IReadOnlyList<GroupTouch> touches)
+        // Returns the index of the touch that took over, or -1 when the kept type stays.
+        public int Update(IReadOnlyList<GroupTouch> touches)
         {
+            int kept = Current;
             int fresh = -1, nearest = -1;
             float freshLead = float.PositiveInfinity, nearestCenter = float.PositiveInfinity;
             bool keptTouching = false;
@@ -40,9 +42,10 @@ namespace ActionPlatformer.Player
                 if (!last.Contains(touch.Group) && touch.FromLead < freshLead) { fresh = i; freshLead = touch.FromLead; }
                 if (touch.FromCenter < nearestCenter) { nearest = i; nearestCenter = touch.FromCenter; }
             }
-            if (fresh >= 0) Current = touches[fresh].Group;
-            else if (!keptTouching && nearest >= 0) Current = touches[nearest].Group;
+            int winner = fresh >= 0 ? fresh : !keptTouching && nearest >= 0 ? nearest : -1;
+            if (winner >= 0) Current = touches[winner].Group;
             Remember(touches);
+            return winner >= 0 && Current != kept ? winner : -1;
         }
 
         private void Remember(IReadOnlyList<GroupTouch> touches)
