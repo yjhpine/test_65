@@ -133,7 +133,6 @@ namespace ActionPlatformer.Tests
             yield return RenderFrame();
             Assert.That(gather.enabled, Is.True, "energy gathers while it charges");
             Assert.That(gather.sprite, Is.SameAs(frames[(int)(.2f * frames.Length)]));
-            Assert.That(Ring(visual, "Throw arrow").enabled, Is.False, "no arrow for the charge");
             sprite.GetPropertyBlock(block);
             Assert.That(block.GetFloat("_OutlineWidth"), Is.EqualTo(0f), "no outline before it is full");
             state.ChargePresentation = new ChargePresentation { Active = true, Progress = .95f, Gather = .9f, Direction = Vector2.right };
@@ -159,20 +158,20 @@ namespace ActionPlatformer.Tests
             Assert.That(block.GetFloat("_OutlineSplit"), Is.EqualTo(0f));
         }
 
-        [UnityTest] public IEnumerator ThrowArrowShowsWhileHolding()
+        // 2026-12-03 (user: 잡고 던지기할 때 기존에 주황색 vfx 제거): holding and throwing an enemy draw no gold aim
+        // arrow any more; nothing is drawn toward where a click throws.
+        [UnityTest] public IEnumerator HoldingAndThrowingDrawNoAimArrow()
         {
             var state = new State(); var visual = Visual(state);
             yield return RenderFrame();
-            var arrow = Ring(visual, "Throw arrow");
             state.HoldPresentation = new HoldPresentation { Holding = true, Direction = Vector2.up };
             yield return RenderFrame();
-            Assert.That(arrow.enabled, Is.True);
-            Assert.That(arrow.color.r, Is.GreaterThan(.9f), "gold, like a ready strike");
-            Assert.That(arrow.color.b, Is.LessThan(.4f));
-            Assert.That(Mathf.Abs(Mathf.DeltaAngle(arrow.transform.eulerAngles.z, 90f)), Is.LessThan(1f), "where a click throws");
-            state.HoldPresentation = default;
+            foreach (var renderer in visual.GetComponentsInChildren<SpriteRenderer>(true))
+                Assert.That(renderer.name, Does.Not.StartWith("Throw arrow"), "no aim arrow while holding");
+            state.HoldPresentation = new HoldPresentation { Holding = false, ThrowVersion = 1, ThrownAt = Time.timeAsDouble };
             yield return RenderFrame();
-            Assert.That(arrow.enabled, Is.False);
+            foreach (var renderer in visual.GetComponentsInChildren<SpriteRenderer>(true))
+                Assert.That(renderer.name, Does.Not.StartWith("Throw arrow"), "nor when it is thrown");
         }
 
         private static bool InAnimation(PlayerVisual visual, string name) =>

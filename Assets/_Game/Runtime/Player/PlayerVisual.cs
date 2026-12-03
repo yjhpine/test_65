@@ -57,7 +57,7 @@ namespace ActionPlatformer.Player
         private Texture2D previewDiscTexture, previewRingTexture, rangeRingTexture;
         private SpriteRenderer glitchRange;
         private SpriteRenderer shieldRing, burstRing;
-        private SpriteRenderer throwArrow, throwArrowHead;
+        // The gold aim arrow while holding an enemy was removed (2026-12-03, user: 잡고 던지기할 때 주황색 vfx 제거).
         // The strong strike's charge (2026-11-30): glitch energy drawn into her, then a two-tone glitch outline that glows
         // once releasing would strike (a short white pop and a 2 px rim at the moment it fills).
         private SpriteRenderer chargeGather;
@@ -234,8 +234,6 @@ namespace ActionPlatformer.Player
                 shieldRing.sprite = rangeRingSprite;
                 burstRing = CreateShape("Shield burst", Color.white);
                 burstRing.sprite = rangeRingSprite;
-                throwArrow = CreateShape("Throw arrow", Color.white);
-                throwArrowHead = CreateShape("Throw arrow head", Color.white);
                 chargeGather = CreateShape("Charge gather", Color.white);
             }
         }
@@ -357,7 +355,6 @@ namespace ActionPlatformer.Player
             UpdateGlitchPreview(underground);
             UpdateLockOn(underground);
             UpdateShield(underground);
-            UpdateThrowArrow(underground);
             UpdateChargeGather(underground);
             if (glitchRange != null)
             {
@@ -761,23 +758,6 @@ namespace ActionPlatformer.Player
                     new Color(.7f, 1f, 1f, 1f - progress));
         }
 
-        // While carrying an enemy: a gold arrow toward where a click throws. (The strong strike's charge arrow was replaced
-        // by the gather effect and the outline glow, 2026-11-30.)
-        private void UpdateThrowArrow(bool underground)
-        {
-            if (throwArrow == null || actions == null) return;
-            var hold = actions.HoldPresentation;
-            bool show = !underground && hold.Holding && hold.Direction.sqrMagnitude > .01f;
-            throwArrow.enabled = throwArrowHead.enabled = show;
-            if (!show) return;
-            Vector2 direction = hold.Direction.normalized;
-            const float length = 1.2f;
-            var color = new Color(.95f, .76f, .31f, .95f);
-            Vector2 start = (Vector2)transform.position + direction * .6f;
-            PlaceArrow(throwArrow, start + direction * (length * .5f), direction, new Vector2(length, .08f), color, 0f);
-            PlaceArrow(throwArrowHead, start + direction * length, direction, Vector2.one * .22f, color, 45f);
-        }
-
         // Glitch energy drawn into her while the strike charges, by how far it has filled; gone once it is ready (the
         // outline takes over). Native pixel size on her pivot, mirrored with her facing.
         private void UpdateChargeGather(bool underground)
@@ -791,12 +771,6 @@ namespace ActionPlatformer.Player
             chargeGather.sprite = frames[Mathf.Clamp((int)(charge.Gather * frames.Length), 0, frames.Length - 1)];
             chargeGather.flipX = actions.Facing < 0f;
             SetPreviewShape(chargeGather, transform.position, Vector2.one, Color.white);
-        }
-
-        private void PlaceArrow(SpriteRenderer shape, Vector2 center, Vector2 direction, Vector2 size, Color color, float turn)
-        {
-            SetPreviewShape(shape, center, size, color);
-            shape.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + turn);
         }
 
         private static Sprite CreatePreviewCircle(bool ring, out Texture2D texture, int resolution = 64, float band = 4f)
@@ -875,7 +849,6 @@ namespace ActionPlatformer.Player
             if (lockOnMarker != null) lockOnMarker.enabled = false;
             if (shieldRing != null) shieldRing.enabled = false;
             if (burstRing != null) burstRing.enabled = false;
-            if (throwArrow != null) throwArrow.enabled = throwArrowHead.enabled = false;
             if (chargeGather != null) chargeGather.enabled = false;
             chargeGlowing = false;
             bridge = entryBridge = 0;
