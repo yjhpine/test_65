@@ -160,37 +160,161 @@ namespace ActionPlatformer.Tests
             Assert.That(high - low, Is.GreaterThan(1f));
         }
 
-        // 12-01 (user: 최소 4 최대 6): however early jump is let go, the jump still tops out at the minimum height; a later
-        // release rises higher, up to the full jump.
-        [UnityTest] public IEnumerator EvenATappedJumpReachesTheMinimumHeight()
+        // Jump spec (2026-12-02, GLITCH 점프 조작 기준): held top 4, let go on take-off 1, top 6 ahead and landing 10 ahead
+        // when running at 15, half gravity in the top 0.25 while held. Measured on the lab floor with its enemies off.
+        private sealed class JumpTrace
         {
-            float minimum = 4f, full = 6f;
-#if UNITY_EDITOR
-            var authored = UnityEditor.AssetDatabase.LoadAssetAtPath<PlayerTuning>("Assets/_Game/Data/PlayerTuning.asset");
-            minimum = authored.MinJumpHeight;
-            full = new UnityEditor.SerializedObject(authored).FindProperty("jumpHeight").floatValue;
-#endif
-            Assert.That(minimum, Is.GreaterThan(0f), "the authored tuning sets a minimum");
-            float[] tops = new float[3];
-            int[] heldSteps = { 0, 12, 40 };
-            for (int run = 0; run < heldSteps.Length; run++)
+            public float Top, TopX, LandX, AirTime, InBand, SpeedBeforeRelease, SpeedAfterRelease;
+        }
+
+        // releaseAfter: physics steps after take-off at which jump is let go (0 = pressed and let go together, < 0 = held).
+        // run: run at full speed before jumping, else stand still and press right with jump.
+        private IEnumerator Jump(JumpTrace trace, int releaseAfter, bool run)
+        {
+            foreach (var unit in Object.FindObjectsByType<ActionPlatformer.Units.Unit>(FindObjectsSortMode.None))
+                if (unit.gameObject != player.gameObject) unit.gameObject.SetActive(false);
+            input.Frame = default;
+            player.Motor.Teleport(new Vector2(-12.5f, 1f)); yield return Steps(15);
+            Assert.That(player.Motor.IsGrounded, Is.True);
+            float floorY = player.Motor.Position.y;
+            input.Frame.Move = Vector2.right;
+            if (run) { yield return Steps(8); Assert.That(player.Motor.Velocity.x, Is.EqualTo(15f).Within(.01f)); }
+            input.Frame.JumpPressed = true; input.Frame.JumpHeld = releaseAfter != 0; input.Frame.JumpReleased = releaseAfter == 0;
+            float takeoffX = player.Motor.Position.x;
+            for (int wait = 0; wait < 30 && player.Motor.Position.y <= floorY + .0005f; wait++)
             {
-                input.Frame = default; player.Motor.Teleport(new Vector2(-10f, 1f)); yield return Steps(15);
-                Assert.That(player.Motor.IsGrounded, Is.True);
-                float floorY = player.Motor.Position.y;
-                // 0 held steps: pressed and let go in the same frame, the shortest tap there is.
-                input.Frame.JumpPressed = true; input.Frame.JumpHeld = heldSteps[run] > 0;
-                float top = floorY;
-                for (int i = 0; i < heldSteps[run]; i++) { yield return FixedStep; top = Mathf.Max(top, player.Motor.Position.y); }
-                input.Frame.JumpHeld = false; input.Frame.JumpReleased = true;
-                for (int i = 0; i < 60; i++) { yield return FixedStep; top = Mathf.Max(top, player.Motor.Position.y); }
-                tops[run] = top - floorY;
+                takeoffX = player.Motor.Position.x;
+                yield return FixedStep;
             }
-            Debug.Log($"[JumpHeights] tap {tops[0]:F2}, release after 12 steps {tops[1]:F2}, held {tops[2]:F2} (min {minimum}, full {full})");
-            Assert.That(tops[0], Is.InRange(minimum - .35f, minimum + .1f), "a tap still reaches the minimum");
-            Assert.That(tops[1], Is.InRange(tops[0] + .1f, full), "a release past the minimum rises a little more");
-            Assert.That(tops[2], Is.GreaterThan(tops[0] + 1f), "holding rises well past it");
-            Assert.That(tops[2], Is.InRange(full - .5f, full + .3f));
+            Assert.That(player.Motor.Position.y, Is.GreaterThan(floorY + .0005f), "the jump took off");
+            int steps = 1;
+            trace.Top = 0f;
+            for (; steps < 120; steps++)
+            {
+                float height = player.Motor.Position.y - floorY;
+                if (height > trace.Top) { trace.Top = height; trace.TopX = player.Motor.Position.x - takeoffX; }
+                if (height >= 3.75f) trace.InBand += Time.fixedDeltaTime;
+                if (steps == releaseAfter)
+                {
+                    trace.SpeedBeforeRelease = player.Motor.Velocity.y;
+                    input.Frame.JumpHeld = false; input.Frame.JumpReleased = true;
+                    // The motor lets go at once, so the release lands on exactly this step whatever the frame timing.
+                    player.Motor.CutJump();
+                }
+                yield return FixedStep;
+                if (steps == releaseAfter) trace.SpeedAfterRelease = player.Motor.Velocity.y;
+                // Back on the floor: the solver may leave the body a hair above its resting height.
+                if (player.Motor.IsGrounded || player.Motor.Position.y <= floorY + .02f) break;
+            }
+            trace.LandX = player.Motor.Position.x - takeoffX;
+            trace.AirTime = (steps + 1) * Time.fixedDeltaTime;
+            input.Frame = default;
+            Debug.Log($"[Jump] release {releaseAfter} run {run}: top {trace.Top:F3} at {trace.TopX:F2}, lands {trace.LandX:F2} " +
+                $"after {trace.AirTime:F3}s, band {trace.InBand:F3}s");
+        }
+
+        [UnityTest] public IEnumerator AHeldJumpLiftsTheFeetFourUnits()
+        {
+            var trace = new JumpTrace(); yield return Jump(trace, -1, false);
+            Assert.That(trace.Top, Is.EqualTo(4f).Within(.05f));
+        }
+
+        [UnityTest] public IEnumerator ATapJumpLiftsTheFeetOneUnit()
+        {
+            var trace = new JumpTrace(); yield return Jump(trace, 0, false);
+            Assert.That(trace.Top, Is.EqualTo(1f).Within(.05f));
+        }
+
+        [UnityTest] public IEnumerator ReleasingAfterATenthOfASecondTopsAt2_45()
+        {
+            var trace = new JumpTrace(); yield return Jump(trace, 5, false);
+            Assert.That(trace.Top, Is.EqualTo(2.45f).Within(.06f));
+            Assert.That(trace.AirTime, Is.EqualTo(.34f).Within(.03f));
+        }
+
+        [UnityTest] public IEnumerator LettingGoKeepsTheRiseSpeed()
+        {
+            var trace = new JumpTrace(); yield return Jump(trace, 6, false);
+            var arc = AuthoredJump();
+            // One step of the mean-speed integration: half a step of held rise, half a step of release slowing. No 45% cut.
+            float expected = trace.SpeedBeforeRelease - (arc.RiseGravity + arc.ReleaseGravity) * Time.fixedDeltaTime * .5f;
+            Assert.That(trace.SpeedAfterRelease, Is.EqualTo(expected).Within(.05f));
+            Assert.That(trace.SpeedAfterRelease, Is.GreaterThan(trace.SpeedBeforeRelease * .7f));
+        }
+
+        [UnityTest] public IEnumerator ARunningHeldJumpPeaksSixAheadAndLandsTenAhead()
+        {
+            var trace = new JumpTrace(); yield return Jump(trace, -1, true);
+            Assert.That(trace.Top, Is.EqualTo(4f).Within(.05f));
+            Assert.That(trace.TopX, Is.EqualTo(6f).Within(.3f));
+            Assert.That(trace.LandX, Is.EqualTo(10f).Within(.35f));
+            Assert.That(trace.AirTime, Is.EqualTo(10f / 15f).Within(.03f));
+        }
+
+        [UnityTest] public IEnumerator AStandingHeldJumpPeaksAt5_52AndLandsAt9_52()
+        {
+            var trace = new JumpTrace(); yield return Jump(trace, -1, false);
+            Assert.That(trace.TopX, Is.EqualTo(5.52f).Within(.35f));
+            Assert.That(trace.LandX, Is.EqualTo(9.52f).Within(.35f));
+        }
+
+        [UnityTest] public IEnumerator HoldingNearTheTopStaysAboutAFifthOfASecond()
+        {
+            var trace = new JumpTrace(); yield return Jump(trace, -1, false);
+            Assert.That(trace.InBand, Is.EqualTo(.20f).Within(.03f));
+        }
+
+        [UnityTest] public IEnumerator ABufferedJumpWithTheButtonUpIsATap()
+        {
+            float floorY = player.Motor.Position.y;
+            player.Motor.Teleport(new Vector2(-10f, floorY + 1.5f));
+            for (int i = 0; i < 40 && player.Motor.Position.y > floorY + .35f; i++) yield return FixedStep;
+            Assert.That(player.Motor.IsGrounded, Is.False);
+            // Pressed and let go just before landing: the buffered jump starts with the button already up.
+            input.Frame.JumpPressed = true; input.Frame.JumpHeld = false; input.Frame.JumpReleased = true;
+            float top = floorY;
+            bool jumped = false;
+            for (int i = 0; i < 40; i++)
+            {
+                yield return FixedStep;
+                jumped |= player.Motor.Velocity.y > 0f;
+                top = Mathf.Max(top, player.Motor.Position.y);
+            }
+            Assert.That(jumped, Is.True, "the press was buffered into a jump on landing");
+            Assert.That(top - floorY, Is.EqualTo(1f).Within(.05f));
+        }
+
+        // A launch or knockback lift (12-02, user: 새 상승 중력 하나) rises at the held jump's gravity whatever the button
+        // does: no release slowing, no top band.
+        [UnityTest] public IEnumerator LaunchHeightDoesNotDependOnTheJumpButton()
+        {
+            foreach (var unit in Object.FindObjectsByType<ActionPlatformer.Units.Unit>(FindObjectsSortMode.None))
+                if (unit.gameObject != player.gameObject) unit.gameObject.SetActive(false);
+            var arc = AuthoredJump();
+            float[] tops = new float[2];
+            for (int held = 0; held < 2; held++)
+            {
+                input.Frame = default;
+                player.Motor.Teleport(new Vector2(-10f, 1f)); yield return Steps(15);
+                float floorY = player.Motor.Position.y;
+                input.Frame.JumpHeld = held == 1;
+                player.Motor.SetVerticalVelocity(20f);
+                float top = 0f;
+                for (int i = 0; i < 40; i++) { yield return FixedStep; top = Mathf.Max(top, player.Motor.Position.y - floorY); }
+                tops[held] = top;
+            }
+            Debug.Log($"[Launch] 20 u/s: released {tops[0]:F3}, held {tops[1]:F3}");
+            Assert.That(tops[0], Is.EqualTo(20f * 20f / (2f * arc.RiseGravity)).Within(.05f));
+            Assert.That(tops[1], Is.EqualTo(tops[0]).Within(.01f));
+        }
+
+        private static JumpArc AuthoredJump()
+        {
+#if UNITY_EDITOR
+            return UnityEditor.AssetDatabase.LoadAssetAtPath<PlayerTuning>("Assets/_Game/Data/PlayerTuning.asset").Jump;
+#else
+            return JumpArc.Solve(4f, .4f, 10f / 15f, 1f, .25f, .5f);
+#endif
         }
 
         [UnityTest] public IEnumerator JumpPressedJustBeforeLandingIsBuffered()
@@ -207,10 +331,12 @@ namespace ActionPlatformer.Tests
         {
             // The editable lab layout is not a test fixture. Supply our own ledge.
             testLedge = new GameObject("Coyote test ledge");
-            testLedge.transform.position = new Vector3(3f, 3f, 0f);
+            // High enough that a late press is still in the air: the fall (151.65 since the 12-02 jump spec) takes
+            // about 13 steps from here, past the coyote window and the steps the late-press test waits.
+            testLedge.transform.position = new Vector3(3f, 5f, 0f);
             testLedge.AddComponent<BoxCollider2D>().size = new Vector2(3f, 0.5f);
             Physics2D.SyncTransforms();
-            player.Motor.Teleport(new Vector2(3f, 4.1f)); yield return Steps(15);
+            player.Motor.Teleport(new Vector2(3f, 6.1f)); yield return Steps(15);
             Assert.That(player.Motor.IsGrounded, Is.True);
             input.Frame.Move = Vector2.right;
             for (int i = 0; i < 60; i++)

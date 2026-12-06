@@ -52,6 +52,43 @@ namespace ActionPlatformer.Presentation
         public Sprite[] StrongSlashFrames => strongSlashFrames;
         [SerializeField, Min(1f)] private float strongSlashFps = 60f;
         public float StrongSlashFps => strongSlashFps;
+        // The charged strike aimed up (2026-12-06, Tools/PixelFx hero-slash-strong-up): the same crescent cut the lift's way,
+        // rising from the floor in front of her to its fullest up and forward and curling over her head. Drawn like the
+        // level one (its own size, pivot on the hero's pivot, facing right, at StrongSlashFps).
+        [SerializeField] private Sprite[] strongUpSlashFrames;
+        public Sprite[] StrongUpSlashFrames => strongUpSlashFrames;
+        // The ground combo's first and second swings (2026-12-02, Tools/PixelFx hero-slash-ground1/2-arc): drawn like the
+        // charged strike's crescent at half its size (pivot on the hero's pivot, facing right, from the end of the windup
+        // on, time-based). They replace those swings' traced trails; their sprites no longer draw a trail of their own.
+        [SerializeField] private Sprite[] groundArc1Frames;
+        [SerializeField] private Sprite[] groundArc2Frames;
+        // The finisher's spin (hero-slash-ground3-arc, 12-02): one turn round her at hip height, hidden behind her body.
+        [SerializeField] private Sprite[] groundArc3Frames;
+        [SerializeField, Min(1f)] private float groundArcFps = 60f;
+        // variant: 0 the first swing's art, 1 the second's, 2 the finisher's spin.
+        public Sprite[] GroundArcFrames(int variant) => variant == 2 ? groundArc3Frames : variant == 1 ? groundArc2Frames
+            : variant == 0 ? groundArc1Frames : null;
+        public float GroundArcFps => groundArcFps;
+        // The other sword swings' crescents (12-02, hero-slash-air2, lift, emergence, slam -arc): the same drawing at the
+        // same size, each on the trail its sprite drew; played like the ground swings' at GroundArcFps. Air swings 1 and 3
+        // draw ground 1's (user: 공중 1,3타는 지상 1타꺼 써).
+        [SerializeField] private Sprite[] air2ArcFrames;
+        [SerializeField] private Sprite[] liftArcFrames;
+        [SerializeField] private Sprite[] slamArcFrames;
+        // The crescent an attack draws (variant: the swing's art, 0 / 1 / 2 the finisher spin on the ground); null: none.
+        public Sprite[] AttackArcFrames(ActionPlatformer.Player.PlayerAttack kind, int variant)
+        {
+            switch (kind)
+            {
+                case ActionPlatformer.Player.PlayerAttack.Side: return GroundArcFrames(variant);
+                case ActionPlatformer.Player.PlayerAttack.Air: return variant == 1 ? air2ArcFrames : groundArc1Frames;
+                // The emergence swings the lift's motion, so it draws the lift's arch (12-02).
+                case ActionPlatformer.Player.PlayerAttack.Lift:
+                case ActionPlatformer.Player.PlayerAttack.Emergence: return liftArcFrames;
+                case ActionPlatformer.Player.PlayerAttack.Slam: return slamArcFrames;
+                default: return null;
+            }
+        }
         // Glitch energy drawn into the hero while the strike charges (Tools/PixelFx charge-gather), on the hero's pixel
         // grid around her pivot; picked by how far the charge has filled, not by time.
         [SerializeField] private Sprite[] chargeGatherFrames;

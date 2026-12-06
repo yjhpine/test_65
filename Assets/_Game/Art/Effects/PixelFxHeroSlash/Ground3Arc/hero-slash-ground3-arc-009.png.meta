@@ -1,0 +1,481 @@
+fileFormatVersion: 2
+guid: ffa4adf430c8f31488a9de182cd35418
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -2772193965609371118
+    second: hero-slash-ground3-arc-009_0
+  - first:
+      213: 6299803582544751134
+    second: hero-slash-ground3-arc-009_1
+  - first:
+      213: -8521964147879449316
+    second: hero-slash-ground3-arc-009_2
+  - first:
+      213: 1057464610974183698
+    second: hero-slash-ground3-arc-009_3
+  - first:
+      213: 49309629161570044
+    second: hero-slash-ground3-arc-009_4
+  - first:
+      213: 8363155849519187842
+    second: hero-slash-ground3-arc-009_5
+  - first:
+      213: 633294694493561746
+    second: hero-slash-ground3-arc-009_6
+  - first:
+      213: 154048761881061975
+    second: hero-slash-ground3-arc-009_7
+  - first:
+      213: -2068154719897860262
+    second: hero-slash-ground3-arc-009_8
+  - first:
+      213: 7992263942237375339
+    second: hero-slash-ground3-arc-009_9
+  - first:
+      213: -7435961171514115390
+    second: hero-slash-ground3-arc-009_10
+  - first:
+      213: 1533529701019041668
+    second: hero-slash-ground3-arc-009_11
+  - first:
+      213: -694286696875883298
+    second: hero-slash-ground3-arc-009_12
+  - first:
+      213: -8476654227752140371
+    second: hero-slash-ground3-arc-009_13
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: 0
+  alignment: 9
+  spritePivot: {x: 0.42857143, y: 0.46875}
+  spritePixelsToUnits: 48
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_0
+      rect:
+        serializedVersion: 2
+        x: 31
+        y: 113
+        width: 17
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 21a3f57a6403789d0800000000000000
+      internalID: -2772193965609371118
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_1
+      rect:
+        serializedVersion: 2
+        x: 46
+        y: 124
+        width: 118
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e1a20540bf56d6750800000000000000
+      internalID: 6299803582544751134
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_2
+      rect:
+        serializedVersion: 2
+        x: 229
+        y: 136
+        width: 51
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c1de70142c6ebb980800000000000000
+      internalID: -8521964147879449316
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_3
+      rect:
+        serializedVersion: 2
+        x: 279
+        y: 134
+        width: 13
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 211b9a3067edcae00800000000000000
+      internalID: 1057464610974183698
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_4
+      rect:
+        serializedVersion: 2
+        x: 291
+        y: 127
+        width: 38
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cfe7e22b8de2fa000800000000000000
+      internalID: 49309629161570044
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_5
+      rect:
+        serializedVersion: 2
+        x: 310
+        y: 91
+        width: 45
+        height: 34
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 28742db6fe5ef0470800000000000000
+      internalID: 8363155849519187842
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_6
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 121
+        width: 24
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 293ad675b2ae9c800800000000000000
+      internalID: 633294694493561746
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_7
+      rect:
+        serializedVersion: 2
+        x: 345
+        y: 116
+        width: 15
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 75a6202688a432200800000000000000
+      internalID: 154048761881061975
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_8
+      rect:
+        serializedVersion: 2
+        x: 45
+        y: 117
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a57c0f36d307c43e0800000000000000
+      internalID: -2068154719897860262
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_9
+      rect:
+        serializedVersion: 2
+        x: 353
+        y: 108
+        width: 7
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b6bc83ce5b93aee60800000000000000
+      internalID: 7992263942237375339
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_10
+      rect:
+        serializedVersion: 2
+        x: 115
+        y: 81
+        width: 10
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2cabd4046b82ec890800000000000000
+      internalID: -7435961171514115390
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_11
+      rect:
+        serializedVersion: 2
+        x: 197
+        y: 75
+        width: 26
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 48f30c95321384510800000000000000
+      internalID: 1533529701019041668
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_12
+      rect:
+        serializedVersion: 2
+        x: 231
+        y: 80
+        width: 35
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ed40f6c7de56d56f0800000000000000
+      internalID: -694286696875883298
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-ground3-arc-009_13
+      rect:
+        serializedVersion: 2
+        x: 265
+        y: 79
+        width: 45
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: da1450f14efdc5a80800000000000000
+      internalID: -8476654227752140371
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      hero-slash-ground3-arc-009_0: -2772193965609371118
+      hero-slash-ground3-arc-009_1: 6299803582544751134
+      hero-slash-ground3-arc-009_10: -7435961171514115390
+      hero-slash-ground3-arc-009_11: 1533529701019041668
+      hero-slash-ground3-arc-009_12: -694286696875883298
+      hero-slash-ground3-arc-009_13: -8476654227752140371
+      hero-slash-ground3-arc-009_2: -8521964147879449316
+      hero-slash-ground3-arc-009_3: 1057464610974183698
+      hero-slash-ground3-arc-009_4: 49309629161570044
+      hero-slash-ground3-arc-009_5: 8363155849519187842
+      hero-slash-ground3-arc-009_6: 633294694493561746
+      hero-slash-ground3-arc-009_7: 154048761881061975
+      hero-slash-ground3-arc-009_8: -2068154719897860262
+      hero-slash-ground3-arc-009_9: 7992263942237375339
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

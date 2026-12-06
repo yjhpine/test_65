@@ -148,7 +148,7 @@ namespace ActionPlatformer.Tests
             var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
             var machine = controller.layers[0].stateMachine;
             foreach (var (name, frames, seconds) in new[] { ("WallCling", 4, 1f), ("WallSlide", 2, .18f), ("CeilingHang", 4, 1f),
-                ("WallSprint", 8, .64f), ("CeilingCrawl", 8, .8f) })
+                ("WallSprint", 8, .8f), ("CeilingCrawl", 8, .8f) })
             {
                 var state = machine.states.Single(s => s.state.name == name).state;
                 Assert.That(state.timeParameterActive, Is.False, name);
@@ -159,6 +159,10 @@ namespace ActionPlatformer.Tests
                 Assert.That(clip.length, Is.EqualTo(seconds).Within(.02f), name);
                 var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
                 Assert.That(keys, Has.Length.EqualTo(frames), name);
+                // 2026-12-03 (user): the wall climb holds each cut for six 60 fps frames (100 ms).
+                if (name == "WallSprint")
+                    for (int i = 0; i < keys.Length; i++)
+                        Assert.That(keys[i].time, Is.EqualTo(i * 6f / 60f).Within(1e-4f), name + " cut " + i);
                 foreach (var key in keys)
                 {
                     var sprite = (Sprite)key.value;
@@ -197,7 +201,10 @@ namespace ActionPlatformer.Tests
             Assert.That(profile.StrongSlashFrames, Has.Length.EqualTo(26));
             Assert.That(profile.StrongSlashFps, Is.EqualTo(60f));
             Assert.That(profile.ChargeGatherFrames, Has.Length.EqualTo(19));
-            foreach (var (frames, pivot) in new[] { (profile.StrongSlashFrames, new Vector2(176f, 152f)), (profile.ChargeGatherFrames, new Vector2(96f, 88f)) })
+            // Aimed up, its own rising crescent (12-06), on the same grid with its pivot on hers.
+            Assert.That(profile.StrongUpSlashFrames, Has.Length.EqualTo(26));
+            foreach (var (frames, pivot) in new[] { (profile.StrongSlashFrames, new Vector2(176f, 152f)),
+                (profile.StrongUpSlashFrames, new Vector2(64f, 80f)), (profile.ChargeGatherFrames, new Vector2(96f, 88f)) })
                 foreach (var sprite in frames)
                 {
                     Assert.That(sprite, Is.Not.Null);
@@ -212,6 +219,33 @@ namespace ActionPlatformer.Tests
         }
 
         // 2026-12-01 (animation session): bridges between actions, played once by time on the hero's sprite grid.
+        // 2026-12-03 (animation session, user: 벽타기 중 끝에서 위로 올라가는 애님): the one-hand ledge vault, 3 cuts
+        // 80/80/160 ms played once (the landing crouch dropped, user: 이 프레임은 그냥 빼자), read by ActionTime (the
+        // climb-over's progress) on the hero's grid.
+        [Test] public void TheLedgeVaultIsAOneShotHeroClipReadByActionTime()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            var state = controller.layers[0].stateMachine.states.Single(s => s.state.name == "LedgeVault").state;
+            Assert.That(state.timeParameterActive, Is.True);
+            Assert.That(state.timeParameter, Is.EqualTo("ActionTime"));
+            Assert.That(state.transitions, Is.Empty);
+            var clip = (AnimationClip)state.motion;
+            Assert.That(clip.isLooping, Is.False);
+            Assert.That(clip.length, Is.EqualTo(.32f).Within(.005f));
+            var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+            Assert.That(keys.Select(k => k.time), Is.EqualTo(new[] { 0f, .08f, .16f }).Within(1e-4f));
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var sprite = (Sprite)keys[i].value;
+                Assert.That(sprite.name, Is.EqualTo($"hero_ledge_vault_{i + 1:00}"));
+                Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(128f, 128f)));
+                Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f));
+                Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)));
+                Assert.That(AssetDatabase.GetAssetPath(sprite), Does.StartWith("Assets/Art/PixelHero/ledge_vault/"));
+            }
+        }
+
         [Test] public void BridgesAreOneShotHeroClips()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
@@ -219,7 +253,16 @@ namespace ActionPlatformer.Tests
             var machine = controller.layers[0].stateMachine;
             foreach (var (name, frames, seconds) in new[] { ("ReturnIdle1", 4, .28f), ("ReturnIdle2", 4, .28f), ("ReturnStrike", 4, .28f),
                 ("RunStop", 2, .16f), ("LandIdle", 2, .15f),
-                ("RunStart", 1, .06f), ("IdleToAttack", 1, .04f), ("RunToAttack", 1, .04f) })
+                ("RunStart", 1, .06f), ("IdleToAttack", 1, .04f), ("RunToAttack", 1, .04f),
+                // Second set (12-01 evening): own returns after the slam and the lift, air endings into the fall, turns.
+                ("ReturnSlam", 2, .14f), ("ReturnLift", 4, .28f), ("EmergenceFall", 1, .06f), ("AirFall1", 2, .12f),
+                ("AirFall2", 2, .12f), ("TurnIdle", 2, .1f), ("TurnRun", 2, .1f),
+                // Picking up and throwing an enemy (12-01 night); holding loops (below).
+                ("Grab", 3, .33f), ("Throw", 4, .51f),
+                // Air swings landing (12-02).
+                ("ReturnAir1", 4, .28f), ("ReturnAir2", 4, .28f),
+                // The finisher spin's return, landing on the move, the jump's apex, turning in the air (12-02).
+                ("ReturnSpin", 4, .28f), ("LandRun", 1, .06f), ("JumpApex", 2, .14f), ("AirTurn", 2, .1f) })
             {
                 var state = machine.states.Single(s => s.state.name == name).state;
                 Assert.That(state.timeParameterActive, Is.False, name);
@@ -236,6 +279,133 @@ namespace ActionPlatformer.Tests
                     Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f), name);
                     Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)), name);
                 }
+            }
+        }
+
+        // 2026-12-02 (animation session, user: 검기를 강타처럼, 절반 크기): the first and second ground swings draw their crescent
+        // as an effect (19 frames, 60 fps, 384x256 at 48 PPU, pivot on the hero's pivot), so their clips hold the windup
+        // frame, then the end pose from the hit (0.36); the sprite trail frames are no longer shown.
+        [Test] public void TheFirstTwoGroundSwingsLeaveTheirTrailToTheCrescent()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            foreach (var (name, art) in new[] { ("Attack1", "smear_ground1"), ("Attack2", "smear_ground2") })
+            {
+                var clip = (AnimationClip)controller.layers[0].stateMachine.states.Single(s => s.state.name == name).state.motion;
+                var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+                Assert.That(keys.Select(k => k.time), Is.EqualTo(new[] { 0f, .36f }).Within(.001f), name);
+                Assert.That(keys.Select(k => k.value.name), Is.EqualTo(new[] { $"hero_{art}_01", $"hero_{art}_04" }), name);
+            }
+            var profile = AssetDatabase.LoadAssetAtPath<ActionPlatformer.Presentation.PlayerVfxProfile>("Assets/_Game/Data/Presentation/PlayerVfx.asset");
+            Assert.That(profile.GroundArcFps, Is.EqualTo(60f));
+            foreach (int variant in new[] { 0, 1, 2 })
+            {
+                var frames = profile.GroundArcFrames(variant);
+                Assert.That(frames, Has.Length.EqualTo(19));
+                foreach (var frame in frames)
+                {
+                    Assert.That(frame.name, Does.StartWith($"hero-slash-ground{variant + 1}-arc-"));
+                    // The finisher's ring is 1.25 times the crescents' reach on a wider canvas (12-02); the pivot is still
+                    // the hero's pivot (160 / 192 px in from the left, 120 up).
+                    bool ring = variant == 2;
+                    Assert.That(frame.rect.size, Is.EqualTo(new Vector2(ring ? 448f : 384f, 256f)));
+                    Assert.That(frame.pixelsPerUnit, Is.EqualTo(48f));
+                    Assert.That(frame.pivot, Is.EqualTo(new Vector2(ring ? 192f : 160f, 120f)));
+                    var importer = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(frame));
+                    Assert.That(importer.filterMode, Is.EqualTo(FilterMode.Point));
+                }
+            }
+        }
+
+        // 2026-12-02 (user: 검기 없는 공격모션들에 이제 검기 추가하자): the other sword swings draw their crescent as an effect
+        // (19 frames each, 384x256 at 48 PPU, on the hero's pivot), so their clips leave the trail frames out: the smear swings
+        // hold the windup frame, then the end pose from the hit; the slam's landing starts on its landed pose.
+        [Test] public void TheOtherSwingsLeaveTheirTrailToTheirCrescent()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            foreach (var (name, times, sprites) in new[] {
+                ("AirAttack1", new[] { 0f, .36f }, new[] { "hero_smear_air1_01", "hero_smear_air1_04" }),
+                ("AirAttack2", new[] { 0f, .36f }, new[] { "hero_smear_air2_01", "hero_smear_air2_04" }),
+                ("Lift", new[] { 0f, .36f }, new[] { "hero_smear_lift_01", "hero_smear_lift_04" }),
+                ("Emergence", new[] { 0f, .36f }, new[] { "hero_smear_emergence_01", "hero_smear_emergence_04" }),
+                // The front-on kneeling landing (12-02, user: 1,4 프레임만): one frame from the landing to the end.
+                ("SlamLand", new[] { 0f }, new[] { "hero_slam_land_front" }) })
+            {
+                var clip = (AnimationClip)controller.layers[0].stateMachine.states.Single(s => s.state.name == name).state.motion;
+                var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+                Assert.That(keys.Select(k => k.time), Is.EqualTo(times).Within(.001f), name);
+                Assert.That(keys.Select(k => k.value.name), Is.EqualTo(sprites), name);
+            }
+            var profile = AssetDatabase.LoadAssetAtPath<ActionPlatformer.Presentation.PlayerVfxProfile>("Assets/_Game/Data/Presentation/PlayerVfx.asset");
+            // Air swings 1 and 3 draw ground 1's crescent (user: 공중 1,3타는 지상 1타꺼 써); the emergence the lift's arch
+            // (user: 잠복 후에 튀어 나오는 공격도 띄우기 공격이랑 같은 모션).
+            foreach (var (kind, variant, label) in new[] { (PlayerAttack.Air, 0, "ground1"), (PlayerAttack.Air, 1, "air2"),
+                (PlayerAttack.Lift, 0, "lift"), (PlayerAttack.Emergence, 0, "lift"), (PlayerAttack.Slam, 0, "slam") })
+            {
+                var frames = profile.AttackArcFrames(kind, variant);
+                Assert.That(frames, Has.Length.EqualTo(19), label);
+                // The slam's landing blade is 5 high (user sketch): a taller canvas, the pivot still the hero's.
+                bool tall = kind == PlayerAttack.Slam;
+                foreach (var frame in frames)
+                {
+                    Assert.That(frame.name, Does.StartWith($"hero-slash-{label}-arc-"));
+                    Assert.That(frame.rect.size, Is.EqualTo(new Vector2(384f, tall ? 448f : 256f)));
+                    Assert.That(frame.pixelsPerUnit, Is.EqualTo(48f));
+                    Assert.That(frame.pivot, Is.EqualTo(new Vector2(160f, tall ? 112f : 120f)));
+                }
+            }
+            Assert.That(profile.AttackArcFrames(PlayerAttack.Strong, 0), Is.Null, "the strong strike keeps its own crescent");
+        }
+
+        // 2026-12-02 (animation session, user: 1·2·3타 휘두르기): the ground finisher is its own spin, five keys on the
+        // 1 s ActionTime clip: wind (0) and turning to the front (0.2) inside the windup, the ring slash on the hit (0.36),
+        // the rest of the slash (0.48), the end pose from recovery (0.6).
+        [Test] public void TheGroundFinisherIsItsOwnSpin()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            var state = controller.layers[0].stateMachine.states.Single(s => s.state.name == "Attack3").state;
+            var clip = (AnimationClip)state.motion;
+            Assert.That(clip.name, Is.EqualTo("Attack3"), "no longer the first swing's clip");
+            Assert.That(clip.length, Is.EqualTo(1f).Within(.001f));
+            Assert.That(state.timeParameterActive && state.timeParameter == "ActionTime", Is.True);
+            var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+            // Its ring is an effect since 12-02 (hero-slash-ground3-arc): wind, turn, then the end pose from the hit.
+            Assert.That(keys.Select(k => k.time), Is.EqualTo(new[] { 0f, .2f, .36f }).Within(.001f));
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var sprite = (Sprite)keys[i].value;
+                Assert.That(sprite.name, Is.EqualTo($"hero_smear_ground3_{new[] { 1, 2, 5 }[i]:00}"));
+                Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(128f, 128f)));
+                Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f));
+                Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)));
+            }
+        }
+
+        // 2026-12-01 night (animation session): holding an enemy overhead loops a 1 px breath on the hero grid; carrying
+        // it on the run (user: the run's legs under the holding upper body) loops like the run.
+        // The lock-on backward jog (12-01 night) loops too: 80/110/70/80 ms twice.
+        [TestCase("Hold", 2, .6f)]
+        [TestCase("HoldRun", 8, .64f)]
+        [TestCase("BackJog", 8, .68f)]
+        public void LoopingPosesAreOnTheHeroGrid(string name, int frames, float seconds)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player.prefab");
+            var controller = (AnimatorController)prefab.transform.Find("Visual").GetComponent<Animator>().runtimeAnimatorController;
+            var state = controller.layers[0].stateMachine.states.Single(s => s.state.name == name).state;
+            Assert.That(state.transitions, Is.Empty);
+            var clip = (AnimationClip)state.motion;
+            Assert.That(clip.isLooping, Is.True);
+            Assert.That(clip.length, Is.EqualTo(seconds).Within(.005f));
+            var keys = AnimationUtility.GetObjectReferenceCurve(clip, AnimationUtility.GetObjectReferenceCurveBindings(clip)[0]);
+            Assert.That(keys.Select(k => k.value.name).Distinct().Count(), Is.EqualTo(frames));
+            foreach (var key in keys)
+            {
+                var sprite = (Sprite)key.value;
+                Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(128f, 128f)));
+                Assert.That(sprite.pixelsPerUnit, Is.EqualTo(24f));
+                Assert.That(sprite.pivot, Is.EqualTo(new Vector2(65.5f, 28f)));
             }
         }
 

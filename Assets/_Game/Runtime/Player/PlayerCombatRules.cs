@@ -121,6 +121,8 @@ namespace ActionPlatformer.Player
             if (!target.Owner.Definition.AllowForcedMovement || !target.TryGetComponent<IForcedMovementReceiver>(out var movement)) return;
             if (attack.Kind == PlayerAttack.Side || attack.Kind == PlayerAttack.Air)
             {
+                // 2026-12-06 강타 공중전: an enemy flying a parabola keeps its flight through an ordinary hit.
+                if (target.TryGetComponent<ILaunchable>(out var flight) && flight.LaunchGravity > 0f) return;
                 float speed = combo.IsFinisher ? tuning.KnockbackSpeed : tuning.LightKnockbackSpeed;
                 float deceleration = combo.IsFinisher ? tuning.KnockbackDeceleration : tuning.LightKnockbackDeceleration;
                 movement.ApplyKnockback(attack.Facing * speed, deceleration, tuning.ForcedDuration);

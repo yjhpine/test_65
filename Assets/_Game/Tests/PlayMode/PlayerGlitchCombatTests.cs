@@ -53,6 +53,8 @@ namespace ActionPlatformer.Tests
             Set(combatSettings, "windup", .12f); Set(combatSettings, "activeDuration", .06f);
             Set(combatSettings, "recovery", .18f); Set(combatSettings, "slamHoverDuration", .5f);
             Set(combatSettings, "reach", 1.2f); Set(combatSettings, "width", 1.6f);
+            // The enemies here sit by this box's reach; the drawn-slash reach (12-02) has its own PlayerSwingSweepTests.
+            Set(combatSettings, "swingSweeps", false);
             // The recoil checks need a push to measure (12-01 the live asset turned the plain hits' recoil off).
             Set(combatSettings, "recoilSpeed", 4f); Set(combatSettings, "recoilDuration", .1f);
             Set(combatSettings, "finisherRecoilSpeed", 7f); Set(combatSettings, "finisherRecoilDuration", .12f);
@@ -712,14 +714,19 @@ namespace ActionPlatformer.Tests
         {
             Set(combatSettings, "airHoverAttacks", 0);
             PlacePlayer(new Vector2(0f, 80f));
-            player.Motor.Relocate(player.Motor.Position, new Vector2(6f, 15f));
+            player.Motor.Relocate(player.Motor.Position, new Vector2(6f, 0f));
+            // A real jump: letting go slows only a jump's rise, and keeps its speed (2026-12-02 jump spec).
+            player.Motor.Jump();
             input.Command = new PlayerCommand { Move = Vector2.right, JumpHeld = true, AttackPressed = true };
             float deadline = Time.realtimeSinceStartup + 2f;
             while (!Combat.IsAttacking && Time.realtimeSinceStartup < deadline) yield return null;
-            float beforeRelease = player.Motor.Velocity.y;
             input.Command = new PlayerCommand { Move = Vector2.right, JumpReleased = true };
             yield return null; yield return Step;
-            Assert.That(player.Motor.Velocity.y, Is.LessThan(beforeRelease * .6f));
+            float released = player.Motor.Velocity.y;
+            Assert.That(released, Is.GreaterThan(6f), "still rising after letting go");
+            yield return Step;
+            // One step of the released rise slows by the release gravity (261 × 0.02 ≈ 5.2); held it would be about 1.35.
+            Assert.That(released - player.Motor.Velocity.y, Is.GreaterThan(4f));
             Assert.That(player.Motor.Velocity.x, Is.GreaterThan(0f));
             // The hit reaction shows at once (real time); no physics step runs until the hit's freeze ends.
             Health.ApplyDamage(1); yield return null;

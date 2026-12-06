@@ -113,6 +113,7 @@ MonoBehaviour:
   laserLook: {fileID: 0}
   sfxProfile: {fileID: 11400000, guid: 0728a1a1c40389b499aa10ef614b72f7, type: 2}
   projectileLook: {fileID: 11400000, guid: f2bd859f4bef908469372c7d2a5a236b, type: 2}
+  aimLine: {fileID: 0}
 --- !u!114 &6492680222607953319
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -162,6 +163,7 @@ GameObject:
   - component: {fileID: 4906358211359889193}
   - component: {fileID: 983162691174105425}
   - component: {fileID: 4659542693449057863}
+  - component: {fileID: 252352788251869224}
   m_Layer: 2
   m_Name: RangedHeavy
   m_TagString: Untagged
@@ -325,3 +327,17 @@ MonoBehaviour:
   ignoreKnockback: 1
   arrivalTolerance: 0.02
   groundProbeDistance: 0.3
+--- !u!114 &252352788251869224
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6413886851150853634}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa2eb4d78c99f914082a999dd5050d9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Units.Features.LaunchTilt
+  visual: {fileID: 3987183570798761094}
+  body: {fileID: 6518738518342279853}

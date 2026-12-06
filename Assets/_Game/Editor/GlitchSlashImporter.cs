@@ -70,13 +70,52 @@ namespace ActionPlatformer.Editor
 
         // The charged strike (2026-11-30): its long crescent (hero-slash-strong) and the energy drawn in while it charges
         // (charge-gather). Both on the hero's grid like the trails: two art pixels per hero pixel (48 PPU), pivot on her pivot.
+        // 2026-12-06: also the crescent of a strike aimed up (hero-slash-strong-up).
+        public static readonly (string name, string destination, string field)[] StrongStrikeEffects = {
+            ("hero-slash-strong", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Strong", "strongSlashFrames"),
+            ("hero-slash-strong-up", "Assets/_Game/Art/Effects/PixelFxHeroSlash/StrongUp", "strongUpSlashFrames"),
+            ("charge-gather", "Assets/_Game/Art/Effects/PixelFxChargeGather", "chargeGatherFrames") };
+
         [MenuItem("Game/Effects/Import Generated Strong Strike Effects")]
         public static void ImportStrongStrikeEffects()
         {
             var data = new SerializedObject(AssetDatabase.LoadAssetAtPath<PlayerVfxProfile>(ProfilePath));
+            foreach (var (name, destination, field) in StrongStrikeEffects) ImportStrongStrikeEffect(data, name, destination, field);
+            data.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+            Debug.Log("Strong strike crescents and charge gather imported into PlayerVfx; strike rules unchanged.");
+        }
+
+        // One of StrongStrikeEffects into the profile (not applied or saved: the caller does that).
+        public static void ImportStrongStrikeEffect(SerializedObject data, string name, string destination, string field)
+        {
+            string id = "custom/" + name, missing = $"Generate {name} with Tools/PixelFx first.";
+            string manifest = $"Library/PixelFxPipeline/output/{id}/manifest.json";
+            if (!File.Exists(manifest)) throw new InvalidOperationException(missing);
+            string text = File.ReadAllText(manifest);
+            var pivot = JsonUtility.FromJson<Manifest>(text).unityPivot;
+            // A shorter render must not leave stale frames behind (they would sort into the array).
+            if (Directory.Exists(destination))
+                foreach (string old in Directory.GetFiles(destination, "*.png")) AssetDatabase.DeleteAsset(old.Replace('\\', '/'));
+            Assign(data.FindProperty(field), ImportFrames(id, destination, 48, new Vector2(pivot[0], pivot[1]), missing));
+            if (field == "strongSlashFrames") data.FindProperty("strongSlashFps").floatValue = JsonUtility.FromJson<LoopManifest>(text).fps;
+        }
+
+        // The ground combo's three swings (2026-12-02): the strong crescent's drawing at half its size for the first and
+        // second (hero-slash-ground1/2-arc), a ring round her for the finisher's spin (hero-slash-ground3-arc), on the
+        // hero's grid like the trails (48 PPU), pivot on her pivot.
+        // 12-02 later: every other sword swing too (air 2, lift, emergence, the slam's landing; air 1/3 use ground 1's).
+        [MenuItem("Game/Effects/Import Generated Swing Arcs")]
+        public static void ImportGroundSwingArcs()
+        {
+            var data = new SerializedObject(AssetDatabase.LoadAssetAtPath<PlayerVfxProfile>(ProfilePath));
             foreach (var (name, destination, field) in new[] {
-                ("hero-slash-strong", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Strong", "strongSlashFrames"),
-                ("charge-gather", "Assets/_Game/Art/Effects/PixelFxChargeGather", "chargeGatherFrames") })
+                ("hero-slash-ground1-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Ground1Arc", "groundArc1Frames"),
+                ("hero-slash-ground2-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Ground2Arc", "groundArc2Frames"),
+                ("hero-slash-ground3-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Ground3Arc", "groundArc3Frames"),
+                ("hero-slash-air2-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Air2Arc", "air2ArcFrames"),
+                ("hero-slash-lift-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/LiftArc", "liftArcFrames"),
+                ("hero-slash-slam-arc", "Assets/_Game/Art/Effects/PixelFxHeroSlash/SlamArc", "slamArcFrames") })
             {
                 string id = "custom/" + name, missing = $"Generate {name} with Tools/PixelFx first.";
                 string manifest = $"Library/PixelFxPipeline/output/{id}/manifest.json";
@@ -87,11 +126,11 @@ namespace ActionPlatformer.Editor
                 if (Directory.Exists(destination))
                     foreach (string old in Directory.GetFiles(destination, "*.png")) AssetDatabase.DeleteAsset(old.Replace('\\', '/'));
                 Assign(data.FindProperty(field), ImportFrames(id, destination, 48, new Vector2(pivot[0], pivot[1]), missing));
-                if (field == "strongSlashFrames") data.FindProperty("strongSlashFps").floatValue = JsonUtility.FromJson<LoopManifest>(text).fps;
+                data.FindProperty("groundArcFps").floatValue = JsonUtility.FromJson<LoopManifest>(text).fps;
             }
             data.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
-            Debug.Log("Strong strike crescent and charge gather imported into PlayerVfx; strike rules unchanged.");
+            Debug.Log("Swing arcs imported into PlayerVfx (ground 1-3, air 2, lift, emergence, slam); attack rules unchanged.");
         }
 
         // Ready and blocked variants of the aiming marker, on the player's 18 px grid, centered on the destination.

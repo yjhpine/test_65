@@ -57,11 +57,12 @@ namespace ActionPlatformer.Player
         private Texture2D previewDiscTexture, previewRingTexture, rangeRingTexture;
         private SpriteRenderer glitchRange;
         private SpriteRenderer shieldRing, burstRing;
-        private SpriteRenderer throwArrow, throwArrowHead;
+        // The gold aim arrow while holding an enemy was removed (2026-12-03, user: 잡고 던지기할 때 주황색 vfx 제거).
         // The strong strike's charge (2026-11-30): glitch energy drawn into her, then a two-tone glitch outline that glows
         // once releasing would strike (a short white pop and a 2 px rim at the moment it fills).
         private SpriteRenderer chargeGather;
         private bool chargeGlowing;
+        // The gold aim arrow restored after the 12-06 spec audit was taken out again the same day (user: 화살표 그냥 없애봐).
         private double chargeReadyAt = double.NegativeInfinity;
         private Color defaultOutlineColor = new Color(1f, .12f, .25f, 1f);
         private static readonly Color GlitchTeal = new Color(.196f, .906f, .855f, 1f);   // #32e7da, the strong slash's teal
@@ -93,10 +94,14 @@ namespace ActionPlatformer.Player
         private static readonly int WallCling = Animator.StringToHash("Base Layer.WallCling");
         private static readonly int WallSlide = Animator.StringToHash("Base Layer.WallSlide");
         private static readonly int CeilingHang = Animator.StringToHash("Base Layer.CeilingHang");
-        // Sprinting up a wall (8 x 80 ms): the planted foot slides down about 5 sprite px a frame, so it stays put at
-        // 2.6 units/s; the clip is sped up or slowed to the real climb so her feet never skate.
+        // Sprinting up a wall: 8 cuts, each held six 60 fps frames (100 ms, 2026-12-03 user), at that pace whatever the
+        // climb speed. (Before, the 80 ms clip was sped up to the real climb, nearly 3x, and read as too fast.)
         private static readonly int WallSprint = Animator.StringToHash("Base Layer.WallSprint");
-        private const float WallSprintNativeSpeed = 2.6f;
+        // Vaulting over the top (2026-12-03, animation session, px39_ledgevault: 3 cuts 80/80/160 ms, read by the
+        // vault's progress). Drawn with the wall on the left: its face at x 54 (11.5 px left of the pivot), its top at
+        // row 87 (13 px above the pivot); the climb's own motion is in the frames.
+        private static readonly int LedgeVault = Animator.StringToHash("Base Layer.LedgeVault");
+        private const float VaultFaceToPivot = 11.5f / 24f, VaultTopAbovePivot = 13f / 24f;
         // Crawling along a ceiling hand over hand (8 frames, 110/90 ms, drawn moving right): the gripping hand slides back
         // about 20 sprite px a step, so it holds still at 2.1 units/s; sped up or slowed to the real crawl the same way.
         private static readonly int CeilingCrawl = Animator.StringToHash("Base Layer.CeilingCrawl");
@@ -117,6 +122,42 @@ namespace ActionPlatformer.Player
         private static readonly int RunStart = Animator.StringToHash("Base Layer.RunStart");
         private static readonly int IdleToAttack = Animator.StringToHash("Base Layer.IdleToAttack");
         private static readonly int RunToAttack = Animator.StringToHash("Base Layer.RunToAttack");
+        // Second bridge set (2026-12-01 evening, animation session): own returns after the slam and the lift, an air swing
+        // ending in the air breaking its sword into the fall, and turning round on the ground (drawn turning left to right
+        // through the front, played with the new facing's flip). The emergence's own fall (EmergenceFall) is no longer
+        // played: since 12-02 the emergence swings the lift's motion and ends like it. The slam's own return (ReturnSlam)
+        // is cut to its last two frames (the sword lowered, then gone; 12-02 night, user picked the three frames to drop)
+        // and starts as soon as the kneeling landing's recovery does (see UpdateAttackAnimation).
+        private static readonly int ReturnSlam = Animator.StringToHash("Base Layer.ReturnSlam");
+        private static readonly int ReturnLift = Animator.StringToHash("Base Layer.ReturnLift");
+        private static readonly int AirFall1 = Animator.StringToHash("Base Layer.AirFall1");
+        private static readonly int AirFall2 = Animator.StringToHash("Base Layer.AirFall2");
+        private static readonly int TurnIdle = Animator.StringToHash("Base Layer.TurnIdle");
+        private static readonly int TurnRun = Animator.StringToHash("Base Layer.TurnRun");
+        // An air swing that ends on the ground lands into its own return (2026-12-02, animation session).
+        private static readonly int ReturnAir1 = Animator.StringToHash("Base Layer.ReturnAir1");
+        private static readonly int ReturnAir2 = Animator.StringToHash("Base Layer.ReturnAir2");
+        // The ground combo's finisher spin (Attack3, 2026-12-02, animation session) has its own return; landing while
+        // moving runs out of the landing, the jump's apex breaks into the fall, and turning in the air turns through the
+        // front like the ground turns (played with the new facing's flip).
+        private static readonly int ReturnSpin = Animator.StringToHash("Base Layer.ReturnSpin");
+        private static readonly int LandRun = Animator.StringToHash("Base Layer.LandRun");
+        private static readonly int JumpApex = Animator.StringToHash("Base Layer.JumpApex");
+        private static readonly int AirTurn = Animator.StringToHash("Base Layer.AirTurn");
+        private bool wasRising;
+        private float lastFacing;
+        // Picking up (once), holding (loop) and throwing (once) an enemy (2026-12-01 night, animation session).
+        private static readonly int GrabPose = Animator.StringToHash("Base Layer.Grab");
+        private static readonly int HoldPose = Animator.StringToHash("Base Layer.Hold");
+        private static readonly int ThrowPose = Animator.StringToHash("Base Layer.Throw");
+        // Carrying on the move (user: the run's legs under the holding pose's upper body).
+        private static readonly int HoldRunPose = Animator.StringToHash("Base Layer.HoldRun");
+        // Backpedaling under a lock-on (2026-12-01 night, animation session): drawn facing right while travelling left,
+        // flipped with the facing like every clip; loops at its own pace.
+        private static readonly int BackJog = Animator.StringToHash("Base Layer.BackJog");
+        private uint observedThrowVersion;
+        private double throwShownUntil = double.NegativeInfinity;
+        private bool bridgeBegan;   // a bridge (re)started this frame, even the one already showing
         private const float EntryBridgeTime = .04f;
         private readonly System.Collections.Generic.Dictionary<int, float> clipLengths = new System.Collections.Generic.Dictionary<int, float>();
         private int bridge;
@@ -194,8 +235,6 @@ namespace ActionPlatformer.Player
                 shieldRing.sprite = rangeRingSprite;
                 burstRing = CreateShape("Shield burst", Color.white);
                 burstRing.sprite = rangeRingSprite;
-                throwArrow = CreateShape("Throw arrow", Color.white);
-                throwArrowHead = CreateShape("Throw arrow head", Color.white);
                 chargeGather = CreateShape("Charge gather", Color.white);
             }
         }
@@ -216,15 +255,20 @@ namespace ActionPlatformer.Player
             if (actions != null && actions.AttackPhase != PlayerAttackPhase.Ready && attack.Version != alternationVersion)
             {
                 alternationVersion = attack.Version;
-                alternation.Begin(attack.Kind, attack.StartedAt);
+                alternation.Begin(attack.Kind, attack.StartedAt, SpinFinisher(attack));
             }
             spriteRenderer.enabled = !underground;
+            var cling = actions?.ClingPresentation ?? default;
             if (underground)
                 transform.position = new Vector3(actions.UndergroundPosition.x, actions.UndergroundPosition.y, transform.position.z);
+            // The ledge vault's drawing carries her motion over the corner, so it is drawn at the corner (the face 11.5
+            // px beside the pivot, the top 13 px above it) while the body moves on underneath.
+            else if (cling.Vaulting && cling.Normal.x != 0f)
+                transform.position = new Vector3(cling.Ledge.x + Mathf.Sign(cling.Normal.x) * VaultFaceToPivot,
+                    cling.Ledge.y - VaultTopAbovePivot, transform.position.z);
             else transform.localPosition = originalPosition;
             Vector2 velocity = motionState.Velocity;
             bool moving = Mathf.Abs(velocity.x) > 0.1f;
-            var cling = actions?.ClingPresentation ?? default;
             // The wall poses are drawn with the wall on the left: flip exactly when the wall is on the right, even
             // if a lock-on has turned the facing.
             if (cling.Clinging && cling.Normal.x != 0f) spriteRenderer.flipX = cling.Normal.x < 0f;
@@ -236,8 +280,11 @@ namespace ActionPlatformer.Player
             animator.SetBool(Grounded, motionState.IsGrounded);
             animator.SetBool(Rising, velocity.y > 0.1f);
             UpdateAttackAnimation(underground, moving, velocity.y > 0.1f);
-            wasGrounded = motionState.IsGrounded || underground;   // coming up from underground is not a landing
+            // Coming up from underground is not a landing, nor is the vault ending on its feet.
+            wasGrounded = motionState.IsGrounded || underground || cling.Vaulting;
+            wasRising = velocity.y > 0.1f && !motionState.IsGrounded && !underground;
             wasMoving = moving;
+            lastFacing = actions != null ? Mathf.Sign(actions.Facing) : 0f;
             // Apply the selected sprite in this display frame, including during a global hit stop.
             // Also the frame an action or bridge hands back to locomotion, so a cut-short bridge never lingers a frame.
             if (hasActionAnimations && (animator.GetBool(ActionOverride) || locomotionRestarted)) animator.Update(0f);
@@ -309,7 +356,6 @@ namespace ActionPlatformer.Player
             UpdateGlitchPreview(underground);
             UpdateLockOn(underground);
             UpdateShield(underground);
-            UpdateThrowArrow(underground);
             UpdateChargeGather(underground);
             if (glitchRange != null)
             {
@@ -338,7 +384,7 @@ namespace ActionPlatformer.Player
                 observedGlitch=actions.GlitchPresentation.Version;
                 effects?.PlayGlitch(effectOwner,actions.GlitchPresentation);
             }
-            effects?.SubmitAttack(effectOwner,actions,alternation.Variant,
+            effects?.SubmitAttack(effectOwner,actions,SwingVariant(actions?.AttackPresentation ?? default),
                 reaction.Kind==PlayerReaction.Die || (hurt && !newAttack));
         }
 
@@ -389,19 +435,55 @@ namespace ActionPlatformer.Player
                     animator.SetBool(ActionOverride, true);
                     if (currentAction != cling) animator.Play(cling, 0, 0f);
                     currentAction = cling;
-                    if (cling == WallSprint || cling == CeilingCrawl)
+                    if (cling == LedgeVault)
+                        animator.SetFloat(ActionTime, Mathf.Min(actions.ClingPresentation.VaultProgress, .999f));
+                    if (cling == CeilingCrawl)
                     {
                         float speed = Mathf.Abs(actions?.ClingPresentation.Motion ?? 0f) / Mathf.Max(Time.fixedDeltaTime, 1e-4f);
-                        float native = cling == WallSprint ? WallSprintNativeSpeed : CeilingCrawlNativeSpeed;
-                        animator.speed = Mathf.Clamp(speed / native, .25f, 4f);
+                        animator.speed = Mathf.Clamp(speed / CeilingCrawlNativeSpeed, .25f, 4f);
                     }
                     return;
                 }
-                int settle = LocomotionBridge(moving, motionState.IsGrounded && !underground, IsAttackState(currentAction) ? currentAction : 0);
+                int carry = CarryState(moving, motionState.IsGrounded && !underground, out float carryTime);
+                if (carry != 0)
+                {
+                    bridge = 0;
+                    animator.SetBool(ActionOverride, true);
+                    if (currentAction != carry) animator.Play(carry, 0, carryTime);
+                    currentAction = carry;
+                    return;
+                }
+                // A showing charge (2026-12-06 강타 공중전): until her own charging pose is drawn, the windup frame of the
+                // swing the strike will play by its aim (the strike's own, the lift's or the first air swing's), standing
+                // or in the air, building or full; running on the ground keeps the run.
+                var charge = actions?.ChargePresentation ?? default;
+                int chargePose = charge.Active ? StrongPose(charge.Direction, !motionState.IsGrounded) : 0;
+                if (chargePose != 0 && !underground && !(moving && motionState.IsGrounded))
+                {
+                    bridge = 0;
+                    animator.SetBool(ActionOverride, true);
+                    animator.SetFloat(ActionTime, 0f);
+                    if (currentAction != chargePose) animator.Play(chargePose, 0, 0f);
+                    currentAction = chargePose;
+                    return;
+                }
+                // Locked on and moving away from the target on the ground: the backward jog instead of the run (and no
+                // starting or stopping bridge for it).
+                if (actions != null && actions.HasLockOn && motionState.IsGrounded && !underground && moving &&
+                    Mathf.Sign(motionState.Velocity.x) != Mathf.Sign(actions.Facing) && clipLengths.ContainsKey(BackJog))
+                {
+                    bridge = 0;
+                    animator.SetBool(ActionOverride, true);
+                    if (currentAction != BackJog) animator.Play(BackJog, 0, 0f);
+                    currentAction = BackJog;
+                    return;
+                }
+                int settle = LocomotionBridge(moving, motionState.IsGrounded && !underground, rising,
+                    IsAttackState(currentAction) ? currentAction : 0);
                 if (settle != 0)
                 {
                     animator.SetBool(ActionOverride, true);
-                    if (currentAction != settle) animator.Play(settle, 0, 0f);
+                    if (currentAction != settle || bridgeBegan) animator.Play(settle, 0, 0f);
                     currentAction = settle;
                     return;
                 }
@@ -431,10 +513,29 @@ namespace ActionPlatformer.Player
                 previousAttackVersion = attack.Version;
                 return;
             }
-            int strike = alternation.Variant;
-            // The strong strike has its own pose (windup, then the end pose held), whichever way it throws. Without that
-            // state it reuses the side swing, or the lift when thrown upward.
-            if (attack.Kind == PlayerAttack.Strong && animator.HasState(0, Strike))
+            // The slam's kneeling landing shows only while it strikes: its recovery already plays the return (the sword
+            // lowered, then gone; 12-02 night, user). Game timing is unchanged; the return carries on past the recovery as
+            // a settle bridge (moving cuts it), then idle.
+            if (attack.Kind == PlayerAttack.Slam && phase == PlayerAttackPhase.Recovery && motionState.IsGrounded &&
+                clipLengths.TryGetValue(ReturnSlam, out float returnLength))
+            {
+                animator.SetBool(ActionOverride, true);
+                if (currentAction != ReturnSlam || attack.Version != previousAttackVersion)
+                {
+                    animator.Play(ReturnSlam, 0, 0f);
+                    bridgeUntil = Time.timeAsDouble + returnLength;
+                }
+                bridge = ReturnSlam;
+                currentAction = ReturnSlam;
+                previousAttackVersion = attack.Version;
+                return;
+            }
+            int strike = SwingVariant(attack);
+            // The strong strike has its own pose (windup, then the end pose held). Aimed up or (in the air) down it borrows
+            // another swing's pose, timed and ended like that swing (2026-12-06, user: 강타 방향에 따른 애니메이션 전환).
+            // Without any of them it reuses the first side or air swing.
+            int strongPose = attack.Kind == PlayerAttack.Strong ? StrongPose(actions?.StrongDirection ?? default, attack.Airborne) : 0;
+            if (strongPose == Strike)
             {
                 animator.SetFloat(ActionTime, phase == PlayerAttackPhase.Windup
                     ? Mathf.Lerp(0f, .49f, attack.PhaseProgress)
@@ -444,14 +545,16 @@ namespace ActionPlatformer.Player
                 previousAttackVersion = attack.Version;
                 return;
             }
-            bool upwardStrong = attack.Kind == PlayerAttack.Strong && (actions?.StrongDirection.y ?? 0f) > .7f;
-            int state = attack.Kind == PlayerAttack.Strong ? (upwardStrong ? Lift : attack.Airborne ? AirAttacks[0] : GroundAttacks[0])
+            int state = attack.Kind == PlayerAttack.Strong ? (strongPose != 0 ? strongPose : attack.Airborne ? AirAttacks[0] : GroundAttacks[0])
                 : attack.Kind == PlayerAttack.Slam
                 ? (phase == PlayerAttackPhase.Windup ? SlamHover : phase == PlayerAttackPhase.Descending ? SlamFall : SlamLand)
-                : attack.Kind == PlayerAttack.Lift ? Lift : attack.Kind == PlayerAttack.Emergence ? Emergence
+                // The emergence swings the lift's motion (12-02, user: 잠복 후에 튀어 나오는 공격도 띄우기 공격이랑 같은 모션), so it
+                // also ends like the lift (its own return on the ground, straight to the fall in the air).
+                : attack.Kind == PlayerAttack.Lift || attack.Kind == PlayerAttack.Emergence ? Lift
                 : attack.Kind == PlayerAttack.Air ? AirAttacks[strike] : GroundAttacks[strike];
             // Clips place their impact at 0.35 and recovery at 0.6. Combat owns all real timing.
-            float progress = phase == PlayerAttackPhase.Windup ? 0.35f
+            // The finisher spin winds up through two keys (wind, then turning to the front) inside the windup.
+            float progress = phase == PlayerAttackPhase.Windup ? (state == GroundAttacks[2] ? Mathf.Lerp(0f, .34f, attack.PhaseProgress) : 0.35f)
                 : phase == PlayerAttackPhase.Active ? Mathf.Lerp(0.35f, 0.6f, attack.PhaseProgress)
                 : Mathf.Lerp(0.6f, 0.999f, attack.PhaseProgress);
             if (attack.Kind == PlayerAttack.Slam && phase == PlayerAttackPhase.Active)
@@ -463,36 +566,133 @@ namespace ActionPlatformer.Player
             previousAttackVersion = attack.Version;
         }
 
-        // The settling or starting bridge to show this frame (0 = plain locomotion). A new one begins when a ground attack
-        // ends standing still (endedAttack = the swing's state: its own return), on landing standing still, on stopping
-        // from a run and on starting to run from idle; any jump or fall ends it, moving ends a settling one, stopping ends
-        // the start.
-        private int LocomotionBridge(bool moving, bool grounded, int endedAttack)
+        // The settling, starting, turning or falling bridge to show this frame (0 = plain locomotion). A new one begins when
+        // a ground attack ends standing still (endedAttack = the swing's state: its own return), when an air swing or
+        // emergence ends in the air (its sword breaks into the fall), on landing standing still, on stopping from a run,
+        // on starting to run from idle and on turning round on the ground. A glitch ends any of them; leaving the ground
+        // ends the ground ones and landing the fall ones; moving ends a settling one, stopping ends the start, and a turn
+        // runs its course (turning back restarts it). Attacks, hits and hanging end them before this is reached.
+        private int LocomotionBridge(bool moving, bool grounded, bool rising, int endedAttack)
         {
             double now = Time.timeAsDouble;
             int next = 0;
-            if (!grounded) bridge = 0;
+            bridgeBegan = false;
+            bool glitched = actions != null && actions.GlitchPresentation.Version != observedGlitch;
+            bool turned = actions != null && lastFacing != 0f && Mathf.Sign(actions.Facing) != lastFacing;
+            if (glitched) bridge = 0;
+            else if (!grounded)
+            {
+                if (endedAttack != 0) { bridge = 0; next = FallBridge(endedAttack); }
+                // Turning in the air (2026-12-02): like the ground turn, a turn back restarts it.
+                else if (turned) { bridge = 0; next = AirTurn; }
+                else if (!IsAirBridge(bridge)) bridge = 0;
+                // The plain jump pose topping out (rising, now not) breaks into the fall.
+                if (next == 0 && bridge == 0 && wasRising && !rising && currentAction == 0) next = JumpApex;
+            }
             else if (endedAttack != 0)
             {
                 bridge = 0;
-                if (!moving) next = endedAttack == Strike ? ReturnStrike : endedAttack == GroundAttacks[1] ? ReturnIdle2 : ReturnIdle1;
+                if (!moving) next = ReturnBridge(endedAttack);
             }
-            else if (!wasGrounded) { bridge = 0; if (!moving) next = LandIdle; }
-            else if (bridge == RunStart) { if (!moving) bridge = 0; }
+            else if (!wasGrounded) { bridge = 0; next = moving ? LandRun : LandIdle; }
+            else if (turned) { bridge = 0; next = wasMoving ? TurnRun : TurnIdle; }
+            else if (bridge == TurnIdle || bridge == TurnRun) { }
+            else if (bridge == RunStart || bridge == LandRun) { if (!moving) bridge = 0; }
             else if (bridge != 0) { if (moving) bridge = 0; }
             else if (currentAction == 0 && moving && !wasMoving) next = RunStart;
             else if (currentAction == 0 && !moving && wasMoving) next = RunStop;
             if (next != 0 && animator.HasState(0, next) && clipLengths.TryGetValue(next, out float length))
             {
                 bridge = next;
+                bridgeBegan = true;
                 bridgeUntil = now + length;
             }
             if (bridge != 0 && now >= bridgeUntil) bridge = 0;
             return bridge;
         }
 
+        // Picking up, holding and throwing an enemy on the ground. Holding while moving runs with the enemy held up
+        // (HoldRun); in the air there is no carrying art yet, so the usual jump and fall show. Moving or leaving the ground
+        // ends a throw's pose. The pick-up and the throw play once from when they began; time = where to start a pose
+        // that is just being shown.
+        private int CarryState(bool moving, bool grounded, out float time)
+        {
+            time = 0f;
+            var hold = actions?.HoldPresentation ?? default;
+            double now = Time.timeAsDouble;
+            if (hold.ThrowVersion != observedThrowVersion)
+            {
+                observedThrowVersion = hold.ThrowVersion;
+                throwShownUntil = clipLengths.TryGetValue(ThrowPose, out float throwLength) ? hold.ThrownAt + throwLength
+                    : double.NegativeInfinity;
+            }
+            // A pick-up after the last throw ends what is left of its pose; a throw still winding up (the enemy not yet
+            // gone, so still held) keeps it.
+            if (hold.Holding && hold.GrabbedAt > hold.ThrownAt) throwShownUntil = double.NegativeInfinity;
+            if (!grounded || moving) throwShownUntil = double.NegativeInfinity;
+            if (!grounded) return 0;
+            if (now < throwShownUntil && clipLengths.TryGetValue(ThrowPose, out float length))
+            {
+                time = (float)((now - hold.ThrownAt) / length);
+                return ThrowPose;
+            }
+            if (!hold.Holding) return 0;
+            if (moving) return clipLengths.ContainsKey(HoldRunPose) ? HoldRunPose : 0;
+            if (clipLengths.TryGetValue(GrabPose, out float grabLength) && now - hold.GrabbedAt < grabLength)
+            {
+                time = (float)((now - hold.GrabbedAt) / grabLength);
+                return GrabPose;
+            }
+            return clipLengths.ContainsKey(HoldPose) ? HoldPose : 0;
+        }
+
+        // Each ground swing's own return; the slam's landing (normally already into it during the recovery), a lift that did
+        // not rise and an air swing that came down have their own (air 1 and 3 share the first), the rest the first ground
+        // swing's.
+        private int ReturnBridge(int endedAttack) => endedAttack == Strike ? ReturnStrike
+            : endedAttack == GroundAttacks[2] ? ReturnSpin
+            : endedAttack == GroundAttacks[1] ? ReturnIdle2
+            : endedAttack == SlamLand ? ReturnSlam
+            : endedAttack == Lift ? ReturnLift
+            : endedAttack == AirAttacks[1] ? ReturnAir2
+            : endedAttack == AirAttacks[0] || endedAttack == AirAttacks[2] ? ReturnAir1
+            : ReturnIdle1;
+
+        // The pose a strong strike (or its showing charge) plays by its aim: the lift's aimed up, the first air swing's
+        // aimed down in the air, else the strike's own (12-06). A borrowed pose the controller lacks falls back to the
+        // strike's own; 0 when that is missing too.
+        private int StrongPose(Vector2 direction, bool airborne)
+        {
+            var swing = StrongAim.SwingFor(direction, airborne);
+            int pose = swing == StrongSwing.Rising ? Lift : swing == StrongSwing.Falling ? AirAttacks[0] : Strike;
+            if (pose != Strike && animator.HasState(0, pose)) return pose;
+            return animator.HasState(0, Strike) ? Strike : 0;
+        }
+
+        // The sword breaking up into the fall after a swing that ends in the air (0 = straight to the fall).
+        private int FallBridge(int endedAttack) => endedAttack == AirAttacks[1] ? AirFall2
+            : endedAttack == AirAttacks[0] || endedAttack == AirAttacks[2] ? AirFall1
+            : 0;
+
+        // Bridges that play in the air: a swing's sword breaking into the fall, the jump's apex, the air turn.
+        private static bool IsAirBridge(int state) => state != 0 && (state == AirFall1 || state == AirFall2 ||
+            state == JumpApex || state == AirTurn);
+
+        // The ground combo's finisher, played as its own spin when the controller has that clip (2026-12-02).
+        private bool SpinFinisher(PlayerAttackPresentation attack) =>
+            attack.Kind == PlayerAttack.Side && attack.Finisher && clipLengths.ContainsKey(GroundAttacks[2]);
+
+        // The swing pose: the combo's own swing (the ground finisher's spin, else the first or second by its strike), so the
+        // slash that strikes is the one drawn (12-02, ground then air); other attacks the alternation (unused by them).
+        private int SwingVariant(PlayerAttackPresentation attack) =>
+            SpinFinisher(attack) ? PlayerAttackAlternation.OwnSlash
+            : attack.Kind == PlayerAttack.Side || attack.Kind == PlayerAttack.Air ? (attack.Strike > 0 && attack.Strike % 2 == 0 ? 1 : 0)
+            : alternation.Variant;
+
         private bool IsSettleBridge(int state) => state == ReturnIdle1 || state == ReturnIdle2 || state == ReturnStrike ||
-            state == RunStop || state == LandIdle || state == RunStart;
+            state == ReturnSlam || state == ReturnLift || state == ReturnAir1 || state == ReturnAir2 || state == ReturnSpin ||
+            state == RunStop || state == LandIdle || state == LandRun || state == RunStart ||
+            state == TurnIdle || state == TurnRun;
 
         // Any swing's pose (including its entry bridge), as opposed to locomotion, hanging, bridges and reactions.
         private bool IsAttackState(int state) => state != 0 && (state == Strike || state == Lift || state == Emergence ||
@@ -505,6 +705,7 @@ namespace ActionPlatformer.Player
         {
             var cling = actions?.ClingPresentation ?? default;
             if (!cling.Clinging) return 0;
+            if (cling.Vaulting && cling.Normal.x != 0f && animator.HasState(0, LedgeVault)) return LedgeVault;
             const float still = 1e-4f;
             int state = cling.Normal.x != 0f
                 ? (cling.Motion < -still ? WallSlide : cling.Motion > still ? WallSprint : WallCling)
@@ -584,23 +785,6 @@ namespace ActionPlatformer.Player
                     new Color(.7f, 1f, 1f, 1f - progress));
         }
 
-        // While carrying an enemy: a gold arrow toward where a click throws. (The strong strike's charge arrow was replaced
-        // by the gather effect and the outline glow, 2026-11-30.)
-        private void UpdateThrowArrow(bool underground)
-        {
-            if (throwArrow == null || actions == null) return;
-            var hold = actions.HoldPresentation;
-            bool show = !underground && hold.Holding && hold.Direction.sqrMagnitude > .01f;
-            throwArrow.enabled = throwArrowHead.enabled = show;
-            if (!show) return;
-            Vector2 direction = hold.Direction.normalized;
-            const float length = 1.2f;
-            var color = new Color(.95f, .76f, .31f, .95f);
-            Vector2 start = (Vector2)transform.position + direction * .6f;
-            PlaceArrow(throwArrow, start + direction * (length * .5f), direction, new Vector2(length, .08f), color, 0f);
-            PlaceArrow(throwArrowHead, start + direction * length, direction, Vector2.one * .22f, color, 45f);
-        }
-
         // Glitch energy drawn into her while the strike charges, by how far it has filled; gone once it is ready (the
         // outline takes over). Native pixel size on her pivot, mirrored with her facing.
         private void UpdateChargeGather(bool underground)
@@ -614,12 +798,6 @@ namespace ActionPlatformer.Player
             chargeGather.sprite = frames[Mathf.Clamp((int)(charge.Gather * frames.Length), 0, frames.Length - 1)];
             chargeGather.flipX = actions.Facing < 0f;
             SetPreviewShape(chargeGather, transform.position, Vector2.one, Color.white);
-        }
-
-        private void PlaceArrow(SpriteRenderer shape, Vector2 center, Vector2 direction, Vector2 size, Color color, float turn)
-        {
-            SetPreviewShape(shape, center, size, color);
-            shape.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + turn);
         }
 
         private static Sprite CreatePreviewCircle(bool ring, out Texture2D texture, int resolution = 64, float band = 4f)
@@ -698,10 +876,12 @@ namespace ActionPlatformer.Player
             if (lockOnMarker != null) lockOnMarker.enabled = false;
             if (shieldRing != null) shieldRing.enabled = false;
             if (burstRing != null) burstRing.enabled = false;
-            if (throwArrow != null) throwArrow.enabled = throwArrowHead.enabled = false;
             if (chargeGather != null) chargeGather.enabled = false;
             chargeGlowing = false;
             bridge = entryBridge = 0;
+            lastFacing = 0f;
+            observedThrowVersion = actions?.HoldPresentation.ThrowVersion ?? 0;
+            throwShownUntil = double.NegativeInfinity;
             wasGrounded = true; wasMoving = false;
             observedBurst = actions?.ShieldPresentation.BurstVersion ?? 0;
             burstShownAt = double.NegativeInfinity;

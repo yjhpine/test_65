@@ -70,78 +70,124 @@ namespace ActionPlatformer.Player
             }
         }
 
-        public void Jump()
+        // Jump (2026-12-02, GLITCH 점프 조작 기준; values solved in PlayerTuning.Jump). A held jump rises at RiseGravity, at
+        // half of it once its speed is down to the band's entry speed (its top ApexBand), and falls back through that band at
+        // half FallGravity while still held. Letting go while rising keeps the speed and slows it at ReleaseGravity; letting
+        // go past the top falls at FallGravity. Rising that is not a jump (a launch, a knockback lift) rises at RiseGravity
+        // whatever the button does.
+        private enum JumpPhase { None, HeldRise, ReleasedRise, HeldFall }
+        private JumpPhase jumpPhase;
+        private float apexY;
+        // Speed still to lose to reach the end of the last step: the body moves at each step's mean vertical speed, so
+        // its position at every step matches the continuous arc (a plain step lost about 0.23 of a 4-unit jump).
+        private float pendingDrop;
+
+        public void Jump() => Jump(Velocity.x);
+
+        // A jump that also sets the sideways speed (a wall jump's kick).
+        public void Jump(float horizontalVelocity) => Jump(new Vector2(horizontalVelocity, tuning.JumpSpeed));
+
+        // A jump at a given velocity (a wall jump toward the cursor, 2026-12-03): rising, it is a held jump (letting go
+        // cuts it like any jump); level or downward, a plain fall from that speed.
+        public void Jump(Vector2 velocity)
         {
-            body.linearVelocity = new Vector2(Velocity.x, tuning.JumpSpeed);
+            body.linearVelocity = velocity;
             IsGrounded = false;
-            jumpTakeoffY = body.position.y;
-            jumpRising = true;
-            releasePending = false;
+            jumpPhase = velocity.y > 0f ? JumpPhase.HeldRise : JumpPhase.None;
+            pendingDrop = 0f;
         }
 
-        // Letting go of jump cuts the rise. A jump still tops out at MinJumpHeight (12-01, user: 최소 4 최대 6): a release
-        // whose cut would stop short of it waits, rising as if held, until a lower speed with the released gravity tops
-        // out exactly there.
         public void CutJump()
         {
-            if (Velocity.y <= 0f) { EndJumpRise(); return; }
-            float cut = Velocity.y * tuning.JumpCutMultiplier;
-            if (jumpRising && tuning.MinJumpHeight > 0f && ApexAfter(cut) < tuning.MinJumpHeight)
-            {
-                releasePending = true;
-                TrimToMinimum();
-                return;
-            }
-            SetRise(cut);
+            if (jumpPhase == JumpPhase.HeldRise) jumpPhase = JumpPhase.ReleasedRise;
+            else if (jumpPhase == JumpPhase.HeldFall) jumpPhase = JumpPhase.None;
         }
 
-        // Rising with jump let go pulls harder than rising with it held.
-        private const float ReleasedRiseGravity = 1.6f;
-        private float jumpTakeoffY;
-        private bool jumpRising, releasePending;
-        private float ApexAfter(float speed) =>
-            body.position.y - jumpTakeoffY + speed * speed / (2f * tuning.RiseGravity * ReleasedRiseGravity);
-
-        private bool TrimToMinimum()
+        // Any velocity set from outside starts a plain (non-jump) motion from that exact speed. It ends a ride too.
+        private void EndJump()
         {
-            float left = Mathf.Max(0f, tuning.MinJumpHeight - (body.position.y - jumpTakeoffY));
-            float speed = Mathf.Sqrt(2f * tuning.RiseGravity * ReleasedRiseGravity * left);
-            if (speed > Velocity.y) return false;
-            SetRise(speed);
-            return true;
+            jumpPhase = JumpPhase.None;
+            pendingDrop = 0f;
+            IsCarried = false;
         }
 
-        private void SetRise(float speed)
+        // Riding an enemy's parabola (2026-12-06 강타 공중전): its velocity at the start of this physics step and its
+        // gravity, up and down alike, with no jump phases; she keeps her sideways speed (no air braking), and the stick does
+        // not move her (12-06, user: 공중에서 대상 글리치 후 따라갈 때 이동 막자).
+        // The ride counts as this step's motion (she moves at the step's mean speed now), so call it in place of a
+        // Simulate for this step. Landing, a jump, any velocity or position set from outside, a hover, a hang, a push
+        // (SimulateRecoil) and EndCarry end it.
+        public bool IsCarried { get; private set; }
+        private float carryGravity;
+
+        public void BeginCarry(Vector2 velocity, float gravity)
         {
-            EndJumpRise();
-            body.linearVelocity = new Vector2(Velocity.x, Mathf.Min(Velocity.y, speed));
+            if (!(gravity > 0f) || float.IsInfinity(gravity) || !float.IsFinite(velocity.x) || !float.IsFinite(velocity.y)) return;
+            EndJump();
+            IsGrounded = false;
+            float half = gravity * Time.fixedDeltaTime * .5f;
+            body.linearVelocity = new Vector2(velocity.x, velocity.y - half);
+            pendingDrop = half;
+            carryGravity = gravity;
+            IsCarried = true;
         }
 
-        private void EndJumpRise() => jumpRising = releasePending = false;
+        public void EndCarry() => IsCarried = false;
 
         public void Simulate(float horizontal, bool jumpHeld, float deltaTime)
         {
             if (IsHeld) return;
-            Step(MovementMath.HorizontalSpeed(Velocity.x, horizontal, IsGrounded, tuning, deltaTime), jumpHeld, deltaTime);
+            float speed = IsCarried ? Velocity.x
+                : MovementMath.HorizontalSpeed(Velocity.x, horizontal, IsGrounded, tuning, deltaTime);
+            Step(speed, jumpHeld, deltaTime);
         }
 
         // Attack recoil: the given horizontal speed replaces locomotion for this step; gravity and grounding are unchanged.
         public void SimulateRecoil(float horizontalVelocity, bool jumpHeld, float deltaTime)
         {
             if (IsHeld) return;
+            IsCarried = false;
             Step(horizontalVelocity, jumpHeld, deltaTime);
         }
 
         private void Step(float horizontalVelocity, bool jumpHeld, float deltaTime)
         {
-            if (Velocity.y <= 0f) EndJumpRise();
-            // An early release short of the minimum height keeps rising as if held until it can be trimmed.
-            else if (releasePending) jumpHeld = !TrimToMinimum();
-            Vector2 velocity = new Vector2(horizontalVelocity, Velocity.y);
-            float gravity = velocity.y > 0f ? tuning.RiseGravity : tuning.FallGravity;
-            if (velocity.y > 0f && !jumpHeld) gravity *= ReleasedRiseGravity;
-            velocity.y = IsGrounded ? -2f : Mathf.Max(velocity.y - gravity * deltaTime, -tuning.MaxFallSpeed);
+            var velocity = new Vector2(horizontalVelocity, -2f);
+            if (IsGrounded) EndJump();
+            else
+            {
+                float speed = Velocity.y - pendingDrop;
+                float half = (IsCarried ? carryGravity : Gravity(speed, jumpHeld)) * deltaTime * 0.5f;
+                velocity.y = speed - half;
+                pendingDrop = half;
+                // A ride keeps the enemy's arc exactly, with no fall-speed cap.
+                if (!IsCarried && velocity.y < -tuning.MaxFallSpeed) { velocity.y = -tuning.MaxFallSpeed; pendingDrop = 0f; }
+            }
             body.linearVelocity = velocity;
+        }
+
+        // speed: the vertical speed at the start of this step.
+        private float Gravity(float speed, bool jumpHeld)
+        {
+            var arc = tuning.Jump;
+            if (!jumpHeld) CutJump();
+            if (jumpPhase == JumpPhase.HeldRise && speed <= 0f)
+            {
+                jumpPhase = JumpPhase.HeldFall;
+                apexY = body.position.y;
+            }
+            if (jumpPhase == JumpPhase.ReleasedRise && speed <= 0f) jumpPhase = JumpPhase.None;
+            switch (jumpPhase)
+            {
+                case JumpPhase.HeldRise:
+                    return speed <= arc.BandEntrySpeed ? arc.RiseGravity * arc.ApexGravityScale : arc.RiseGravity;
+                case JumpPhase.ReleasedRise:
+                    return arc.ReleaseGravity;
+                case JumpPhase.HeldFall:
+                    return apexY - body.position.y < arc.ApexBand ? arc.FallGravity * arc.ApexGravityScale : arc.FallGravity;
+                default:
+                    return speed > 0f ? arc.RiseGravity : arc.FallGravity;
+            }
         }
 
         // Whether floor stays under the body a little past its center after moving `distance` along `direction`.
@@ -205,6 +251,9 @@ namespace ActionPlatformer.Player
             droppedThrough.Clear();
         }
 
+        // The lowest point of the whole body (feet included), for placing her on a surface.
+        public float LowestY => FootY();
+
         // Lowest point of the whole body, so a thin foot collider counts as the feet.
         private float FootY()
         {
@@ -228,7 +277,17 @@ namespace ActionPlatformer.Player
             if (IsTransferring) body.transform.position = new Vector3(position.x, position.y, body.transform.position.z);
             body.linearVelocity = velocity;
             IsGrounded = false;
-            EndJumpRise();
+            EndJump();
+        }
+
+        // Moves a held body to position through the coming physics step (MovePosition), so the drawn body glides there
+        // between steps as a velocity move does instead of jumping (12-03, user: 벽 내려가기가 끊기는 기분). Position and
+        // colliders change during the step, not now; a Relocate before the step cancels it.
+        public void Glide(Vector2 position)
+        {
+            if (!IsHeld || !body.simulated) { Relocate(position, Vector2.zero); return; }
+            ClearDroppedPlatforms();
+            body.MovePosition(position);
         }
 
         public void StopHorizontal()
@@ -240,14 +299,14 @@ namespace ActionPlatformer.Player
         {
             body.linearVelocity = new Vector2(Velocity.x, velocity);
             IsGrounded = false;
-            EndJumpRise();
+            EndJump();
         }
 
         public void Hover()
         {
             body.linearVelocity = Vector2.zero;
             IsGrounded = false;
-            EndJumpRise();
+            EndJump();
         }
 
         // Sweep the entire body through this step so a fast descent cannot skip a thin platform.
@@ -272,12 +331,14 @@ namespace ActionPlatformer.Player
             }
             body.linearVelocity = Vector2.down * speed;
             IsGrounded = false;
+            EndJump();
             return false;
         }
 
         public void StopSlam()
         {
             body.linearVelocity = Vector2.zero;
+            EndJump();
             RefreshContacts();
         }
 
@@ -289,7 +350,7 @@ namespace ActionPlatformer.Player
             body.bodyType = RigidbodyType2D.Kinematic;
             IsHeld = true;
             IsGrounded = false;
-            EndJumpRise();
+            EndJump();
         }
 
         public void BeginTransfer()
@@ -321,6 +382,7 @@ namespace ActionPlatformer.Player
             body.linearVelocity = Vector2.zero;
             IsHeld = false;
             IsGrounded = false;
+            EndJump();
         }
     }
 }

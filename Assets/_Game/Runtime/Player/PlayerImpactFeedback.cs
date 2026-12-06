@@ -60,13 +60,14 @@ namespace ActionPlatformer.Player
 
         public void Play(PlayerImpact impact, double unscaledNow, bool screenFeedback = true)
         {
-            float duration = impact.Strength == PlayerImpactStrength.Slam ? tuning.SlamHitStopDuration :
+            float duration = impact.Strength == PlayerImpactStrength.Strong ? tuning.StrongHitStopDuration :
+                impact.Strength == PlayerImpactStrength.Slam ? tuning.SlamHitStopDuration :
                 impact.Strength == PlayerImpactStrength.Heavy ? tuning.HeavyHitStopDuration : tuning.HitStopDuration;
             if (impact.Killed && duration > 0f) duration += tuning.KillHitStopBonus;
             RequestHitStop(duration, unscaledNow);
             if (impact.Finisher && tuning.FinisherGlitchDuration > 0f) glitchStartedAt = unscaledNow;
             if (screenFeedback) RequestHitScreen(impact.Strength == PlayerImpactStrength.Slam ? PlayerAttack.Slam :
-                impact.Strength == PlayerImpactStrength.Heavy ? PlayerAttack.Lift : PlayerAttack.Side,
+                impact.Strength == PlayerImpactStrength.Heavy || impact.Strength == PlayerImpactStrength.Strong ? PlayerAttack.Lift : PlayerAttack.Side,
                 false, impact.Direction, unscaledNow);
         }
 

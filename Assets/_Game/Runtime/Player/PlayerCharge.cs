@@ -17,15 +17,17 @@ namespace ActionPlatformer.Player
 
         public uint ReleaseVersion { get; private set; }
         public bool IsCounting => !double.IsNaN(pressedAt);
-        public bool IsCharging(double now) => IsCounting && now - pressedAt >= tuning.IndicatorDelay;
+        // The charge shows sooner in the air (2026-12-06 animation spec: the sword is drawn from 0.09 s up there).
+        private float ShowsAfter(bool airborne) => airborne ? tuning.AirIndicatorDelay : tuning.IndicatorDelay;
+        public bool IsCharging(double now, bool airborne = false) => IsCounting && now - pressedAt >= ShowsAfter(airborne);
         public bool IsReady(double now) => IsCounting && now - pressedAt >= tuning.ChargeTime - 1e-6;
         public float Progress(double now) => IsCounting ? Mathf.Clamp01((float)((now - pressedAt) / tuning.ChargeTime)) : 0f;
         // From the moment the charge shows (0) to the moment it is ready (1).
-        public float Gather(double now)
+        public float Gather(double now, bool airborne = false)
         {
             if (!IsCounting) return 0f;
-            float span = tuning.ChargeTime - tuning.IndicatorDelay;
-            return span <= 1e-6f ? (IsReady(now) ? 1f : 0f) : Mathf.Clamp01((float)((now - pressedAt - tuning.IndicatorDelay) / span));
+            float delay = ShowsAfter(airborne), span = tuning.ChargeTime - delay;
+            return span <= 1e-6f ? (IsReady(now) ? 1f : 0f) : Mathf.Clamp01((float)((now - pressedAt - delay) / span));
         }
 
         public void Press(double now) => pressedAt = now;

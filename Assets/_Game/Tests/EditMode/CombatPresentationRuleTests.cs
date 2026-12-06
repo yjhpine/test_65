@@ -7,6 +7,15 @@ namespace ActionPlatformer.Tests
     {
         [Test] public void AlternationUsesAttackStartsInclusiveBoundaryAndKindNotStrike()
         {
+            var spin = new PlayerAttackAlternation();
+            // After a ground finisher (its own spin, 12-02) the next swing starts the alternation over, even within 0.4 s.
+            Assert.That(spin.Begin(PlayerAttack.Side, 1), Is.Zero);
+            Assert.That(spin.Begin(PlayerAttack.Side, 1.2), Is.EqualTo(1));
+            spin.Begin(PlayerAttack.Side, 1.4, true);
+            Assert.That(spin.Begin(PlayerAttack.Side, 1.6), Is.Zero);
+            Assert.That(spin.Begin(PlayerAttack.Side, 1.8), Is.EqualTo(1));
+            spin.Begin(PlayerAttack.Air, 2.0, true);   // only the ground finisher spins
+            Assert.That(spin.Begin(PlayerAttack.Air, 2.2), Is.EqualTo(1));
             var rule = new PlayerAttackAlternation();
             Assert.That(rule.Begin(PlayerAttack.Side, 1), Is.Zero);
             Assert.That(rule.Begin(PlayerAttack.Side, 1.4), Is.EqualTo(1));

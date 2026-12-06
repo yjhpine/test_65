@@ -242,7 +242,7 @@ namespace ActionPlatformer.Tests
             yield return PressF();
             Assert.That(player.Grab.Held, Is.SameAs(near.GetComponent<UnitHealth>()));
             yield return Settle(3);
-            var expected = PlayerCenter + new Vector2(player.Facing * .7f, .9f);
+            var expected = PlayerCenter + new Vector2(player.Facing * .8f, 1.1f);
             Assert.That(Vector2.Distance(CenterOf(near), expected), Is.LessThan(.1f), "carried in front, above");
         }
 
@@ -373,7 +373,7 @@ namespace ActionPlatformer.Tests
             yield return null; yield return Step; yield return Step; yield return Step;
             Assert.That(player.Motor.Velocity.y, Is.GreaterThan(0f));
             Assert.That(player.Grab.IsHolding, Is.True);
-            var expected = PlayerCenter + new Vector2(player.Facing * .7f, .9f);
+            var expected = PlayerCenter + new Vector2(player.Facing * .8f, 1.1f);
             Assert.That(Vector2.Distance(CenterOf(held), expected), Is.LessThan(.4f), "follows the player");
         }
 
@@ -448,6 +448,9 @@ namespace ActionPlatformer.Tests
             input.Command.AttackPressed = input.Command.AttackHeld = true;
             yield return null; yield return Step;
             input.Command.AttackHeld = false;
+            // The enemy leaves the hand after the throw's wind-up (GrabTuning.throwDelay, 12-01 night).
+            float until = Time.realtimeSinceStartup + 1f;
+            while (player.Grab.IsHolding && Time.realtimeSinceStartup < until) yield return Step;
         }
 
         private IEnumerator UntilDead(UnitHealth target, float seconds = 1.5f)
@@ -459,14 +462,55 @@ namespace ActionPlatformer.Tests
         [UnityTest] public IEnumerator ClickThrowsTowardTheCursorWithTenDamage()
         {
             yield return SpawnPlayer();
+            double beforeGrab = Time.timeAsDouble;
             yield return GrabPatrol();
+            // The pick-up and the throw tell the visual when they began (12-01 night: their poses play once).
+            Assert.That(player.HoldPresentation.GrabbedAt, Is.InRange(beforeGrab, Time.timeAsDouble));
+            uint throws = player.HoldPresentation.ThrowVersion;
+            double beforeThrow = Time.timeAsDouble;
             yield return ClickToward(new Vector2(4f, 3f));
+            Assert.That(player.HoldPresentation.ThrowVersion, Is.EqualTo(throws + 1));
+            Assert.That(player.HoldPresentation.ThrownAt, Is.InRange(beforeThrow, Time.timeAsDouble));
             Assert.That(player.Grab.IsHolding, Is.False);
             Assert.That(EnemyHealth.CurrentHealth, Is.EqualTo(40));
             Assert.That(enemy.GetComponent<ILaunchable>().IsLaunched, Is.True);
             Assert.That(Body(enemy).linearVelocity.x, Is.EqualTo(22f * .8f).Within(.5f));
             Assert.That(Body(enemy).linearVelocity.y, Is.GreaterThan(10f));
             Assert.That(player.Combat.IsAttacking, Is.False, "the click throws, it does not swing");
+        }
+
+        // 12-01 night (user, matching the throw pose): during the wind-up the enemy sits on the fist swung behind the head,
+        // and it leaves from the open hand thrust forward at shoulder height.
+        [UnityTest] public IEnumerator TheThrowWindsItBehindTheHeadThenLetsGoFromTheHand()
+        {
+            yield return SpawnPlayer();
+            yield return GrabPatrol();
+            yield return Settle(3);
+            input.Command.HasAim = true;
+            input.Command.AimScreenPosition = camera.WorldToScreenPoint(PlayerCenter + new Vector2(4f, 0f));
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            yield return null; yield return Step;
+            input.Command.AttackHeld = false;
+            yield return Step;
+            Assert.That(player.Grab.IsHolding, Is.True, "still winding up");
+            var behind = PlayerCenter + new Vector2(-.69f, 1.05f);
+            Assert.That(Vector2.Distance(CenterOf(enemy), behind), Is.LessThan(.15f), "on the fist behind her head");
+        }
+
+        [UnityTest] public IEnumerator AThrowLeavesFromTheHandThrustForward()
+        {
+            yield return SpawnPlayer();
+            yield return GrabPatrol();
+            yield return Settle(3);
+            foreach (float side in new[] { 1f, -1f })
+            {
+                if (!player.Grab.IsHolding) { yield return GrabPatrol(side * 1.2f); yield return Settle(3); }
+                Vector2 center = PlayerCenter;
+                Assert.That(player.Grab.Throw(center, new Vector2(side, 0f), null, side), Is.True);
+                Assert.That(Vector2.Distance(CenterOf(enemy), center + new Vector2(side * .85f, .03f)), Is.LessThan(.05f),
+                    "from the open hand, on the throw's side");
+                yield return Settle(10);
+            }
         }
 
         [UnityTest] public IEnumerator ThrownIntoAWallDiesOutright()
@@ -483,7 +527,9 @@ namespace ActionPlatformer.Tests
         {
             yield return SpawnPlayer();
             yield return GrabPatrol(-1.2f);
-            var other = Patrol(3f);
+            // 12-01 night: the throw leaves from the hand at shoulder height, so a downward throw meets the floor sooner;
+            // the other one stands near enough to be reached first.
+            var other = Patrol(2.2f);
             yield return Settle();
             yield return ClickToward(new Vector2(.94f, -.35f) * 3f);
             yield return UntilDead(EnemyHealth);

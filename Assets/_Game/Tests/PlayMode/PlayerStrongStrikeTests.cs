@@ -80,6 +80,7 @@ namespace ActionPlatformer.Tests
         }
 
         private double Now => Time.timeAsDouble;
+        private double ChargeNow => player.ChargeClock;
 
         [UnityTest] public IEnumerator QuickClicksNeverCharge()
         {
@@ -89,7 +90,7 @@ namespace ActionPlatformer.Tests
                 yield return null;
                 input.Command.AttackHeld = false;
                 yield return new WaitForSeconds(.1f);
-                Assert.That(player.Charge.IsCharging(Now), Is.False);
+                Assert.That(player.Charge.IsCharging(ChargeNow), Is.False);
             }
             Assert.That(player.Charge.ReleaseVersion, Is.Zero);
         }
@@ -97,11 +98,11 @@ namespace ActionPlatformer.Tests
         [UnityTest] public IEnumerator HoldingPastTheDelayChargesThenReady()
         {
             yield return PressAndHold(.17f);
-            Assert.That(player.Charge.IsCharging(Now), Is.True);
-            Assert.That(player.Charge.IsReady(Now), Is.False);
+            Assert.That(player.Charge.IsCharging(ChargeNow), Is.True);
+            Assert.That(player.Charge.IsReady(ChargeNow), Is.False);
             yield return new WaitForSeconds(.25f);
-            Assert.That(player.Charge.IsReady(Now), Is.True);
-            Assert.That(player.Charge.Progress(Now), Is.EqualTo(1f));
+            Assert.That(player.Charge.IsReady(ChargeNow), Is.True);
+            Assert.That(player.Charge.Progress(ChargeNow), Is.EqualTo(1f));
         }
 
         // Spec 2026-11-30: a short press is the slash, released before the charge is ready.
@@ -113,7 +114,7 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Combat.IsAttacking, Is.True);
             Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Side));
             Assert.That(player.Charge.ReleaseVersion, Is.Zero);
-            Assert.That(player.Charge.IsCharging(Now), Is.False);
+            Assert.That(player.Charge.IsCharging(ChargeNow), Is.False);
         }
 
         [UnityTest] public IEnumerator HoldingPastChargeNeverSlashes()
@@ -199,7 +200,7 @@ namespace ActionPlatformer.Tests
             input.Command.Move = Vector2.right;
             yield return PressAndHold(.6f);
             yield return Step;
-            Assert.That(player.Charge.IsCharging(Now), Is.True);
+            Assert.That(player.Charge.IsCharging(ChargeNow), Is.True);
             float runSpeed = AssetDatabase.LoadAssetAtPath<PlayerTuning>("Assets/_Game/Data/PlayerTuning.asset").RunSpeed;
             Assert.That(player.Motor.Velocity.x, Is.EqualTo(runSpeed).Within(.5f));
         }
@@ -248,7 +249,140 @@ namespace ActionPlatformer.Tests
             manager.Resume();
             yield return null; yield return Step; yield return null;
             Assert.That(player.Charge.ReleaseVersion, Is.Zero);
-            Assert.That(player.Charge.IsCharging(Now), Is.False);
+            Assert.That(player.Charge.IsCharging(ChargeNow), Is.False);
+        }
+
+        // 2026-12-06 강타 공중전 기획서: the held time is real time, so a hit stop never turns a strong-strike hold into a
+        // slash (0.1 s held, a 0.2 s stop, let go at 0.35 s real: only 0.15 s of game time passed).
+        [UnityTest] public IEnumerator HitStopDoesNotTurnAHoldIntoASlash()
+        {
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            yield return null;
+            float pressed = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup < pressed + .1f) yield return null;
+            player.Feedback.Play(new PlayerImpact(Vector2.right, PlayerImpactStrength.Strong), Time.unscaledTimeAsDouble, false);
+            Assert.That(Time.timeScale, Is.Zero);
+            while (Time.realtimeSinceStartup < pressed + .35f) yield return null;
+            Assert.That(Time.timeScale, Is.EqualTo(1f), "the stop is over");
+            yield return Release();
+            Assert.That(player.Charge.ReleaseVersion, Is.EqualTo(1u), "held 0.35 s: the strong strike");
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Strong));
+        }
+
+        // The game paused while the button is held does not count toward the charge (regression guard).
+        [UnityTest] public IEnumerator PauseDoesNotCountTowardTheCharge()
+        {
+            input.Command.AttackPressed = input.Command.AttackHeld = true;
+            yield return null;
+            yield return new WaitForSecondsRealtime(.1f);
+            var manager = GameManager.Instance;
+            Assert.That(manager.TryPause(), Is.True);
+            yield return new WaitForSecondsRealtime(.5f);
+            manager.Resume();
+            yield return new WaitForSecondsRealtime(.08f);
+            yield return Release();
+            Assert.That(player.Charge.ReleaseVersion, Is.Zero, "about 0.2 s counted: the slash");
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Side));
+        }
+
+        // The animation spec: in the air the sword is drawn and the gauge shows from 0.09 s; on the ground still 0.12 s.
+        [UnityTest] public IEnumerator TheChargeShowsSoonerInTheAir()
+        {
+            yield return PressAndHold(.1f);
+            Assert.That(player.ChargePresentation.Active, Is.False, "on the ground 0.1 s is a tap");
+            yield return Release();
+            yield return new WaitForSeconds(.5f);
+            player.Motor.Teleport(new Vector2(0f, 158f));
+            yield return Step;
+            yield return PressAndHold(.1f);
+            Assert.That(player.Motor.IsGrounded, Is.False);
+            Assert.That(player.ChargePresentation.Active, Is.True, "in the air it shows from 0.09 s");
+        }
+
+        // 2026-12-06 강타 공중전 기획서: she aims within 60° of the horizon ahead; the cursor going behind her keeps the last
+        // angle aimed ahead, and she does not turn round.
+        [UnityTest] public IEnumerator TheStrongStrikeAimsOnlyAhead()
+        {
+            yield return ChargeUp(new Vector2(4f, 1f));
+            input.Command.AimScreenPosition = camera.WorldToScreenPoint(PlayerCenter + new Vector2(-3f, .5f));
+            yield return null; yield return null;
+            Assert.That(player.Facing, Is.EqualTo(1f), "still facing ahead while charging");
+            yield return Release();
+            Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Strong));
+            Assert.That(player.Facing, Is.EqualTo(1f));
+            Vector2 direction = player.StrongDirection;
+            Assert.That(direction.x, Is.GreaterThan(0f), "kept ahead");
+            Assert.That(Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg, Is.EqualTo(14.04f).Within(1.5f), "the last angle aimed ahead");
+        }
+
+        [UnityTest] public IEnumerator TheStrongStrikeAimsAtMostSixtyDegreesUp()
+        {
+            yield return ChargeUp(new Vector2(1f, 3f));
+            yield return Release();
+            Vector2 direction = player.StrongDirection;
+            Assert.That(Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg, Is.EqualTo(60f).Within(.5f));
+        }
+
+        // 2026-12-06 강타 공중전 기획서: a level strike sends it up at the 35° minimum on a parabola (448 px/s, 564.48 px/s²).
+        [UnityTest] public IEnumerator ALevelStrongStrikeLaunchesAtThirtyFiveDegrees()
+        {
+            yield return ChargeUp(new Vector2(4f, 0f));
+            var enemy = Patrol(1.5f);
+            yield return null; yield return Step;
+            input.Command.AttackHeld = false;
+            yield return UntilHit(enemy);
+            var flight = enemy.GetComponent<ILaunchable>();
+            Assert.That(flight.IsLaunched, Is.True);
+            Assert.That(flight.LaunchGravity, Is.EqualTo(Strong.ArcGravity).Within(1e-4f));
+            Assert.That(flight.LaunchVelocity.x, Is.EqualTo(Strong.ArcSpeed * Mathf.Cos(35f * Mathf.Deg2Rad)).Within(.01f));
+            Assert.That(flight.LaunchVelocity.y, Is.EqualTo(Strong.ArcSpeed * Mathf.Sin(35f * Mathf.Deg2Rad)).Within(.3f));
+        }
+
+        [UnityTest] public IEnumerator AnUpwardStrongStrikeFliesAtItsAngle()
+        {
+            yield return ChargeUp(new Vector2(2f, 2f));
+            var enemy = Patrol(1.5f);
+            yield return null; yield return Step;
+            input.Command.AttackHeld = false;
+            yield return UntilHit(enemy);
+            var flight = enemy.GetComponent<ILaunchable>();
+            Assert.That(flight.LaunchVelocity.x, Is.EqualTo(Strong.ArcSpeed * Mathf.Cos(45f * Mathf.Deg2Rad)).Within(.05f));
+        }
+
+        // Aimed down it keeps the straight launch (no gravity of its own).
+        [UnityTest] public IEnumerator ADownwardStrongStrikeStaysStraight()
+        {
+            yield return ChargeUp(new Vector2(3f, -3f));
+            var enemy = Patrol(1f, 152.8f);
+            Body(enemy).gravityScale = 0f;
+            yield return null;
+            input.Command.AttackHeld = false;
+            yield return UntilHit(enemy);
+            var flight = enemy.GetComponent<ILaunchable>();
+            Assert.That(flight.IsLaunched, Is.True);
+            Assert.That(flight.LaunchGravity, Is.Zero);
+            Assert.That(flight.LaunchVelocity.x, Is.EqualTo(Strong.LaunchSpeed * Mathf.Sqrt(.5f)).Within(.05f));
+        }
+
+        // An ordinary side or air hit on an enemy flying a parabola leaves its flight alone (it carries on after the stop);
+        // a lift still takes it over.
+        [UnityTest] public IEnumerator AnAirSideHitKeepsTheArc()
+        {
+            var enemy = Patrol(3f);
+            yield return null; yield return Step;
+            var flight = enemy.GetComponent<ILaunchable>();
+            Assert.That(flight.Launch(new Vector2(4f, 6f), 4f, null, Strong.ArcGravity), Is.True);
+            yield return Step;
+            float across = flight.LaunchVelocity.x;
+            var reaction = new GroundHitReaction(AssetDatabase.LoadAssetAtPath<PlayerCombatTuning>("Assets/_Game/Data/PlayerCombatTuning.asset"));
+            reaction.Apply(enemy, new PlayerAttackSelection(PlayerAttack.Air, -1f, Vector2.zero, Vector2.zero), PlayerComboStep.Basic);
+            reaction.Apply(enemy, new PlayerAttackSelection(PlayerAttack.Side, -1f, Vector2.zero, Vector2.zero), PlayerComboStep.Basic);
+            yield return Step;
+            Assert.That(flight.IsLaunched, Is.True);
+            Assert.That(flight.LaunchGravity, Is.GreaterThan(0f));
+            Assert.That(flight.LaunchVelocity.x, Is.EqualTo(across).Within(1e-4f), "no knockback");
+            reaction.Apply(enemy, new PlayerAttackSelection(PlayerAttack.Lift, 1f, Vector2.zero, Vector2.zero), PlayerComboStep.Basic);
+            Assert.That(flight.IsLaunched, Is.False, "a lift takes it over");
         }
 
         private Vector2 PlayerCenter => player.GetComponent<CapsuleCollider2D>().bounds.center;
@@ -302,34 +436,43 @@ namespace ActionPlatformer.Tests
             while (unit.CurrentHealth == before && Time.realtimeSinceStartup < until) yield return null;
         }
 
+        // Both in front (12-03: nothing behind her is struck): one beside her, one over her head, whose outward
+        // direction is straight up, so it shows the launch follows the cursor.
         [UnityTest] public IEnumerator ChargedReleaseLaunchesEveryEnemyInReachTowardTheCursor()
         {
             yield return ChargeUp(new Vector2(4f, 3f));
             var right = Patrol(1.5f);
-            var left = Patrol(-1.5f);
+            var above = Patrol(.5f, 153.3f);
+            Body(above).gravityScale = 0f;
             yield return null; yield return Step;
             input.Command.AttackHeld = false;
-            yield return UntilHit(left);
+            yield return UntilHit(above);
             Assert.That(right.CurrentHealth, Is.EqualTo(30));
-            Assert.That(left.CurrentHealth, Is.EqualTo(30));
-            foreach (var enemy in new[] { right, left })
+            Assert.That(above.CurrentHealth, Is.EqualTo(30));
+            foreach (var enemy in new[] { right, above })
             {
                 Assert.That(Body(enemy).linearVelocity.x, Is.GreaterThan(5f), "toward the cursor, not outward");
                 Assert.That(Body(enemy).linearVelocity.y, Is.GreaterThan(1f));
             }
         }
 
-        // Out of reach: behind her past the radius, and in front past the crescent's tip.
+        // Out of reach: behind her, even right behind (12-03, user: 파란 원을 제거 — no circle round her any more), and in
+        // front past the crescent's tip. The one beside her in front shows the strike went off.
         [UnityTest] public IEnumerator EnemiesOutsideReachAreUntouched()
         {
             yield return ChargeUp(new Vector2(4f, 0f));
+            var front = Patrol(1.5f);
+            var nearBehind = Patrol(-1.5f);
             var behind = Patrol(-3.5f);
             // 12-01: she steps 0.75 forward before the strike lands, so "past the crescent" is measured from there.
             var beyond = Patrol(6.8f + .75f);
             yield return null; yield return Step;
             yield return Release();
             yield return new WaitForSeconds(.4f);
-            Assert.That(behind.CurrentHealth, Is.EqualTo(50), "behind, past the radius");
+            // Launched right, it may die crashing into the far one; either way it was struck.
+            Assert.That(front.CurrentHealth, Is.LessThan(50), "in front, struck");
+            Assert.That(nearBehind.CurrentHealth, Is.EqualTo(50), "right behind her: no circle round her");
+            Assert.That(behind.CurrentHealth, Is.EqualTo(50), "behind");
             Assert.That(beyond.CurrentHealth, Is.EqualTo(50), "past the crescent");
         }
 
@@ -349,6 +492,22 @@ namespace ActionPlatformer.Tests
             Assert.That(ahead.CurrentHealth, Is.EqualTo(30), "ahead, past the old radius");
             Assert.That(high.CurrentHealth, Is.EqualTo(30), "up in front, under the crescent");
             Assert.That(behind.CurrentHealth, Is.EqualTo(50), "not behind her");
+        }
+
+        // 2026-12-06 강타 공중전 기획서: a strong hit holds both bodies at the contact for 12 frames (0.2 s, real time).
+        [UnityTest] public IEnumerator StrongHitStopsForTwelveFrames()
+        {
+            yield return ChargeUp(new Vector2(4f, 0f));
+            var front = Patrol(1.5f);
+            yield return null; yield return Step;
+            input.Command.AttackHeld = false;
+            float until = Time.realtimeSinceStartup + 1f;
+            while (Time.timeScale > 0f && Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(Time.timeScale, Is.Zero, "the strike stopped the world");
+            Assert.That(front.CurrentHealth, Is.LessThan(50), "on the hit");
+            float started = Time.realtimeSinceStartup;
+            while (Time.timeScale == 0f && Time.realtimeSinceStartup < started + 1f) yield return null;
+            Assert.That(Time.realtimeSinceStartup - started, Is.EqualTo(.2f).Within(.035f));
         }
 
         [UnityTest] public IEnumerator AimingDownLaunchesDownwardWithoutLift()
@@ -375,16 +534,25 @@ namespace ActionPlatformer.Tests
             Assert.That(enemy.IsAlive, Is.False);
         }
 
+        // Both in front of her (12-03: nothing behind her is struck): the soldier facing her, so its front shield is
+        // toward her, and the boss past it.
         [UnityTest] public IEnumerator ShieldSoldierFrontAndBossFollowTheBurstRules()
         {
-            yield return ChargeUp(new Vector2(0f, 4f));
             var soldier = Enemy("Enemies/ShieldSoldier", new Vector2(10f, 151.31f), true);
             yield return null;
             float facing = soldier.GetComponent<EnemyCombat2D>().Facing;
             soldier.Owner.Fsm.Stop();
-            Body(soldier).position = new Vector2(-facing * 1.5f, 151.31f);
+            float side = -facing;   // where the soldier stands so it faces her; she faces it
+            input.Command.Move = new Vector2(side, 0f);
+            yield return Step; yield return Step;
+            input.Command.Move = Vector2.zero;
+            yield return new WaitForSeconds(.15f);
+            Assert.That(player.Facing, Is.EqualTo(side));
+            yield return ChargeUp(new Vector2(0f, 4f));   // straight up keeps her facing
+            float x = PlayerCenter.x;
+            Body(soldier).position = new Vector2(x + side * 1.5f, 151.31f);
             soldier.transform.position = Body(soldier).position;
-            var boss = Enemy("Bosses/TestBoss", new Vector2(facing * 2f, 151.72f));
+            var boss = Enemy("Bosses/TestBoss", new Vector2(x + side * 3.5f, 151.72f));
             yield return null;
             Physics2D.SyncTransforms();
             Vector2 bossAt = Body(boss).position;
@@ -397,18 +565,20 @@ namespace ActionPlatformer.Tests
             Assert.That(Mathf.Abs(Body(boss).position.x - bossAt.x), Is.LessThan(.05f));
         }
 
+        // The target stands past the swing's reach but inside the strike's crescent (12-03: it used to stand behind her,
+        // in the circle the strike no longer has).
         [UnityTest] public IEnumerator ReleaseDuringASwingFiresWhenReady()
         {
             yield return ChargeUp(new Vector2(4f, 0f));
-            var left = Patrol(-1.5f);
+            var far = Patrol(4.5f);
             yield return null; yield return Step;
-            Assert.That(player.Combat.TryAttack(null, 1f, false, Now), Is.True, "a swing that cannot reach the left side");
+            Assert.That(player.Combat.TryAttack(null, 1f, false, Now), Is.True, "a swing that cannot reach it");
             input.Command.AttackHeld = false;
             yield return null;
             Assert.That(player.Combat.Phase, Is.Not.EqualTo(PlayerAttackPhase.Ready), "released mid-swing");
-            Assert.That(left.CurrentHealth, Is.EqualTo(50));
+            Assert.That(far.CurrentHealth, Is.EqualTo(50));
             yield return new WaitForSeconds(.6f);
-            Assert.That(left.CurrentHealth, Is.EqualTo(30));
+            Assert.That(far.CurrentHealth, Is.EqualTo(30));
         }
 
         [UnityTest] public IEnumerator BurrowingDropsAReleasedStrike()
@@ -417,7 +587,8 @@ namespace ActionPlatformer.Tests
             yield return null;
             for (int i = 0; i < 10; i++) yield return Step;
             yield return ChargeUp(new Vector2(4f, 0f));
-            var left = Patrol(-1.5f);
+            // Past the swing's reach and the dummy, inside the strike's crescent had it gone off (12-03: no circle behind her).
+            var far = Patrol(5.2f);
             yield return null; yield return Step;
             Assert.That(player.Combat.TryAttack(null, 1f, false, Now), Is.True);
             input.Command.AttackHeld = false;
@@ -426,7 +597,7 @@ namespace ActionPlatformer.Tests
             yield return new WaitForSeconds(.4f);
             player.Glitch.CancelUnderground();
             yield return new WaitForSeconds(.5f);
-            Assert.That(left.CurrentHealth, Is.EqualTo(50), "no strike after the burrow");
+            Assert.That(far.CurrentHealth, Is.EqualTo(50), "no strike after the burrow");
             Assert.That(player.Combat.Attack, Is.Not.EqualTo(PlayerAttack.Strong));
         }
 

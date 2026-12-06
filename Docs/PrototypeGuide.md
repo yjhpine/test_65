@@ -1177,3 +1177,14 @@ Regenerate with node Tools/PixelFx/pipeline.mjs render custom/glitch-slash-1 (re
 - 배치 모드로 타일을 칠해 저장할 때는 `TilemapCollider2D.ProcessTilemapChanges()`와 `CompositeCollider2D.GenerateGeometry()`를 저장 전에 불러야 충돌 모양이 저장된다. 또 씬을 열면 아직 참조되지 않은 에셋이 메모리에서 내려가므로 타일 에셋은 씬을 연 뒤에 불러온다.
 - 테스트: `TileSurfaceTests`(4), `TuningLabTests.TileLevelHasThreeTypesAndThePlayerStartsOnIt`. 박스 지형 동작은 그대로(`SurfaceTeleportTests` 통과).
 - 같은 날 사용자가 Editor에서 TuningLab의 기존 박스 구역(바닥·좌우 벽·단·위층 바닥, 청록/분홍 TerrainLink)과 차단 구역을 지웠다. 지금 TuningLab은 타일 레벨과 돼지 스포너뿐이다. 그 구역을 전제로 한 검사(`TuningLabTests.TerrainHasTwoColours`, `BlinkHazardAssetTests`의 TuningLab 차단 구역 검사)는 지웠다. 차단 구역 예시는 EnemyTest(X 228)에 남아 있다.
+
+## 2026-12-02 — 점프 조작 기준 (최고 4칸·가로 10칸·톡 1칸)
+
+- 기획서 https://glitch-jump-guide.genial-loach-0094.chatgpt.site/ 대로 바꿨다. 계획 `Docs/superpowers/plans/2026-12-02-jump-spec.md`.
+- 조절은 `Data/PlayerTuning.asset`의 목표값으로 한다: 최고 높이 `jumpHeight` 4, 달리며 정점까지 가로 `jumpApexDistance` 6, 착지까지 가로 `jumpDistance` 10, 이륙 즉시 뗀 높이 `tapJumpHeight` 1, 정점 구간 `apexBand` 0.25와 그 안의 중력 배율 `apexGravityScale` 0.5. 시간은 가로 거리 ÷ 달리기 속도(15). 중력·이륙 속도는 자동 계산되고 Inspector 아래에 표시된다(상승 67.40, 이륙 22.86, 낙하 151.65, 뗀 상승 감속 261.2).
+- 규칙: 누르고 있으면 정점 아래 0.25칸(오를 때·내려올 때)에서 중력 절반. 오르는 중에 떼면 그 속도를 이어받아 강하게 감속(한 번 떼면 그 점프의 정점 구간 없음). 정점을 지나 떼면 일반 낙하. 띄우기·넉백처럼 점프가 아닌 상승은 버튼과 상관없이 상승 중력 67.4.
+- 모터는 물리 단계마다 그 단계의 평균 속도로 움직여 0.02초 간격에서도 기획서 궤적(4칸, 정점 6칸 앞)과 같다.
+- 확인 수치(테스트 `PlayerCourseTests`가 기록 `[Jump]`): 끝까지 누름 3.99칸, 달리며 정점 6.00·착지 약 10.2, 정지 출발 5.52·9.72, 톡 0.99, 0.1초 뗌 2.45칸·0.34초 착지, 정점 구간 0.20초.
+- 옛 방식(뗄 때 속도 45%·중력 1.6배)과의 비교 그래프 `Library/PrototypeValidation/JumpSpec/compare.png`.
+- CoreLoopStage·Stage2 발판(윗면 4 넘는 것 다수)은 사용자 결정으로 이번에 다루지 않았다.
+

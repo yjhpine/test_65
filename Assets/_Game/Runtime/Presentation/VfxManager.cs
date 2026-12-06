@@ -34,7 +34,7 @@ namespace ActionPlatformer.Presentation
         {
             int i=idle.FindIndex(b=>b.Profile==profile && b.Material==source.sharedMaterial && b.Layer==source.sortingLayerID && b.Order==source.sortingOrder);
             Bank bank;
-            if(i>=0) { bank=idle[i]; idle.RemoveAt(i); }
+            if(i>=0) { bank=idle[i]; idle.RemoveAt(i); bank.Action?.ForgetAttacks(); }
             else {
                 var root=new GameObject(profile.name+" VFX session"); root.transform.SetParent(transform,false);
                 bank=new Bank { Root=root,Profile=profile,Material=source.sharedMaterial,Layer=source.sortingLayerID,Order=source.sortingOrder };
@@ -154,7 +154,7 @@ namespace ActionPlatformer.Presentation
         }
         private static float Inverse(float scale) => Mathf.Abs(scale)<1e-4f ? 1f : 1f/scale;
         public void ResetOwner(EffectOwnerHandle h,uint glitchVersion=0)
-        { var s=sessions.Get(h); if(s!=null)Reset(s.Value,glitchVersion); }
+        { var s=sessions.Get(h); if(s!=null) { s.Value.Action?.ForgetAttacks(); Reset(s.Value,glitchVersion); } }
         private static void Reset(Bank b,uint version)
         {
             b.Action?.Reset(version); b.Contact?.Reset(); b.Movement?.Reset(); b.Laser?.Hide();

@@ -27,13 +27,18 @@ namespace ActionPlatformer.Player
         private PlayerAttack previousKind;
         private double previousStart;
         public int Variant { get; private set; }
-        public int Begin(PlayerAttack kind, double startedAt)
+        // The pose variant of a ground finisher that has its own spin (2026-12-02): its ring slash is an effect like the
+        // first and second swings' crescents (no traced trail).
+        public const int OwnSlash = 2;
+        // groundFinisher: this is the ground combo's finisher, played as its own spin; the next swing starts the
+        // alternation over (first swing again), so a new combo opens on the first swing's pose.
+        public int Begin(PlayerAttack kind, double startedAt, bool groundFinisher = false)
         {
             bool basic = kind == PlayerAttack.Side || kind == PlayerAttack.Air;
             double interval = startedAt - previousStart;
             Variant = basic && hasPrevious && kind == previousKind && interval >= 0 && interval <= .4000001
                 ? 1 - Variant : 0;
-            hasPrevious = basic; previousKind = kind; previousStart = startedAt;
+            hasPrevious = basic && !(groundFinisher && kind == PlayerAttack.Side); previousKind = kind; previousStart = startedAt;
             return Variant;
         }
         public void Reset() { hasPrevious = false; Variant = 0; }

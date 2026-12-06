@@ -14,7 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Player.GrabTuning
   reach: 1.6
   holdDuration: 3
-  holdOffset: {x: 0.7, y: 0.9}
+  holdOffset: {x: 0.8, y: 1.1}
+  throwDelay: 0.12
+  throwWindupHold: {x: -0.69, y: 1.05}
+  throwRelease: {x: 0.85, y: 0.03}
   throwDamage: 10
   throwSpeed: 22
   throwLift: 8
@@ -27,3 +30,5 @@ MonoBehaviour:
     m_Bits: 1
   surfaceAimRadius: 1.5
   surfaceCrawlSpeed: 7.5
+  wallSlideSpeed: 15
+  wallMantleTime: 0.32

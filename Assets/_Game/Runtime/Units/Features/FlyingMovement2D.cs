@@ -23,12 +23,22 @@ namespace ActionPlatformer.Units.Features
         private readonly List<Collider2D> sweepOverlaps = new List<Collider2D>(8);
         private Action<LaunchImpact> onImpact;
         private float launchRemaining, launchX;
+        // A parabola's own vertical speed and gravity; a suspended launch keeps its vertical speed here too.
+        private float launchY, launchGravity;
+        private bool launchSuspended;
+        // The fixed step in which the parabola last advanced (see GroundMovement2D).
+        private double arcSteppedAt = double.NegativeInfinity;
         private bool held;
         private RigidbodyType2D freeBodyType;
         public bool IsLaunched => launchRemaining > 0f;
         public bool IsHeld => held;
         // Being held counts as forced movement, so nothing that waits for it to end acts meanwhile.
         public bool IsForcedMoving => held || remaining > 0f || knocking || IsLaunched;
+        public Vector2 LaunchVelocity => !IsLaunched ? Vector2.zero :
+            new Vector2(launchX, launchGravity > 0f || launchSuspended ? ArcStartSpeed() : Velocity.y);
+        private float ArcStartSpeed() => launchGravity > 0f && !launchSuspended && arcSteppedAt == Time.fixedTimeAsDouble
+            ? launchY + launchGravity * Time.fixedDeltaTime : launchY;
+        public float LaunchGravity => IsLaunched ? launchGravity : 0f;
         public bool BeginHeld()
         {
             if (!CanReact) return false;
@@ -44,14 +54,36 @@ namespace ActionPlatformer.Units.Features
             held = false;
             if (body != null) { body.bodyType = freeBodyType; StopBody(); }
         }
-        public bool Launch(Vector2 velocity, float maxDuration, Action<LaunchImpact> impactHandler)
+        public bool Launch(Vector2 velocity, float maxDuration, Action<LaunchImpact> impactHandler) =>
+            Launch(velocity, maxDuration, impactHandler, 0f);
+        public bool Launch(Vector2 velocity, float maxDuration, Action<LaunchImpact> impactHandler, float gravity)
         {
             if (!Finite(velocity.x) || !Finite(velocity.y) || !Finite(maxDuration) || maxDuration <= 0f) throw new ArgumentOutOfRangeException(nameof(maxDuration));
+            if (!Finite(gravity) || gravity < 0f) throw new ArgumentOutOfRangeException(nameof(gravity));
             if (!CanReact) return false;
             knocking = false; remaining = 0f; launchRemaining = maxDuration; launchX = velocity.x; onImpact = impactHandler;
-            body.linearVelocity = velocity;
+            launchY = velocity.y; launchGravity = gravity; launchSuspended = false; arcSteppedAt = double.NegativeInfinity;
+            body.linearVelocity = gravity > 0f ? ArcStepVelocity(Time.fixedDeltaTime) : velocity;
             return true;
         }
+        public bool SuspendLaunch()
+        {
+            if (!IsLaunched || body == null) return false;
+            if (launchSuspended) return true;
+            // Held from where it is: a step already advanced in this fixed step does not move it, so it is taken back.
+            launchY = launchGravity <= 0f ? Velocity.y : ArcStartSpeed();
+            arcSteppedAt = double.NegativeInfinity;
+            launchSuspended = true; StopBody();
+            return true;
+        }
+        public void ResumeLaunch()
+        {
+            if (!launchSuspended) return;
+            launchSuspended = false;
+            if (launchGravity <= 0f && body != null) body.linearVelocity = new Vector2(launchX, launchY);
+        }
+        // The parabola moves each step at its average velocity over the step, so it follows the curve exactly.
+        private Vector2 ArcStepVelocity(float dt) => new Vector2(launchX, launchY - launchGravity * dt * .5f);
         public Vector2 Velocity => body == null ? Vector2.zero : body.linearVelocity;
         public Vector2 Position => body == null ? (Vector2)transform.position : body.position;
         // Follow mode (the mortar): the height it was placed at, and whether it is still flying back up to it.
@@ -91,7 +123,7 @@ namespace ActionPlatformer.Units.Features
             body.linearVelocity = new Vector2(speed, Velocity.y);
         }
         public void CancelForcedMovement() { EndLaunch(); remaining = 0f; knocking = false; forcedX = 0f; StopBody(); }
-        private void EndLaunch() { launchRemaining = 0f; onImpact = null; }
+        private void EndLaunch() { launchRemaining = 0f; onImpact = null; launchGravity = 0f; launchSuspended = false; }
         private void FixedUpdate()
         {
             if (held) { StopBody(); return; }
@@ -124,7 +156,10 @@ namespace ActionPlatformer.Units.Features
         }
         private void StepLaunch(float dt)
         {
-            var velocity = new Vector2(launchX, Velocity.y - reactionGravity * dt);
+            // Suspended: still, with its time left kept.
+            if (launchSuspended) { StopBody(); return; }
+            bool arc = launchGravity > 0f;
+            var velocity = arc ? ArcStepVelocity(dt) : new Vector2(launchX, Velocity.y - reactionGravity * dt);
             if (LaunchSweep.Check(bodyCollider, velocity, dt, environmentMask, UnitMask, sweepHits, sweepOverlaps, out var impact, out var landed))
             {
                 var handler = onImpact;
@@ -133,6 +168,7 @@ namespace ActionPlatformer.Units.Features
             }
             launchRemaining = Mathf.Max(0f, launchRemaining - dt);
             if (landed || !IsLaunched) { EndLaunch(); StopBody(); return; }
+            if (arc) { launchY -= launchGravity * dt; arcSteppedAt = Time.fixedTimeAsDouble; }
             body.linearVelocity = velocity;
         }
         private Vector2 ClipVelocity(Vector2 velocity, float dt)

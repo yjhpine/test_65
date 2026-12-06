@@ -19,13 +19,32 @@ namespace ActionPlatformer.Player
             public Vector2 Radii;
             public float From, To;
             public float Facing;
+            // A leaning ellipse (the slam's blade, 12-02): every unit above the center moves this far back, away from
+            // the facing. 0 = upright.
+            public float Lean;
 
-            // A body is inside when its point nearest the ellipse's center is.
+            // A body is inside when its point nearest the ellipse's center is. With a lean, the body's bounds are taken
+            // into the upright ellipse's space (each row shifted forward by Lean per unit up): its row nearest the
+            // center, then that row's point nearest the center. That point is part of the body, so a hit is never a
+            // body outside the blade; with no lean it is the same nearest point as before.
             public bool Contains(Collider2D body)
             {
                 if (!(Radii.x > 0f) || !(Radii.y > 0f)) return false;
-                Vector2 offset = body.ClosestPoint(Center) - Center;
-                var local = new Vector2(offset.x * (Facing < 0f ? -1f : 1f) / Radii.x, offset.y / Radii.y);
+                float side = Facing < 0f ? -1f : 1f;
+                Vector2 offset;
+                if (Lean == 0f)
+                {
+                    offset = body.ClosestPoint(Center) - Center;
+                    offset.x *= side;
+                }
+                else
+                {
+                    Bounds bounds = body.bounds;
+                    float up = Mathf.Clamp(Center.y, bounds.min.y, bounds.max.y) - Center.y;
+                    float a = (bounds.min.x - Center.x) * side + up * Lean, b = (bounds.max.x - Center.x) * side + up * Lean;
+                    offset = new Vector2(Mathf.Clamp(0f, Mathf.Min(a, b), Mathf.Max(a, b)), up);
+                }
+                var local = new Vector2(offset.x / Radii.x, offset.y / Radii.y);
                 if (local.sqrMagnitude > 1f + 1e-4f) return false;
                 if (local.sqrMagnitude < 1e-8f) return true;
                 float angle = Mathf.Atan2(local.y, local.x) * Mathf.Rad2Deg;
@@ -35,11 +54,11 @@ namespace ActionPlatformer.Player
 
         // velocityFor gets the direction from the center to the target (facing when they coincide). Returns how many
         // were hit; struckAlive, when given, receives the hit targets still alive. With a crescent, monsters inside it are
-        // struck too, besides those in the radius.
+        // struck too, besides those in the radius. gravity > 0 flies them a parabola under it (ILaunchable).
         public static int Execute(Unit owner, Vector2 center, float radius, int damage, int targetMask, int obstacleMask,
             Func<Vector2, Vector2> velocityFor, float maxDuration, uint presentationVersion, float facing,
             List<Collider2D> overlaps, List<RaycastHit2D> rays, Action<PlayerHitPresentation> present,
-            List<UnitHealth> struckAlive = null, CrescentReach? crescent = null)
+            List<UnitHealth> struckAlive = null, CrescentReach? crescent = null, float gravity = 0f)
         {
             float gather = crescent.HasValue
                 ? Mathf.Max(radius, Vector2.Distance(center, crescent.Value.Center) + Mathf.Max(crescent.Value.Radii.x, crescent.Value.Radii.y))
@@ -55,8 +74,9 @@ namespace ActionPlatformer.Player
                 var body = UnitPhysics2D.Body(target);
                 if (body == null) continue;
                 Vector2 point = body.ClosestPoint(center);
-                // Gathered wider for the crescent: keep only those in the radius or inside the crescent.
-                if (crescent.HasValue && (point - center).magnitude > radius + 1e-4f && !crescent.Value.Contains(body)) continue;
+                // Gathered wider for the crescent: keep only those in the radius (none when it is 0) or inside the crescent.
+                bool inRadius = radius > 0f && (point - center).magnitude <= radius + 1e-4f;
+                if (crescent.HasValue && !inRadius && !crescent.Value.Contains(body)) continue;
                 struck.Add(target);
                 if (!UnitPhysics2D.HasSolidSight(center, point, obstacleMask, rays)) continue;
                 Vector2 outward = (Vector2)body.bounds.center - center;
@@ -72,7 +92,7 @@ namespace ActionPlatformer.Player
                 if (!target.IsAlive) continue;
                 struckAlive?.Add(target);
                 if (!target.TryGetComponent<ILaunchable>(out var mover)) continue;
-                mover.Launch(velocityFor(direction), maxDuration, CrushOnImpact(target, direction, presentationVersion, present));
+                mover.Launch(velocityFor(direction), maxDuration, CrushOnImpact(target, direction, presentationVersion, present), gravity);
             }
             return count;
         }

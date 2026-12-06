@@ -123,9 +123,8 @@ namespace ActionPlatformer.Tests
                 {
                     player.Motor.Teleport(new Vector2(x, 5f));
                     yield return new WaitForFixedUpdate(); yield return null; yield return null;
-                    float halfWidth = 8f * Camera.main.aspect;
-                    Assert.That(Camera.main.transform.position.x,
-                        Is.EqualTo(Mathf.Clamp(player.Motor.Position.x, halfWidth, 217f - halfWidth)).Within(.03f));
+                    // No level edge stops the camera any more (12-03): it is on her x.
+                    Assert.That(Camera.main.transform.position.x, Is.EqualTo(player.Motor.Position.x).Within(.03f));
                     Assert.That(Camera.main.transform.localPosition.x, Is.EqualTo(0).Within(.001f));
                 }
             }

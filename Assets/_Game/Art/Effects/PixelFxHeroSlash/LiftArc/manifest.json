@@ -1,0 +1,24 @@
+{
+  "id": "custom/hero-slash-lift-arc",
+  "repository": "https://github.com/patch-gg/pixelfx.git",
+  "commit": "a84159688af3ca37a4be05a0d422b94451b2e24e",
+  "sourceSha256": "3dad80bb0df528b34d1773bd300c7c66ca7eb50a96a0a116a48195bef7d3655d",
+  "seed": 7,
+  "fps": 60,
+  "options": {},
+  "frames": 19,
+  "frameSize": [
+    384,
+    256
+  ],
+  "duration": 0.3024,
+  "loop": false,
+  "unityPivot": [
+    0.4166666666666667,
+    0.46875
+  ],
+  "rgbaSha256": "0c4aee998d7c992c0ae0e2d85295f46e1150104a940ed4f16d426844df28f3a7",
+  "deterministic": true,
+  "edgePixels": 0,
+  "lastFrameEmpty": false
+}

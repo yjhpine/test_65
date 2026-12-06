@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 290300226665911766}
   - component: {fileID: 441753080801534012}
   - component: {fileID: 2157661488461133436}
+  - component: {fileID: 6465139952595934630}
   m_Layer: 2
   m_Name: ShieldSoldier
   m_TagString: Untagged
@@ -179,6 +180,20 @@ MonoBehaviour:
   initiallyFacesRight: 0
   aimPivotOffset: {x: 0, y: 0}
   muzzleDistance: 0
+--- !u!114 &6465139952595934630
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1578293014303336557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa2eb4d78c99f914082a999dd5050d9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Units.Features.LaunchTilt
+  visual: {fileID: 8888543385102147036}
+  body: {fileID: 5164539282429121706}
 --- !u!1 &2920776903526180851
 GameObject:
   m_ObjectHideFlags: 0

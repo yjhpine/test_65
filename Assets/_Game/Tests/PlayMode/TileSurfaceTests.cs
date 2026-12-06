@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using ActionPlatformer.Environment;
 using ActionPlatformer.Flow;
 using ActionPlatformer.Player;
@@ -204,22 +205,224 @@ namespace ActionPlatformer.Tests
             Assert.That(player.GetComponent<CapsuleCollider2D>().bounds.min.y, Is.GreaterThanOrEqualTo(300f - .01f), "standing on the floor");
         }
 
-        [UnityTest] public IEnumerator CrawlingStopsWhereTheTileTypeChanges()
+        // ── 2026-12-03 (user: 이어지게 바꾸는데 순간이동 갈 수 있는 타일도 갱신되게): a hang carries on across tile
+        // types; the type kept is the one that last started touching her, and the terrain teleport follows it. ──
+
+        private const float Eps = 1e-3f;
+        private Bounds Body => player.GetComponent<CapsuleCollider2D>().bounds;
+
+        // Hanging on the left face of a wall at x 6: type 1 up to y 4, then type 2 up to y 9.
+        private IEnumerator HangOnTwoTypeWall(bool ledge = false)
         {
             Grid();
             Paint(one, -5, 14, -1, -1);
-            Paint(one, 6, 6, 0, 3);       // the wall: type 1 up to y 4 ...
-            Paint(two, 6, 6, 4, 8);       // ... then type 2
+            Paint(one, 6, 6, 0, 3);
+            Paint(two, 6, 6, 4, 8);
+            Paint(one, 6, 7, 10, 10);   // a lid: no room on the wall top (y 9), so climbing stops at its end (12-03)
+            if (ledge) Paint(two, 1, 3, 6, 6);   // a type 2 ledge to the left, top at y 7
             Bake();
             yield return Spawn(0f);
             yield return Shift(W(5.9f, 2f));
             yield return Step;
             Assert.That(player.Cling.IsClinging, Is.True);
             Assert.That(player.Cling.Normal, Is.EqualTo(Vector2.left));
-            input.Command.Move = new Vector2(0f, 1f);
+            Assert.That(player.Cling.Group, Is.EqualTo(1));
+        }
+
+        // Climbs step by step until type 2 is kept; each step the type is 2 exactly when her top has entered it.
+        private IEnumerator ClimbUntilTypeTwo()
+        {
+            input.Command.Move = Vector2.up;
+            bool switched = false;
+            for (int i = 0; i < 100 && !switched; i++)
+            {
+                yield return Step;
+                float top = Body.max.y;
+                Assert.That(player.Cling.Group, Is.EqualTo(top > 304f + Eps ? 2 : 1), $"climbing, top {top}");
+                switched = player.Cling.Group == 2;
+            }
+            input.Command.Move = Vector2.zero;
+            Assert.That(switched, Is.True, "reached the type 2 tiles");
+        }
+
+        [UnityTest] public IEnumerator CrawlingCrossesWhereTheTileTypeChanges()
+        {
+            yield return HangOnTwoTypeWall();
+            input.Command.Move = Vector2.up;
             yield return new WaitForSeconds(1f);
-            float half = player.GetComponent<CapsuleCollider2D>().bounds.extents.y;
-            Assert.That(PlayerCenter.y, Is.EqualTo(304f - half - Gap).Within(.05f), "stops at the end of the type 1 run");
+            input.Command.Move = Vector2.zero;
+            yield return Step;
+            float half = Body.extents.y;
+            Assert.That(PlayerCenter.y, Is.EqualTo(309f - half - Gap).Within(.05f), "climbs past the change to the wall's top");
+            Assert.That(player.Cling.Group, Is.EqualTo(2));
+        }
+
+        [UnityTest] public IEnumerator TheTypeChangesWhenANewTileFirstTouches()
+        {
+            yield return HangOnTwoTypeWall();
+            yield return ClimbUntilTypeTwo();
+            for (int i = 0; i < 10; i++) yield return Step;
+            Assert.That(Body.min.y, Is.LessThan(304f), "still straddling the change");
+            Assert.That(player.Cling.Group, Is.EqualTo(2), "straddling keeps the newly touched type");
+            input.Command.Move = Vector2.up;
+            yield return new WaitForSeconds(1f);
+            input.Command.Move = Vector2.down;
+            bool back = false;
+            for (int i = 0; i < 100 && !back; i++)
+            {
+                yield return Step;
+                float bottom = Body.min.y;
+                Assert.That(player.Cling.Group, Is.EqualTo(bottom < 304f - Eps ? 1 : 2), $"sliding down, bottom {bottom}");
+                back = player.Cling.Group == 1;
+            }
+            input.Command.Move = Vector2.zero;
+            Assert.That(back, Is.True, "type 1 again once her feet reach it");
+        }
+
+        [UnityTest] public IEnumerator TheTeleportFollowsTheTouchedType()
+        {
+            yield return HangOnTwoTypeWall(ledge: true);
+            yield return Aim(W(2.5f, 7.3f));
+            Assert.That(player.GlitchPreview.Visible, Is.False, "hanging on type 1: the type 2 ledge is not a target");
+            yield return ClimbUntilTypeTwo();
+            yield return new WaitForSeconds(1f);   // past the teleport's cooldown
+            yield return Aim(W(2.5f, 7.3f));
+            Assert.That(player.GlitchPreview.Visible, Is.True, "touching type 2 now");
+            Assert.That(player.GlitchPreview.CanExecute, Is.True);
+        }
+
+        [UnityTest] public IEnumerator CeilingCrawlCrossesTileTypes()
+        {
+            Grid();
+            Paint(one, -5, 14, -1, -1);
+            Paint(one, -2, 1, 5, 5);      // the ceiling: type 1 from x -2 ...
+            Paint(two, 2, 6, 5, 5);       // ... then type 2 to x 7, its underside at y 5
+            Bake();
+            yield return Spawn(0f);
+            yield return Shift(W(-.5f, 4.6f));
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True);
+            Assert.That(player.Cling.Normal, Is.EqualTo(Vector2.down));
+            input.Command.Move = Vector2.right;
+            yield return new WaitForSeconds(1f);
+            input.Command.Move = Vector2.zero;
+            yield return Step;
+            Assert.That(PlayerCenter.x, Is.EqualTo(7f - Body.extents.x - Gap).Within(.05f), "crawls past the change to the ceiling's end");
+            Assert.That(player.Cling.Group, Is.EqualTo(2));
+        }
+
+        // A tile sticking out of the wall toward her ends the face there, as before.
+        [UnityTest] public IEnumerator TileCrawlStopsUnderATileStickingOut()
+        {
+            Grid();
+            Paint(one, -5, 14, -1, -1);
+            Paint(one, 6, 6, 0, 8);
+            Paint(one, 5, 5, 5, 5);
+            Bake();
+            yield return Spawn(0f);
+            yield return Shift(W(5.9f, 2f));
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True);
+            input.Command.Move = Vector2.up;
+            yield return new WaitForSeconds(1f);
+            input.Command.Move = Vector2.zero;
+            yield return Step;
+            // Exact: without the exposed-side rule the overlap check would stop her one step later, at ~304.9.
+            Assert.That(Body.max.y, Is.EqualTo(305f - Gap).Within(.01f));
+            Assert.That(player.Cling.Group, Is.EqualTo(1));
+        }
+
+        // 12-03 (user: 플레이어가 마지막으로 닿은 타일맵 로그로 띄워줘): a Console line when the tile type she last touched
+        // changes — under her feet, or the tile that last set the kept type while hanging.
+        [UnityTest] public IEnumerator TheLastTouchedTileIsLogged()
+        {
+            LogAssert.Expect(LogType.Log, new Regex(@"^\[닿은 타일\] 바닥 · .*\(종류 1\) · 칸 \(-?\d+, -1\)"));
+            LogAssert.Expect(LogType.Log, new Regex(@"^\[닿은 타일\] 벽 · .*\(종류 1\) · 칸 \(6, [12]\)"));
+            LogAssert.Expect(LogType.Log, new Regex(@"^\[닿은 타일\] 벽 · .*\(종류 2\) · 칸 \(6, 4\)"));
+            yield return HangOnTwoTypeWall();
+            yield return ClimbUntilTypeTwo();
+            yield return null;
+        }
+
+        // Every new touch logs, not only a change of type (user: 콘솔에 로그 뜨게): landing again on the same tiles logs again.
+        [UnityTest] public IEnumerator LandingAgainLogsTheTileAgain()
+        {
+            var floor = new Regex(@"^\[닿은 타일\] 바닥 · .*\(종류 1\)");
+            LogAssert.Expect(LogType.Log, floor);
+            LogAssert.Expect(LogType.Log, floor);
+            Grid();
+            Paint(one, -5, 14, -1, -1);
+            Bake();
+            yield return Spawn(0f);
+            input.Command.JumpPressed = true;   // a tap jump
+            yield return null;
+            for (int i = 0; i < 40; i++) yield return Step;
+            Assert.That(player.IsGrounded, Is.True, "landed again");
+            yield return null;
+        }
+
+        // The end of a one-tile-thick platform is shorter than her: she can hang there (as before) but not crawl.
+        [UnityTest] public IEnumerator AShortTileFaceStillHolds()
+        {
+            Grid();
+            Paint(one, -5, 14, -1, -1);
+            Paint(one, 6, 9, 3, 3);       // a platform one tile thick, its left end face x 6, y 3..4
+            Bake();
+            yield return Spawn(0f);
+            yield return Shift(W(5.9f, 3.5f));
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True);
+            float y = PlayerCenter.y;
+            // Only waits: pressing along it now climbs over or steps off at its ends (12-03).
+            for (int i = 0; i < 15; i++) yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True, "still hanging on the short face");
+            Assert.That(PlayerCenter.y, Is.EqualTo(y).Within(.001f));
+        }
+
+        // 12-03 (user: 끝에 도달하면 타고 올라가는 기능): holding up at the top of a tile wall with room on it climbs onto it.
+        [UnityTest] public IEnumerator ClimbingOntoATileWallTop()
+        {
+            Grid();
+            Paint(one, -5, 14, -1, -1);
+            Paint(one, 6, 6, 0, 3);       // a wall up to y 4, nothing above it
+            Bake();
+            yield return Spawn(0f);
+            yield return Shift(W(5.9f, 2f));
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True);
+            input.Command.Move = Vector2.up;
+            for (int i = 0; i < 100 && (player.Cling.IsClinging || i < 5); i++) yield return Step;
+            input.Command.Move = Vector2.zero;
+            yield return Step; yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.False);
+            Assert.That(player.IsGrounded, Is.True, "standing on the wall top");
+            Assert.That(PlayerCenter.x, Is.GreaterThan(6f));
+            Assert.That(Body.min.y, Is.EqualTo(304f).Within(.06f));
+        }
+
+        // Spec goal: a hang crosses a seam between tiles and a box stacked flush on them.
+        [UnityTest] public IEnumerator CrawlCrossesFromTilesOntoABox()
+        {
+            Grid();
+            Paint(one, -5, 14, -1, -1);
+            Paint(one, 6, 6, 0, 3);       // a tile column up to y 4 ...
+            var box = new GameObject("Tile test box"); created.Add(box);
+            box.transform.position = W(6.5f, 6f);
+            box.AddComponent<BoxCollider2D>().size = new Vector2(1f, 4f);   // ... then a box from y 4 to 8, flush with it
+            var lid = new GameObject("Tile test lid"); created.Add(lid);
+            lid.transform.position = W(6.5f, 9f);
+            lid.AddComponent<BoxCollider2D>().size = new Vector2(1f, 1f);   // no room on the box top (12-03)
+            Bake();
+            yield return Spawn(0f);
+            yield return Shift(W(5.9f, 2f));
+            yield return Step;
+            Assert.That(player.Cling.IsClinging, Is.True);
+            input.Command.Move = Vector2.up;
+            yield return new WaitForSeconds(1f);
+            input.Command.Move = Vector2.zero;
+            yield return Step;
+            Assert.That(PlayerCenter.y, Is.EqualTo(308f - Body.extents.y - Gap).Within(.05f), "climbs onto the box");
+            Assert.That(player.Cling.Group, Is.EqualTo(0), "the box's colour (unmarked)");
         }
     }
 }

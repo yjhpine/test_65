@@ -19,6 +19,15 @@ namespace ActionPlatformer.Units.Features
     {
         // False when the unit cannot be pushed (AllowForcedMovement off, dead or disabled).
         bool Launch(Vector2 velocity, float maxDuration, Action<LaunchImpact> onImpact);
+        // gravity > 0 (2026-12-06 강타 공중전): a parabola under that gravity alone, the unit's own gravity off meanwhile,
+        // its horizontal speed fixed. 0 is the plain launch above.
+        bool Launch(Vector2 velocity, float maxDuration, Action<LaunchImpact> onImpact, float gravity);
         bool IsLaunched { get; }
+        // The flight's velocity now (zero when not launched) and its own gravity (0 when it is not a parabola).
+        Vector2 LaunchVelocity { get; }
+        float LaunchGravity { get; }
+        // Held still in the air with its flight and time left kept; false when not launched. Resume flies on from there.
+        bool SuspendLaunch();
+        void ResumeLaunch();
     }
 }

@@ -1,0 +1,24 @@
+{
+  "id": "custom/hero-slash-ground1-arc",
+  "repository": "https://github.com/patch-gg/pixelfx.git",
+  "commit": "a84159688af3ca37a4be05a0d422b94451b2e24e",
+  "sourceSha256": "99a942ae6c1c0445d6cb06a8f6ae3eaea6f9a553d3d8f992567201e78d587a24",
+  "seed": 7,
+  "fps": 60,
+  "options": {},
+  "frames": 19,
+  "frameSize": [
+    384,
+    256
+  ],
+  "duration": 0.3024,
+  "loop": false,
+  "unityPivot": [
+    0.4166666666666667,
+    0.46875
+  ],
+  "rgbaSha256": "62abe6b7f75a3b48240b363338014ae35da5570185a7c16a276ff8b876b97d0a",
+  "deterministic": true,
+  "edgePixels": 0,
+  "lastFrameEmpty": false
+}

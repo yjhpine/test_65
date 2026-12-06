@@ -49,9 +49,10 @@ MonoBehaviour:
   finisherRecoilDuration: 0.1
   airRecoilMultiplier: 0.6
   attackBufferTime: 0.1
-  hitStopDuration: 0.035
-  heavyHitStopDuration: 0.055
-  slamHitStopDuration: 0.08
+  hitStopDuration: 0.083333336
+  heavyHitStopDuration: 0.083333336
+  slamHitStopDuration: 0.15
+  strongHitStopDuration: 0.2
   shakeAmplitude: 1.5
   heavyShakeAmplitude: 2
   slamShakeAmplitude: 3
