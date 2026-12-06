@@ -53,6 +53,18 @@ namespace ActionPlatformer.Tests
             Assert.That(feedback.IsHitStopped, Is.False);
         }
 
+        // 2026-12-06 강타 공중전 기획서: the strong strike's own, longest stop (12 frames).
+        [Test] public void AStrongHitStopsForItsOwnDuration()
+        {
+            feedback.Play(new PlayerImpact(Vector2.right, PlayerImpactStrength.Strong), 10);
+            Assert.That(tuning.StrongHitStopDuration, Is.GreaterThan(tuning.SlamHitStopDuration));
+            feedback.Tick(10 + tuning.StrongHitStopDuration - .001);
+            Assert.That(feedback.IsHitStopped, Is.True);
+            feedback.Tick(10 + tuning.StrongHitStopDuration + .001);
+            Assert.That(feedback.IsHitStopped, Is.False);
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+        }
+
         [Test] public void KillsHoldTheHitStopLongerAndTheFinalBlowSlowsAfterIt()
         {
             feedback.Play(new PlayerImpact(Vector2.right, PlayerImpactStrength.Normal, killed: true), 10);
@@ -320,7 +332,7 @@ namespace ActionPlatformer.Tests
 
         [Test] public void ZeroSettingsDisableEffectsAndInvalidValuesFailValidation()
         {
-            foreach(string name in new[]{"hitStopDuration","heavyHitStopDuration","slamHitStopDuration","shakeAmplitude","heavyShakeAmplitude","slamShakeAmplitude","shakeDuration","attackBufferTime"})
+            foreach(string name in new[]{"hitStopDuration","heavyHitStopDuration","slamHitStopDuration","strongHitStopDuration","shakeAmplitude","heavyShakeAmplitude","slamShakeAmplitude","shakeDuration","attackBufferTime"})
             {
                 Set(name,-1f); Assert.That(tuning.TryValidate(), Is.False, name);
                 Set(name,float.NaN); Assert.That(tuning.TryValidate(), Is.False, name);

@@ -1,0 +1,24 @@
+{
+  "id": "custom/hero-slash-strong-up",
+  "repository": "https://github.com/patch-gg/pixelfx.git",
+  "commit": "a84159688af3ca37a4be05a0d422b94451b2e24e",
+  "sourceSha256": "213d6ad1ee5a3af99ec038c0c17bdc843345bd0720cde96193b488c903e5a819",
+  "seed": 7,
+  "fps": 60,
+  "options": {},
+  "frames": 26,
+  "frameSize": [
+    256,
+    320
+  ],
+  "duration": 0.42,
+  "loop": false,
+  "unityPivot": [
+    0.25,
+    0.25
+  ],
+  "rgbaSha256": "e8af4fda0f762efd6eda5afc3ec44f8e0afe4e79329d085c3f69b72025eb1dc3",
+  "deterministic": true,
+  "edgePixels": 0,
+  "lastFrameEmpty": false
+}

@@ -54,11 +54,11 @@ namespace ActionPlatformer.Player
 
         // velocityFor gets the direction from the center to the target (facing when they coincide). Returns how many
         // were hit; struckAlive, when given, receives the hit targets still alive. With a crescent, monsters inside it are
-        // struck too, besides those in the radius.
+        // struck too, besides those in the radius. gravity > 0 flies them a parabola under it (ILaunchable).
         public static int Execute(Unit owner, Vector2 center, float radius, int damage, int targetMask, int obstacleMask,
             Func<Vector2, Vector2> velocityFor, float maxDuration, uint presentationVersion, float facing,
             List<Collider2D> overlaps, List<RaycastHit2D> rays, Action<PlayerHitPresentation> present,
-            List<UnitHealth> struckAlive = null, CrescentReach? crescent = null)
+            List<UnitHealth> struckAlive = null, CrescentReach? crescent = null, float gravity = 0f)
         {
             float gather = crescent.HasValue
                 ? Mathf.Max(radius, Vector2.Distance(center, crescent.Value.Center) + Mathf.Max(crescent.Value.Radii.x, crescent.Value.Radii.y))
@@ -92,7 +92,7 @@ namespace ActionPlatformer.Player
                 if (!target.IsAlive) continue;
                 struckAlive?.Add(target);
                 if (!target.TryGetComponent<ILaunchable>(out var mover)) continue;
-                mover.Launch(velocityFor(direction), maxDuration, CrushOnImpact(target, direction, presentationVersion, present));
+                mover.Launch(velocityFor(direction), maxDuration, CrushOnImpact(target, direction, presentationVersion, present), gravity);
             }
             return count;
         }

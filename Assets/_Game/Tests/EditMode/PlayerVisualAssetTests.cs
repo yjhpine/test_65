@@ -201,7 +201,10 @@ namespace ActionPlatformer.Tests
             Assert.That(profile.StrongSlashFrames, Has.Length.EqualTo(26));
             Assert.That(profile.StrongSlashFps, Is.EqualTo(60f));
             Assert.That(profile.ChargeGatherFrames, Has.Length.EqualTo(19));
-            foreach (var (frames, pivot) in new[] { (profile.StrongSlashFrames, new Vector2(176f, 152f)), (profile.ChargeGatherFrames, new Vector2(96f, 88f)) })
+            // Aimed up, its own rising crescent (12-06), on the same grid with its pivot on hers.
+            Assert.That(profile.StrongUpSlashFrames, Has.Length.EqualTo(26));
+            foreach (var (frames, pivot) in new[] { (profile.StrongSlashFrames, new Vector2(176f, 152f)),
+                (profile.StrongUpSlashFrames, new Vector2(64f, 80f)), (profile.ChargeGatherFrames, new Vector2(96f, 88f)) })
                 foreach (var sprite in frames)
                 {
                     Assert.That(sprite, Is.Not.Null);

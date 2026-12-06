@@ -62,6 +62,7 @@ namespace ActionPlatformer.Player
         // once releasing would strike (a short white pop and a 2 px rim at the moment it fills).
         private SpriteRenderer chargeGather;
         private bool chargeGlowing;
+        // The gold aim arrow restored after the 12-06 spec audit was taken out again the same day (user: 화살표 그냥 없애봐).
         private double chargeReadyAt = double.NegativeInfinity;
         private Color defaultOutlineColor = new Color(1f, .12f, .25f, 1f);
         private static readonly Color GlitchTeal = new Color(.196f, .906f, .855f, 1f);   // #32e7da, the strong slash's teal
@@ -452,6 +453,20 @@ namespace ActionPlatformer.Player
                     currentAction = carry;
                     return;
                 }
+                // A showing charge (2026-12-06 강타 공중전): until her own charging pose is drawn, the windup frame of the
+                // swing the strike will play by its aim (the strike's own, the lift's or the first air swing's), standing
+                // or in the air, building or full; running on the ground keeps the run.
+                var charge = actions?.ChargePresentation ?? default;
+                int chargePose = charge.Active ? StrongPose(charge.Direction, !motionState.IsGrounded) : 0;
+                if (chargePose != 0 && !underground && !(moving && motionState.IsGrounded))
+                {
+                    bridge = 0;
+                    animator.SetBool(ActionOverride, true);
+                    animator.SetFloat(ActionTime, 0f);
+                    if (currentAction != chargePose) animator.Play(chargePose, 0, 0f);
+                    currentAction = chargePose;
+                    return;
+                }
                 // Locked on and moving away from the target on the ground: the backward jog instead of the run (and no
                 // starting or stopping bridge for it).
                 if (actions != null && actions.HasLockOn && motionState.IsGrounded && !underground && moving &&
@@ -516,9 +531,11 @@ namespace ActionPlatformer.Player
                 return;
             }
             int strike = SwingVariant(attack);
-            // The strong strike has its own pose (windup, then the end pose held), whichever way it throws. Without that
-            // state it reuses the side swing, or the lift when thrown upward.
-            if (attack.Kind == PlayerAttack.Strong && animator.HasState(0, Strike))
+            // The strong strike has its own pose (windup, then the end pose held). Aimed up or (in the air) down it borrows
+            // another swing's pose, timed and ended like that swing (2026-12-06, user: 강타 방향에 따른 애니메이션 전환).
+            // Without any of them it reuses the first side or air swing.
+            int strongPose = attack.Kind == PlayerAttack.Strong ? StrongPose(actions?.StrongDirection ?? default, attack.Airborne) : 0;
+            if (strongPose == Strike)
             {
                 animator.SetFloat(ActionTime, phase == PlayerAttackPhase.Windup
                     ? Mathf.Lerp(0f, .49f, attack.PhaseProgress)
@@ -528,8 +545,7 @@ namespace ActionPlatformer.Player
                 previousAttackVersion = attack.Version;
                 return;
             }
-            bool upwardStrong = attack.Kind == PlayerAttack.Strong && (actions?.StrongDirection.y ?? 0f) > .7f;
-            int state = attack.Kind == PlayerAttack.Strong ? (upwardStrong ? Lift : attack.Airborne ? AirAttacks[0] : GroundAttacks[0])
+            int state = attack.Kind == PlayerAttack.Strong ? (strongPose != 0 ? strongPose : attack.Airborne ? AirAttacks[0] : GroundAttacks[0])
                 : attack.Kind == PlayerAttack.Slam
                 ? (phase == PlayerAttackPhase.Windup ? SlamHover : phase == PlayerAttackPhase.Descending ? SlamFall : SlamLand)
                 // The emergence swings the lift's motion (12-02, user: 잠복 후에 튀어 나오는 공격도 띄우기 공격이랑 같은 모션), so it
@@ -641,6 +657,17 @@ namespace ActionPlatformer.Player
             : endedAttack == AirAttacks[1] ? ReturnAir2
             : endedAttack == AirAttacks[0] || endedAttack == AirAttacks[2] ? ReturnAir1
             : ReturnIdle1;
+
+        // The pose a strong strike (or its showing charge) plays by its aim: the lift's aimed up, the first air swing's
+        // aimed down in the air, else the strike's own (12-06). A borrowed pose the controller lacks falls back to the
+        // strike's own; 0 when that is missing too.
+        private int StrongPose(Vector2 direction, bool airborne)
+        {
+            var swing = StrongAim.SwingFor(direction, airborne);
+            int pose = swing == StrongSwing.Rising ? Lift : swing == StrongSwing.Falling ? AirAttacks[0] : Strike;
+            if (pose != Strike && animator.HasState(0, pose)) return pose;
+            return animator.HasState(0, Strike) ? Strike : 0;
+        }
 
         // The sword breaking up into the fall after a swing that ends in the air (0 = straight to the fall).
         private int FallBridge(int endedAttack) => endedAttack == AirAttacks[1] ? AirFall2

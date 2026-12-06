@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 6207102211569544791}
   - component: {fileID: 6305544795637242640}
   - component: {fileID: 6456687035501071961}
+  - component: {fileID: 156072027046745538}
   m_Layer: 2
   m_Name: TestBoss
   m_TagString: Untagged
@@ -193,6 +194,20 @@ MonoBehaviour:
   visible: 1
   heightOffset: 0.35
   fontSize: 14
+--- !u!114 &156072027046745538
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 387048439056262245}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa2eb4d78c99f914082a999dd5050d9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Units.Features.LaunchTilt
+  visual: {fileID: 8517196127666139341}
+  body: {fileID: 3750946932038219102}
 --- !u!1 &3270623218808361936
 GameObject:
   m_ObjectHideFlags: 0

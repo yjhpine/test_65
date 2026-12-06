@@ -651,6 +651,7 @@ GameObject:
   - component: {fileID: 4000238958845834497}
   - component: {fileID: 8785854159317920848}
   - component: {fileID: 6629575791433797042}
+  - component: {fileID: 5823305133170875665}
   m_Layer: 2
   m_Name: TrainingDummy
   m_TagString: Untagged
@@ -791,8 +792,23 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 1
   stopAtLedges: 1
+  ignoreKnockback: 0
   arrivalTolerance: 0.02
   groundProbeDistance: 0.3
+--- !u!114 &5823305133170875665
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3747543018492594619}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa2eb4d78c99f914082a999dd5050d9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Units.Features.LaunchTilt
+  visual: {fileID: 5805800146300207749}
+  body: {fileID: 9097603938980179493}
 --- !u!1 &3817184030177562983
 GameObject:
   m_ObjectHideFlags: 0

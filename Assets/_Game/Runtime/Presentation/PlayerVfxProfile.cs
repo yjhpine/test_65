@@ -52,6 +52,11 @@ namespace ActionPlatformer.Presentation
         public Sprite[] StrongSlashFrames => strongSlashFrames;
         [SerializeField, Min(1f)] private float strongSlashFps = 60f;
         public float StrongSlashFps => strongSlashFps;
+        // The charged strike aimed up (2026-12-06, Tools/PixelFx hero-slash-strong-up): the same crescent cut the lift's way,
+        // rising from the floor in front of her to its fullest up and forward and curling over her head. Drawn like the
+        // level one (its own size, pivot on the hero's pivot, facing right, at StrongSlashFps).
+        [SerializeField] private Sprite[] strongUpSlashFrames;
+        public Sprite[] StrongUpSlashFrames => strongUpSlashFrames;
         // The ground combo's first and second swings (2026-12-02, Tools/PixelFx hero-slash-ground1/2-arc): drawn like the
         // charged strike's crescent at half its size (pivot on the hero's pivot, facing right, from the end of the windup
         // on, time-based). They replace those swings' traced trails; their sprites no longer draw a trail of their own.

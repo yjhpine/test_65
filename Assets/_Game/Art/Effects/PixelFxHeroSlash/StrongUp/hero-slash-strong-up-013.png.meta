@@ -1,0 +1,429 @@
+fileFormatVersion: 2
+guid: 1ae1a4759c2ac3042b6a08d114512e69
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 3305825898961098975
+    second: hero-slash-strong-up-013_0
+  - first:
+      213: 3653674406705463778
+    second: hero-slash-strong-up-013_1
+  - first:
+      213: 6687201142339048100
+    second: hero-slash-strong-up-013_2
+  - first:
+      213: -3355457348894731217
+    second: hero-slash-strong-up-013_3
+  - first:
+      213: 7322236417382924918
+    second: hero-slash-strong-up-013_4
+  - first:
+      213: -7984523524958760750
+    second: hero-slash-strong-up-013_5
+  - first:
+      213: 9129269687981592614
+    second: hero-slash-strong-up-013_6
+  - first:
+      213: -1968927276912564508
+    second: hero-slash-strong-up-013_7
+  - first:
+      213: 7609312725887920509
+    second: hero-slash-strong-up-013_8
+  - first:
+      213: 4467134251719293520
+    second: hero-slash-strong-up-013_9
+  - first:
+      213: -4081085772869026856
+    second: hero-slash-strong-up-013_10
+  - first:
+      213: 6867686591176757012
+    second: hero-slash-strong-up-013_11
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: 0
+  alignment: 9
+  spritePivot: {x: 0.25, y: 0.25}
+  spritePixelsToUnits: 48
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: hero-slash-strong-up-013_0
+      rect:
+        serializedVersion: 2
+        x: 75
+        y: 236
+        width: 48
+        height: 35
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fd8dcdcd327a0ed20800000000000000
+      internalID: 3305825898961098975
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-strong-up-013_1
+      rect:
+        serializedVersion: 2
+        x: 121
+        y: 135
+        width: 103
+        height: 139
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2e18d90d38574b230800000000000000
+      internalID: 3653674406705463778
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-strong-up-013_2
+      rect:
+        serializedVersion: 2
+        x: 147
+        y: 270
+        width: 7
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4a294b63206bdcc50800000000000000
+      internalID: 6687201142339048100
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-strong-up-013_3
+      rect:
+        serializedVersion: 2
+        x: 153
+        y: 270
+        width: 27
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f24d724b1550f61d0800000000000000
+      internalID: -3355457348894731217
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-strong-up-013_4
+      rect:
+        serializedVersion: 2
+        x: 177
+        y: 196
+        width: 57
+        height: 81
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 672c98b0a3fcd9560800000000000000
+      internalID: 7322236417382924918
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-strong-up-013_5
+      rect:
+        serializedVersion: 2
+        x: 52
+        y: 223
+        width: 14
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2d0551a6826413190800000000000000
+      internalID: -7984523524958760750
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-strong-up-013_6
+      rect:
+        serializedVersion: 2
+        x: 65
+        y: 230
+        width: 12
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 62052ea896ea1be70800000000000000
+      internalID: 9129269687981592614
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-strong-up-013_7
+      rect:
+        serializedVersion: 2
+        x: 219
+        y: 225
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4e6ac0fc217fca4e0800000000000000
+      internalID: -1968927276912564508
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-strong-up-013_8
+      rect:
+        serializedVersion: 2
+        x: 36
+        y: 213
+        width: 11
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d79a86bbb95b99960800000000000000
+      internalID: 7609312725887920509
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-strong-up-013_9
+      rect:
+        serializedVersion: 2
+        x: 43
+        y: 219
+        width: 11
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 05a75bd1fe27efd30800000000000000
+      internalID: 4467134251719293520
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-strong-up-013_10
+      rect:
+        serializedVersion: 2
+        x: 24
+        y: 202
+        width: 15
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8dbbd32bc121d57c0800000000000000
+      internalID: -4081085772869026856
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hero-slash-strong-up-013_11
+      rect:
+        serializedVersion: 2
+        x: 196
+        y: 185
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 41fcdcf619cee4f50800000000000000
+      internalID: 6867686591176757012
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      hero-slash-strong-up-013_0: 3305825898961098975
+      hero-slash-strong-up-013_1: 3653674406705463778
+      hero-slash-strong-up-013_10: -4081085772869026856
+      hero-slash-strong-up-013_11: 6867686591176757012
+      hero-slash-strong-up-013_2: 6687201142339048100
+      hero-slash-strong-up-013_3: -3355457348894731217
+      hero-slash-strong-up-013_4: 7322236417382924918
+      hero-slash-strong-up-013_5: -7984523524958760750
+      hero-slash-strong-up-013_6: 9129269687981592614
+      hero-slash-strong-up-013_7: -1968927276912564508
+      hero-slash-strong-up-013_8: 7609312725887920509
+      hero-slash-strong-up-013_9: 4467134251719293520
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

@@ -70,28 +70,35 @@ namespace ActionPlatformer.Editor
 
         // The charged strike (2026-11-30): its long crescent (hero-slash-strong) and the energy drawn in while it charges
         // (charge-gather). Both on the hero's grid like the trails: two art pixels per hero pixel (48 PPU), pivot on her pivot.
+        // 2026-12-06: also the crescent of a strike aimed up (hero-slash-strong-up).
+        public static readonly (string name, string destination, string field)[] StrongStrikeEffects = {
+            ("hero-slash-strong", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Strong", "strongSlashFrames"),
+            ("hero-slash-strong-up", "Assets/_Game/Art/Effects/PixelFxHeroSlash/StrongUp", "strongUpSlashFrames"),
+            ("charge-gather", "Assets/_Game/Art/Effects/PixelFxChargeGather", "chargeGatherFrames") };
+
         [MenuItem("Game/Effects/Import Generated Strong Strike Effects")]
         public static void ImportStrongStrikeEffects()
         {
             var data = new SerializedObject(AssetDatabase.LoadAssetAtPath<PlayerVfxProfile>(ProfilePath));
-            foreach (var (name, destination, field) in new[] {
-                ("hero-slash-strong", "Assets/_Game/Art/Effects/PixelFxHeroSlash/Strong", "strongSlashFrames"),
-                ("charge-gather", "Assets/_Game/Art/Effects/PixelFxChargeGather", "chargeGatherFrames") })
-            {
-                string id = "custom/" + name, missing = $"Generate {name} with Tools/PixelFx first.";
-                string manifest = $"Library/PixelFxPipeline/output/{id}/manifest.json";
-                if (!File.Exists(manifest)) throw new InvalidOperationException(missing);
-                string text = File.ReadAllText(manifest);
-                var pivot = JsonUtility.FromJson<Manifest>(text).unityPivot;
-                // A shorter render must not leave stale frames behind (they would sort into the array).
-                if (Directory.Exists(destination))
-                    foreach (string old in Directory.GetFiles(destination, "*.png")) AssetDatabase.DeleteAsset(old.Replace('\\', '/'));
-                Assign(data.FindProperty(field), ImportFrames(id, destination, 48, new Vector2(pivot[0], pivot[1]), missing));
-                if (field == "strongSlashFrames") data.FindProperty("strongSlashFps").floatValue = JsonUtility.FromJson<LoopManifest>(text).fps;
-            }
+            foreach (var (name, destination, field) in StrongStrikeEffects) ImportStrongStrikeEffect(data, name, destination, field);
             data.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
-            Debug.Log("Strong strike crescent and charge gather imported into PlayerVfx; strike rules unchanged.");
+            Debug.Log("Strong strike crescents and charge gather imported into PlayerVfx; strike rules unchanged.");
+        }
+
+        // One of StrongStrikeEffects into the profile (not applied or saved: the caller does that).
+        public static void ImportStrongStrikeEffect(SerializedObject data, string name, string destination, string field)
+        {
+            string id = "custom/" + name, missing = $"Generate {name} with Tools/PixelFx first.";
+            string manifest = $"Library/PixelFxPipeline/output/{id}/manifest.json";
+            if (!File.Exists(manifest)) throw new InvalidOperationException(missing);
+            string text = File.ReadAllText(manifest);
+            var pivot = JsonUtility.FromJson<Manifest>(text).unityPivot;
+            // A shorter render must not leave stale frames behind (they would sort into the array).
+            if (Directory.Exists(destination))
+                foreach (string old in Directory.GetFiles(destination, "*.png")) AssetDatabase.DeleteAsset(old.Replace('\\', '/'));
+            Assign(data.FindProperty(field), ImportFrames(id, destination, 48, new Vector2(pivot[0], pivot[1]), missing));
+            if (field == "strongSlashFrames") data.FindProperty("strongSlashFps").floatValue = JsonUtility.FromJson<LoopManifest>(text).fps;
         }
 
         // The ground combo's three swings (2026-12-02): the strong crescent's drawing at half its size for the first and

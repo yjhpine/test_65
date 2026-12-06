@@ -103,23 +103,50 @@ namespace ActionPlatformer.Player
             else if (jumpPhase == JumpPhase.HeldFall) jumpPhase = JumpPhase.None;
         }
 
-        // Any velocity set from outside starts a plain (non-jump) motion from that exact speed.
+        // Any velocity set from outside starts a plain (non-jump) motion from that exact speed. It ends a ride too.
         private void EndJump()
         {
             jumpPhase = JumpPhase.None;
             pendingDrop = 0f;
+            IsCarried = false;
         }
+
+        // Riding an enemy's parabola (2026-12-06 강타 공중전): its velocity at the start of this physics step and its
+        // gravity, up and down alike, with no jump phases; she keeps her sideways speed (no air braking), and the stick does
+        // not move her (12-06, user: 공중에서 대상 글리치 후 따라갈 때 이동 막자).
+        // The ride counts as this step's motion (she moves at the step's mean speed now), so call it in place of a
+        // Simulate for this step. Landing, a jump, any velocity or position set from outside, a hover, a hang, a push
+        // (SimulateRecoil) and EndCarry end it.
+        public bool IsCarried { get; private set; }
+        private float carryGravity;
+
+        public void BeginCarry(Vector2 velocity, float gravity)
+        {
+            if (!(gravity > 0f) || float.IsInfinity(gravity) || !float.IsFinite(velocity.x) || !float.IsFinite(velocity.y)) return;
+            EndJump();
+            IsGrounded = false;
+            float half = gravity * Time.fixedDeltaTime * .5f;
+            body.linearVelocity = new Vector2(velocity.x, velocity.y - half);
+            pendingDrop = half;
+            carryGravity = gravity;
+            IsCarried = true;
+        }
+
+        public void EndCarry() => IsCarried = false;
 
         public void Simulate(float horizontal, bool jumpHeld, float deltaTime)
         {
             if (IsHeld) return;
-            Step(MovementMath.HorizontalSpeed(Velocity.x, horizontal, IsGrounded, tuning, deltaTime), jumpHeld, deltaTime);
+            float speed = IsCarried ? Velocity.x
+                : MovementMath.HorizontalSpeed(Velocity.x, horizontal, IsGrounded, tuning, deltaTime);
+            Step(speed, jumpHeld, deltaTime);
         }
 
         // Attack recoil: the given horizontal speed replaces locomotion for this step; gravity and grounding are unchanged.
         public void SimulateRecoil(float horizontalVelocity, bool jumpHeld, float deltaTime)
         {
             if (IsHeld) return;
+            IsCarried = false;
             Step(horizontalVelocity, jumpHeld, deltaTime);
         }
 
@@ -130,10 +157,11 @@ namespace ActionPlatformer.Player
             else
             {
                 float speed = Velocity.y - pendingDrop;
-                float half = Gravity(speed, jumpHeld) * deltaTime * 0.5f;
+                float half = (IsCarried ? carryGravity : Gravity(speed, jumpHeld)) * deltaTime * 0.5f;
                 velocity.y = speed - half;
                 pendingDrop = half;
-                if (velocity.y < -tuning.MaxFallSpeed) { velocity.y = -tuning.MaxFallSpeed; pendingDrop = 0f; }
+                // A ride keeps the enemy's arc exactly, with no fall-speed cap.
+                if (!IsCarried && velocity.y < -tuning.MaxFallSpeed) { velocity.y = -tuning.MaxFallSpeed; pendingDrop = 0f; }
             }
             body.linearVelocity = velocity;
         }

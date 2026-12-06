@@ -25,14 +25,15 @@ namespace ActionPlatformer.Player
         private readonly MaterialPropertyBlock palette = new MaterialPropertyBlock();
         // The charged strike's long crescent (2026-11-30): started where she stood when the windup ended, facing as she
         // faced, then played on game time (frozen by hit stop) to its end, past the attack's own recovery.
-        private readonly Sprite[] strongFrames;
+        // Aimed up it draws its own rising crescent the same way (2026-12-06, user: 위쪽 강타 검기 vfx를 어울리게 새로 만들어봐).
+        private readonly Sprite[] strongFrames, strongUpFrames;
         private readonly float strongFps;
         private readonly SpriteRenderer strongSlash;
         private uint strongVersion;
         private bool strongPlaying, strongFlip;
         private float strongAge;
         private Vector2 strongOrigin;
-        private bool StrongAuthored => HasFrames(strongFrames);
+        private Sprite[] strongPlayingFrames;
         // The ground combo's swings (2026-12-02): the strong crescent's drawing at half size (the finisher's spin: a ring),
         // started the same way (where she stood when the windup ended, facing as she faced) and left to play out there.
         // Two renderers, so a quick next swing does not cut the last one short.
@@ -73,6 +74,7 @@ namespace ActionPlatformer.Player
                 transferStarted[i] = double.NegativeInfinity;
             }
             strongFrames = profile?.StrongSlashFrames;
+            strongUpFrames = profile?.StrongUpSlashFrames;
             strongFps = Mathf.Max(1f, profile != null ? profile.StrongSlashFps : 60f);
             strongSlash = Create("Strong slash", source, effectMaterial);
             strongSlash.GetPropertyBlock(block); block.SetColor("_PrimaryColor", Color.white); block.SetColor("_AccentColor", Color.white);
@@ -117,17 +119,26 @@ namespace ActionPlatformer.Player
             var phase = actions.AttackPhase;
             // Every slash traces the sword trail drawn into its sprite (user decision 2026-11-30): the old rotated arcs of
             // lift, emergence and slam are gone. Without traced frames the side and air combos fall back to the older art.
-            // The strong strike plays the first ground/air swing (the lift when aimed up), so it traces that swing's
-            // finisher arc.
+            // The strong strike draws its own long crescent; aimed up, or down in the air, it plays the lift's or the first
+            // air swing's pose and draws that swing's crescent instead (2026-12-06, user: 강타 방향에 따른 애니메이션 전환,
+            // 검기도 같이 바꾸기; its hit area stays its own).
+            // Aimed up it draws its own rising crescent (same day, user: 위쪽 강타 검기 vfx를 어울리게 새로 만들어봐); without
+            // that art, the lift's arch.
             bool strong = attack.Kind == PlayerAttack.Strong;
-            RenderStrong(actions, strong && (phase == PlayerAttackPhase.Active || phase == PlayerAttackPhase.Recovery));
+            var strongSwing = strong ? StrongAim.SwingFor(actions.StrongDirection, attack.Airborne) : StrongSwing.Level;
+            var strongCrescent = !strong ? null : strongSwing == StrongSwing.Level ? strongFrames
+                : strongSwing == StrongSwing.Rising && HasFrames(strongUpFrames) ? strongUpFrames : null;
+            bool ownStrong = HasFrames(strongCrescent);
+            RenderStrong(actions, strongCrescent, ownStrong && (phase == PlayerAttackPhase.Active || phase == PlayerAttackPhase.Recovery));
             // Every sword swing draws its crescent (12-02): the ground combo (the finisher's spin a ring), the air swings, the
             // lift, the emergence and the slam's landing. The strong strike has its own above.
-            var arcSwingFrames = strong ? null : profile?.AttackArcFrames(attack.Kind, variant);
+            var arcSwingFrames = ownStrong || (strong && strongSwing == StrongSwing.Level) ? null
+                : strong ? profile?.AttackArcFrames(strongSwing == StrongSwing.Rising ? PlayerAttack.Lift : PlayerAttack.Air, 0)
+                : profile?.AttackArcFrames(attack.Kind, variant);
             bool arcSwing = HasFrames(arcSwingFrames);
             RenderArcs(actions, arcSwing && (phase == PlayerAttackPhase.Active || phase == PlayerAttackPhase.Recovery) ? arcSwingFrames : null);
-            var trailKind = !strong ? attack.Kind : actions.StrongDirection.y > .7f ? PlayerAttack.Lift
-                : attack.Airborne ? PlayerAttack.Air : PlayerAttack.Side;
+            var trailKind = !strong ? attack.Kind : strongSwing == StrongSwing.Rising ? PlayerAttack.Lift
+                : strongSwing == StrongSwing.Falling || attack.Airborne ? PlayerAttack.Air : PlayerAttack.Side;
             int trailVariant = strong ? 0 : variant;
             bool combo = trailKind == PlayerAttack.Side || trailKind == PlayerAttack.Air;
             // Picked like the sprite (combos by the alternating swing), so the arc lies on the crescent the sprite draws.
@@ -143,7 +154,7 @@ namespace ActionPlatformer.Player
             // With its own crescent the strong strike draws nothing here, nor does any swing that draws its crescent above
             // (2026-12-02); the traced trails are left for a profile without crescents.
             bool ownSlash = arcSwing || (attack.Kind == PlayerAttack.Side && variant == PlayerAttackAlternation.OwnSlash);
-            slash.enabled = !actions.IsUnderground && HasFrames(frames) && swinging && !(strong && StrongAuthored) && !ownSlash;
+            slash.enabled = !actions.IsUnderground && HasFrames(frames) && swinging && !ownStrong && !ownSlash;
             if (slash.enabled)
             {
                 float progress = traced
@@ -184,25 +195,26 @@ namespace ActionPlatformer.Player
             }
         }
 
-        // A new strike (by its attack version) restarts the crescent; a running one plays on whatever she does next.
-        private void RenderStrong(IPlayerActionState actions, bool swinging)
+        // A new strike (by its attack version) restarts the crescent (frames: the level or the rising one); a running one
+        // plays on whatever she does next.
+        private void RenderStrong(IPlayerActionState actions, Sprite[] frames, bool swinging)
         {
-            if (!StrongAuthored) { strongSlash.enabled = false; return; }
             var attack = actions.AttackPresentation;
-            if (swinging && attack.Version != strongVersion)
+            if (swinging && HasFrames(frames) && attack.Version != strongVersion)
             {
                 strongVersion = attack.Version;
                 strongPlaying = true;
+                strongPlayingFrames = frames;
                 strongAge = 0f;
                 strongOrigin = owner.position;
                 strongFlip = actions.Facing < 0f;
             }
             else if (strongPlaying) strongAge += Time.deltaTime;
             int frame = Mathf.FloorToInt(strongAge * strongFps);
-            if (strongPlaying && frame >= strongFrames.Length) strongPlaying = false;
+            if (strongPlaying && frame >= strongPlayingFrames.Length) strongPlaying = false;
             strongSlash.enabled = strongPlaying;
             if (!strongPlaying) return;
-            strongSlash.sprite = strongFrames[frame];
+            strongSlash.sprite = strongPlayingFrames[frame];
             strongSlash.flipX = strongFlip;
             PlaceNative(strongSlash, strongOrigin);
         }

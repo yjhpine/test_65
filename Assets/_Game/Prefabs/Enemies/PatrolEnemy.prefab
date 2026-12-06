@@ -161,6 +161,7 @@ GameObject:
   - component: {fileID: 5539286723753985017}
   - component: {fileID: 6693532166446117632}
   - component: {fileID: 7589714538130753928}
+  - component: {fileID: 7071686396892711525}
   m_Layer: 2
   m_Name: PatrolEnemy
   m_TagString: Untagged
@@ -322,3 +323,17 @@ MonoBehaviour:
   obstacleMask:
     serializedVersion: 2
     m_Bits: 1
+--- !u!114 &7071686396892711525
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8077634514357657763}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa2eb4d78c99f914082a999dd5050d9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Units.Features.LaunchTilt
+  visual: {fileID: 1194609365308368899}
+  body: {fileID: 545878313666318008}

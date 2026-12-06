@@ -158,6 +158,19 @@ namespace ActionPlatformer.Tests
             Assert.That(block.GetFloat("_OutlineSplit"), Is.EqualTo(0f));
         }
 
+        // 2026-12-06 (user: 화살표 그냥 없애봐): the gold aim arrow restored after the spec audit was taken out again; a
+        // ready charge shows the glitch outline only, nothing drawn toward where the strike throws.
+        [UnityTest] public IEnumerator TheReadyChargeDrawsNoAimArrow()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            state.ChargePresentation = new ChargePresentation { Active = true, Ready = true, Progress = 1f, Gather = 1f,
+                Direction = new Vector2(.866f, .5f) };
+            yield return RenderFrame();
+            foreach (var renderer in visual.GetComponentsInChildren<SpriteRenderer>(true))
+                Assert.That(renderer.name, Does.Not.StartWith("Charge arrow"), "no aim arrow on a ready charge");
+        }
+
         // 2026-12-03 (user: 잡고 던지기할 때 기존에 주황색 vfx 제거): holding and throwing an enemy draw no gold aim
         // arrow any more; nothing is drawn toward where a click throws.
         [UnityTest] public IEnumerator HoldingAndThrowingDrawNoAimArrow()
@@ -735,28 +748,95 @@ namespace ActionPlatformer.Tests
             Assert.That(InAnimation(visual, "BackJog"), Is.False, "not in the air");
         }
 
-        // 2026-11-30 (user): the charged strike has its own pose, whichever way it throws and on the ground or in the air:
-        // the windup frame, then the end pose held through the hit and recovery.
-        [UnityTest] public IEnumerator StrongAttackPlaysTheStrikePoseWhicheverWayItThrows()
+        // 2026-11-30 (user): the charged strike has its own pose: the windup frame, then the end pose held through the hit
+        // and recovery. 2026-12-06 (user: 강타 방향에 따른 애니메이션 전환): aimed 25° or more up it borrows the lift's rising
+        // cut, aimed 25° or more down in the air the first air swing's downward cut (down on the ground keeps its own), and
+        // ends like the swing it borrowed.
+        [UnityTest] public IEnumerator TheStrongStrikePoseFollowsItsAim()
         {
             var state = new State(); var visual = Visual(state);
             yield return RenderFrame();
-            foreach (var direction in new[] { Vector2.right, Vector2.up })
-            foreach (bool airborne in new[] { false, true })
+            var down = new Vector2(1f, -1f).normalized; var up = new Vector2(1f, 1.5f).normalized;
+            foreach (var (direction, airborne, pose, windup, hit) in new[] {
+                (Vector2.right, false, "Strike", "hero_strike_01", "hero_strike_02"),
+                (Vector2.right, true, "Strike", "hero_strike_01", "hero_strike_02"),
+                (down, false, "Strike", "hero_strike_01", "hero_strike_02"),
+                (up, false, "Lift", "hero_smear_lift_01", "hero_smear_lift_04"),
+                (up, true, "Lift", "hero_smear_lift_01", "hero_smear_lift_04"),
+                (down, true, "AirAttack1", "hero_smear_air1_01", "hero_smear_air1_04") })
             {
+                string because = $" ({direction}, {(airborne ? "air" : "ground")})";
                 state.StrongDirection = direction;
                 Attack(state, PlayerAttack.Strong, 1, airborne, PlayerAttackPhase.Windup, .5f);
                 yield return RenderFrame();
-                AssertFrame(visual, "Strike", "hero_strike_01");
+                Assert.That(InAnimation(visual, pose), Is.True, pose + " windup" + because);
+                Assert.That(visual.GetComponent<SpriteRenderer>().sprite.name, Is.EqualTo(windup), "windup" + because);
                 Attack(state, PlayerAttack.Strong, 1, airborne, PlayerAttackPhase.Active, .5f);
                 yield return RenderFrame();
-                AssertFrame(visual, "Strike", "hero_strike_02");
+                Assert.That(visual.GetComponent<SpriteRenderer>().sprite.name, Is.EqualTo(hit), "hit" + because);
                 Attack(state, PlayerAttack.Strong, 1, airborne, PlayerAttackPhase.Recovery, .9f);
                 yield return RenderFrame();
-                AssertFrame(visual, "Strike", "hero_strike_02");
+                Assert.That(InAnimation(visual, pose), Is.True, pose + " recovery" + because);
                 Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Ready);
                 yield return RenderFrame();
             }
+            // Ending standing on the ground, each returns like the swing it borrowed.
+            foreach (var (direction, airborne, settle) in new[] {
+                (Vector2.right, false, "ReturnStrike"), (up, false, "ReturnLift"), (down, true, "ReturnAir1") })
+            {
+                yield return new WaitForSeconds(.4f);
+                state.StrongDirection = direction;
+                Attack(state, PlayerAttack.Strong, 1, airborne, PlayerAttackPhase.Windup, .5f);
+                Attack(state, PlayerAttack.Strong, 1, airborne, PlayerAttackPhase.Recovery, .9f);
+                yield return RenderFrame();
+                state.IsGrounded = true; state.AttackPhase = PlayerAttackPhase.Ready;
+                yield return null;
+                Assert.That(InAnimation(visual, settle), Is.True, settle + " after a strike " + direction);
+            }
+        }
+
+        // 2026-12-06 강타 공중전 (Task 8): until her own charging pose is drawn, a showing charge holds the strike's windup
+        // frame, standing or in the air, building or full. A swing still running keeps its own pose and running on the
+        // ground keeps the run; when the charge goes, so does the pose.
+        [UnityTest] public IEnumerator ChargingShowsTheStrikeWindup()
+        {
+            var state = new State(); var visual = Visual(state);
+            yield return RenderFrame();
+            state.ChargePresentation = new ChargePresentation { Active = true, Progress = .4f, Gather = .3f, Direction = Vector2.right };
+            yield return RenderFrame();
+            AssertFrame(visual, "Strike", "hero_strike_01");
+            state.ChargePresentation = new ChargePresentation { Active = true, Ready = true, Progress = 1f, Gather = 1f, Direction = Vector2.right };
+            yield return RenderFrame();
+            AssertFrame(visual, "Strike", "hero_strike_01");
+            state.IsGrounded = false;
+            yield return RenderFrame();
+            AssertFrame(visual, "Strike", "hero_strike_01");
+            Attack(state, PlayerAttack.Air, 1, true, PlayerAttackPhase.Recovery, .5f);
+            yield return RenderFrame();
+            Assert.That(InAnimation(visual, "AirAttack1"), Is.True, "the swing still running keeps its pose");
+            Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Ready);
+            state.Velocity = new Vector2(5f, 0f);
+            yield return RenderFrame();
+            Assert.That(InAnimation(visual, "Strike"), Is.False, "running on the ground keeps the run");
+            state.Velocity = Vector2.zero;
+            yield return RenderFrame();
+            AssertFrame(visual, "Strike", "hero_strike_01");
+            state.ChargePresentation = default;
+            yield return RenderFrame();
+            Assert.That(InAnimation(visual, "Strike"), Is.False, "the charge over, the pose goes");
+            // 12-06 (강타 방향에 따른 애니메이션 전환): the windup of the swing the aim will borrow.
+            state.ChargePresentation = new ChargePresentation { Active = true, Ready = true, Progress = 1f, Gather = 1f,
+                Direction = new Vector2(1f, 1.5f).normalized };
+            yield return RenderFrame();
+            AssertFrame(visual, "Lift", "hero_smear_lift_01");
+            state.IsGrounded = false;
+            state.ChargePresentation = new ChargePresentation { Active = true, Ready = true, Progress = 1f, Gather = 1f,
+                Direction = new Vector2(1f, -1f).normalized };
+            yield return RenderFrame();
+            AssertFrame(visual, "AirAttack1", "hero_smear_air1_01");
+            state.IsGrounded = true;
+            yield return RenderFrame();
+            AssertFrame(visual, "Strike", "hero_strike_01");
         }
 
         // 2026-11-30: hanging on a wall (still / sliding down / sprinting up) and on a ceiling (still / crawling) has its
@@ -884,6 +964,53 @@ namespace ActionPlatformer.Tests
             yield return new WaitForSeconds(frames.Length / Profile.StrongSlashFps + .1f);
             yield return RenderFrame();
             Assert.That(strong.enabled, Is.False, "gone after its frames");
+        }
+
+        // 2026-12-06 (user: 강타 방향에 따른 애니메이션 전환, 검기도 같이): aimed down in the air the strike borrows the first
+        // air swing's pose and draws that swing's crescent. Aimed up it borrows the lift's pose but draws its own rising
+        // crescent (user, same day: 위쪽 강타 검기 vfx를 어울리게 새로 만들어봐), like the level one: on the strike's renderer,
+        // where she stood, facing as she faced, not the lift's arch. (Its hit area stays the strike's own.)
+        [UnityTest] public IEnumerator AStrikeAimedUpOrDownDrawsTheCrescentOfItsCut()
+        {
+            var state = new State(); var visual = Visual(state, new Vector3(3f, 0f, 0f));
+            yield return RenderFrame();
+            var strong = visual.EffectsRoot.Find("Strong slash").GetComponent<SpriteRenderer>();
+            var slash = visual.EffectsRoot.Find("Basic attack slash").GetComponent<SpriteRenderer>();
+            var arcs = new[] { visual.EffectsRoot.Find("Ground arc 0").GetComponent<SpriteRenderer>(),
+                visual.EffectsRoot.Find("Ground arc 1").GetComponent<SpriteRenderer>() };
+            SpriteRenderer Drawing(string swing) => System.Array.Find(arcs, a => a.enabled && a.sprite.name.StartsWith("hero-slash-" + swing + "-arc-"));
+            void Strike(Vector2 direction, bool airborne, PlayerAttackPhase phase, float progress)
+            {
+                state.StrongDirection = direction;
+                Attack(state, PlayerAttack.Strong, 1, airborne, phase, progress);
+            }
+            // Aimed up, facing left: the rising crescent, mirrored, where she struck.
+            var up = new Vector2(-1f, 1.5f).normalized;
+            state.Facing = -1f;
+            Strike(up, false, PlayerAttackPhase.Windup, .5f);
+            yield return RenderFrame();
+            Strike(up, false, PlayerAttackPhase.Active, .3f);
+            yield return RenderFrame();
+            Assert.That(strong.enabled, Is.True, "the strike draws its own crescent aimed up");
+            CollectionAssert.Contains(Profile.StrongUpSlashFrames, strong.sprite, "the rising one");
+            Assert.That(strong.flipX, Is.True, "faces the way she struck");
+            Assert.That(Vector2.Distance(strong.transform.position, visual.transform.position), Is.LessThan(.001f), "on her pivot");
+            Assert.That(Drawing("lift"), Is.Null, "not the lift's arch");
+            Assert.That(slash.enabled, Is.False, "nor a trail");
+            Attack(state, PlayerAttack.Side, 1, false, PlayerAttackPhase.Ready);
+            yield return new WaitForSeconds(Profile.StrongUpSlashFrames.Length / Profile.StrongSlashFps + .1f);
+            yield return RenderFrame();
+            Assert.That(strong.enabled, Is.False, "played out");
+            // Aimed down in the air: the first air swing's crescent.
+            var down = new Vector2(1f, -1f).normalized;
+            state.Facing = 1f;
+            Strike(down, true, PlayerAttackPhase.Windup, .5f);
+            yield return RenderFrame();
+            Strike(down, true, PlayerAttackPhase.Active, .3f);
+            yield return RenderFrame();
+            Assert.That(Drawing("ground1"), Is.Not.Null, "the first air swing's crescent");
+            Assert.That(strong.enabled, Is.False, "not the strike's own");
+            Assert.That(slash.enabled, Is.False, "nor a trail");
         }
 
         // 2026-12-02 (animation session, user: 강타처럼, 절반 크기): the ground combo's first and second swings draw their

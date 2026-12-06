@@ -72,10 +72,15 @@ namespace ActionPlatformer.Player
         public bool IsWallKicking => wallJumpQueued || wallKickRemaining > 0f;
         // Set while the world is stopped (pause, not a hit stop): a button let go meanwhile ends the charge.
         private bool chargeSuspended;
+        // The charge's clock: real time, so a hit stop never changes what a press becomes, but stopped while the game
+        // is paused (2026-12-06 강타 공중전 기획서: 입력은 실제 시간으로 받는다).
+        private double chargeClock;
+        public double ChargeClock => chargeClock;
         // A charged release waits for the first step that allows a new attack.
         private bool strongBuffered;
         private Vector2 strongAim;
         private Vector2 chargeAim;
+        private bool chargeShowing;
         private uint strongCount;
         private readonly System.Collections.Generic.List<UnitHealth> struckByStrong = new System.Collections.Generic.List<UnitHealth>(8);
         private GlitchRequest glitchRequest;
@@ -83,6 +88,25 @@ namespace ActionPlatformer.Player
         // with the target and direction aimed at the press, and runs once the attack allows repositioning.
         private bool bufferedGlitch;
         private GlitchRequest bufferedGlitchRequest;
+        // The chase after a strong strike (2026-12-06): which requests are chases, and one waiting for the struck enemy
+        // to leave the floor (kept across steps until it runs or is dropped).
+        private bool glitchIsPursuit, bufferedGlitchIsPursuit, waitingPursuit;
+        // A Shift pressed with the strong strike's release or in its windup (12-06 spec audit): kept with where the cursor
+        // and the keys were, its target chosen once the strike has struck or missed.
+        private bool bufferedGlitchAwaitsStrike;
+        private Vector2 awaitCursor, awaitMove;
+        // The enemy she has just glitched to, until her next swing or glitch (12-06 spec audit: lab.js clears its arrival
+        // when a swing starts or she is hurt): the one her air charge holds with her.
+        private UnitHealth arrivalTarget;
+        private uint arrivalAttack, arrivalGlitch;
+        private GlitchRequest waitingPursuitRequest;
+        // The air charge (2026-12-06): the enemy held still with her while a ready charge holds her height, and whether
+        // the coming strike is the forward return (the cursor left where it was since she arrived beside a chased flight).
+        private ILaunchable heldPartner;
+        private bool strongReturn;
+        // The flight she rides (BeginRide) and whose enemy it is: the ride ends with it.
+        private ILaunchable rideFlight;
+        private UnitHealth rideTarget;
         private UnitHealth health;
         private uint observedDamage;
         private float facing = 1f;
@@ -146,7 +170,7 @@ namespace ActionPlatformer.Player
                 if (owner == null) return;
                 owner.controlLocks--;
                 owner.ClearJumpState();
-                owner.pendingGlitch = owner.pendingAttack = owner.pendingCancel = owner.bufferedGlitch = owner.pendingGrab = false;
+                owner.pendingGlitch = owner.pendingAttack = owner.pendingCancel = owner.bufferedGlitch = owner.waitingPursuit = owner.pendingGrab = false;
                 owner.pendingThrow = owner.pendingSurface = owner.pendingDrop = owner.pendingWallJump = false;
                 owner = null;
             }
@@ -159,6 +183,7 @@ namespace ActionPlatformer.Player
         public PlayerGlitch Glitch { get; private set; }
         public PlayerShield Shield { get; private set; }
         public PlayerCharge Charge { get; private set; }
+        public PlayerPursuit Pursuit { get; private set; }
         public PlayerGrab Grab { get; private set; }
         private bool IsHoldingEnemy => Grab != null && Grab.IsHolding;
         public PlayerCling Cling { get; private set; }
@@ -244,6 +269,8 @@ namespace ActionPlatformer.Player
                 chargeSuspended = true;
                 return;
             }
+            // Capped like game time (maximumDeltaTime), so one long frame never fires the strike by itself.
+            chargeClock += Mathf.Min(Time.unscaledDeltaTime, Time.maximumDeltaTime);
             if (chargeSuspended && !command.AttackHeld) Charge.Cancel();
             chargeSuspended = false;
             if (IsControlLocked || IsUnderground)
@@ -251,35 +278,61 @@ namespace ActionPlatformer.Player
                 Charge.Cancel();
                 return;
             }
-            double now = Time.timeAsDouble;
-            if (command.AttackPressed) Charge.Press(now);
+            double now = chargeClock;
+            if (command.AttackPressed)
+            {
+                Charge.Press(now);
+                // A tap pressed over an enemy keeps the slam it would be (12-06 spec audit).
+                Combat?.NoteSlamPress(facing, Motor.IsGrounded);
+            }
             Charge.Hold(command.AttackHeld, now);
-            if (Charge.IsCharging(now)) chargeAim = AimDirection(command);
+            // 2026-12-06 강타 공중전 기획서: when the charge shows she turns to the cursor's side, as every attack does at its
+            // start; the aim stays within the limit of the horizon ahead of her, and behind her keeps the last angle.
+            bool showing = Charge.IsCharging(now, !Motor.IsGrounded);
+            if (showing && !chargeShowing) { RefreshAimFacing(); chargeAim = default; }
+            chargeShowing = showing;
+            if (showing) chargeAim = KeptReturnAim(command) ? new Vector2(facing < 0f ? -1f : 1f, 0f) : StrongAimFor(command);
             switch (Charge.ConsumeRelease())
             {
                 // A short press is the slash, started (or kept as the follow-up) when it is let go.
                 case ChargeRelease.Slash:
-                    if (!pendingAttack && Combat != null) { pendingAttack = true; Combat.BufferAttack(now); }
+                    if (!pendingAttack && Combat != null) { pendingAttack = true; Combat.BufferAttack(Time.timeAsDouble); }
                     break;
                 case ChargeRelease.Strong:
                     strongBuffered = true;
-                    strongAim = AimDirection(command);
+                    strongReturn = KeptReturnAim(command);
+                    strongAim = strongReturn ? new Vector2(facing < 0f ? -1f : 1f, 0f) : StrongAimFor(command);
                     break;
             }
+        }
+
+        // Riding beside a chased flight in the air while it still flies its parabola (12-06 spec audit, lab.js), a cursor
+        // left where it was when she arrived (within ReaimPixels) or no cursor at all keeps the strike straight ahead: the
+        // return.
+        private bool KeptReturnAim(PlayerCommand command)
+        {
+            if (Pursuit == null || Motor == null || Motor.IsGrounded) return false;
+            if (!Pursuit.RidesBeside || !PlayerPursuit.OnArc(Pursuit.RidePartner)) return false;
+            if (!command.HasAim) return true;
+            return Pursuit.KeptRideAim(command.AimScreenPosition, ReaimPixels);
         }
 
         public ChargePresentation ChargePresentation
         {
             get
             {
-                double now = Time.timeAsDouble;
-                if (Charge == null || !Charge.IsCharging(now)) return default;
+                double now = chargeClock;
+                bool airborne = Motor != null && !Motor.IsGrounded;
+                if (Charge == null || !Charge.IsCharging(now, airborne)) return default;
                 return new ChargePresentation { Active = true, Ready = Charge.IsReady(now), Progress = Charge.Progress(now),
-                    Direction = chargeAim, Gather = Charge.Gather(now) };
+                    Direction = chargeAim, Gather = Charge.Gather(now, airborne) };
             }
         }
 
         public Vector2 StrongDirection => Combat != null ? Combat.StrongDirection : default;
+
+        private Vector2 StrongAimFor(PlayerCommand command) => StrongAim.Clamp(
+            TryAimDirection(command, out Vector2 aim) ? aim : Vector2.zero, facing, strongTuning.AimLimit, chargeAim);
 
         public HoldPresentation HoldPresentation => new HoldPresentation
         {
@@ -344,7 +397,7 @@ namespace ActionPlatformer.Player
             Charge?.Cancel();
             strongBuffered = false;
             Combat?.ClearBufferedAttack();
-            pendingAttack = pendingGlitch = bufferedGlitch = false;
+            pendingAttack = pendingGlitch = bufferedGlitch = waitingPursuit = false;
         }
 
         // A held enemy goes along to a floor, wall or ceiling near the cursor. True when the player moved.
@@ -357,6 +410,7 @@ namespace ActionPlatformer.Player
             // Active domains are checked at the start (no movement) and at the arrival, as for enemy glitches.
             if (GlitchHazards.Count > 0 && GlitchHazards.Contains(BodyCenter)) { DieInGlitchHazard(); return false; }
             if (!Glitch.TryExecuteSurface(surfaceCursor, grabTuning.SurfaceAimRadius, StandingGroup, now, out var aim)) return false;
+            Pursuit?.ForgetRide();
             Cling.End();
             pendingDrop = pendingWallJump = false;   // a Space pressed for the old hang does not act on the new one
             lockOnTarget = null;
@@ -455,26 +509,123 @@ namespace ActionPlatformer.Player
         private void PerformStrongStrike(Vector2 direction)
         {
             unchecked { strongCount++; }
-            float speed = strongTuning.LaunchSpeed;
-            // Unless aimed down, a little lift so ground enemies fly.
-            var velocity = new Vector2(direction.x * speed,
-                direction.y > -.3f ? Mathf.Max(direction.y * speed, strongTuning.LaunchLift) : direction.y * speed);
+            // 2026-12-06 강타 공중전: a level or upward strike flies them a parabola at least 35° up under its own gravity;
+            // aimed down, the straight launch as before (a little lift unless steeply down).
+            Vector2 velocity;
+            float gravity = 0f, flight = strongTuning.LaunchMaxDuration;
+            if (StrongAim.TryArc(direction, Combat.Facing, strongTuning.ArcSpeed, strongTuning.ArcMinAngle, out var arc))
+            {
+                velocity = arc;
+                gravity = strongTuning.ArcGravity;
+                flight = strongTuning.ArcMaxDuration;
+            }
+            else
+            {
+                float speed = strongTuning.LaunchSpeed;
+                velocity = new Vector2(direction.x * speed,
+                    direction.y > -.3f ? Mathf.Max(direction.y * speed, strongTuning.LaunchLift) : direction.y * speed);
+            }
+            // The return goes to the one she rides beside, when it still flies its parabola as the strike lands.
+            var returnPartner = strongReturn && Pursuit != null && Pursuit.RidesBeside && PlayerPursuit.OnArc(Pursuit.RidePartner)
+                ? Pursuit.RidePartner : null;
             // Everything the long crescent sweeps over in front (and in the radius round her, when it is not 0; 0 since 12-03).
             Vector2 center = BodyCenter;
             float side = Combat.Facing < 0f ? -1f : 1f;
-            PlayerLaunchStrike.CrescentReach? crescent = strongTuning.HasCrescent
-                ? new PlayerLaunchStrike.CrescentReach
-                {
-                    Center = center + new Vector2(strongTuning.CrescentCenter.x * side, strongTuning.CrescentCenter.y),
-                    Radii = strongTuning.CrescentRadii, From = strongTuning.CrescentFrom, To = strongTuning.CrescentTo, Facing = side
-                }
-                : (PlayerLaunchStrike.CrescentReach?)null;
+            PlayerLaunchStrike.CrescentReach? crescent = StrongCrescent(center, side);
             int hits = PlayerLaunchStrike.Execute(this, center, strongTuning.Radius, strongTuning.Damage,
-                strongTuning.TargetMask, strongTuning.ObstacleMask, _ => velocity, strongTuning.LaunchMaxDuration,
-                0x40000000u | strongCount, Combat.Facing, burstOverlaps, burstRays, PresentBurstHit, struckByStrong, crescent);
-            if (hits > 0) Feedback?.Play(new PlayerImpact(direction, PlayerImpactStrength.Heavy), Time.unscaledTimeAsDouble, false);
+                strongTuning.TargetMask, strongTuning.ObstacleMask, _ => velocity, flight,
+                0x40000000u | strongCount, Combat.Facing, burstOverlaps, burstRays, PresentBurstHit, struckByStrong, crescent, gravity);
+            if (hits > 0) Feedback?.Play(new PlayerImpact(direction, PlayerImpactStrength.Strong), Time.unscaledTimeAsDouble, false);
             // A short chase: glitches to the struck enemies ignore the distance limit.
             if (struckByStrong.Count > 0) Glitch?.ExemptRange(struckByStrong, Time.timeAsDouble + strongTuning.ChaseWindow);
+            ReleasePartner();
+            // A strike that lands ends the ride (lab.js pushEnemy).
+            if (hits > 0) Pursuit?.ForgetRide();
+            if (returnPartner != null) ReturnStraightAhead(side, returnPartner);
+            strongReturn = false;
+            BeginPursuit(center);
+        }
+
+        // The forward return (2026-12-06 강타 공중전): the enemy she rides beside, struck with the cursor left where it was,
+        // flies straight ahead of her at ReturnSpeed, rising ReturnRise at most, less near the top of the view (its margin).
+        private void ReturnStraightAhead(float side, UnitHealth target)
+        {
+            if (target == null || !struckByStrong.Contains(target) || !target.TryGetComponent<ILaunchable>(out var flight)) return;
+            var targetBody = UnitPhysics2D.Body(target);
+            if (targetBody == null) return;
+            float rise = strongTuning.ReturnRise;
+            if (aimCamera != null && aimCamera.orthographic)
+            {
+                float top = aimCamera.transform.position.y + aimCamera.orthographicSize - strongTuning.ReturnTopMargin;
+                rise = Mathf.Clamp(top - targetBody.bounds.center.y, 0f, strongTuning.ReturnRise);
+            }
+            flight.Launch(StrongAim.Return(side, strongTuning.ReturnSpeed, rise, strongTuning.ArcGravity), strongTuning.ArcMaxDuration,
+                PlayerLaunchStrike.CrushOnImpact(target, new Vector2(side, 0f), 0x40000000u | strongCount, PresentBurstHit),
+                strongTuning.ArcGravity);
+        }
+
+        // Riding the flight (2026-12-06 강타 공중전): arriving in the air beside the chased enemy, or on top of any enemy
+        // flying a parabola, she takes on its velocity and gravity once; from then each flies on its own. Below it, or
+        // standing, she does not.
+        private void BeginRide(GlitchRequest request, bool chase)
+        {
+            if (IsUnderground || request.Target == null || !request.Target.TryGetComponent<ILaunchable>(out var flight) ||
+                !flight.IsLaunched || flight.LaunchGravity <= 0f) return;
+            bool beside = request.Direction == GlitchDirection.Left || request.Direction == GlitchDirection.Right;
+            if (!(chase && beside) && request.Direction != GlitchDirection.Up) return;
+            Motor.RefreshContacts();
+            if (Motor.IsGrounded) return;
+            Motor.BeginCarry(flight.LaunchVelocity, flight.LaunchGravity);
+            if (!Motor.IsCarried) return;
+            rideFlight = flight;
+            rideTarget = request.Target;
+            Pursuit?.Rode(request.Target, request.Direction, aimScreenPosition);
+        }
+
+        // The ride lasts while its partner flies its parabola (12-06 final review): once that flight is over (crushed,
+        // landed, out of time) or the partner is dead or gone, she falls on her own gravity from this step on. A partner held
+        // still by her air charge is still in flight.
+        private void KeepRideWithItsPartner()
+        {
+            if (!Motor.IsCarried) { rideFlight = null; rideTarget = null; return; }
+            bool flying = rideFlight is MonoBehaviour mover && mover != null && mover.isActiveAndEnabled &&
+                rideFlight.IsLaunched && rideFlight.LaunchGravity > 0f && UnitPhysics2D.IsAvailable(rideTarget);
+            if (flying) return;
+            Motor.EndCarry();
+            rideFlight = null;
+            rideTarget = null;
+        }
+
+        // The chase (2026-12-06 강타 공중전): of those struck and still alive, the one nearest her, one flying a parabola
+        // before one that is not (12-06 final audit: an unmoved boss nearer than a flying pig does not take the chase from
+        // it); the rest just fly.
+        private void BeginPursuit(Vector2 center)
+        {
+            if (Pursuit == null) return;
+            UnitHealth nearest = null;
+            Collider2D nearestBody = null;
+            float best = float.PositiveInfinity;
+            bool bestOnArc = false;
+            for (int i = 0; i < struckByStrong.Count; i++)
+            {
+                var struckBody = UnitPhysics2D.Body(struckByStrong[i]);
+                if (struckBody == null) continue;
+                bool onArc = PlayerPursuit.OnArc(struckByStrong[i]);
+                float distance = ((Vector2)struckBody.bounds.center - center).sqrMagnitude;
+                if (bestOnArc && !onArc) continue;
+                if (onArc == bestOnArc && distance >= best) continue;
+                best = distance;
+                bestOnArc = onArc;
+                nearest = struckByStrong[i];
+                nearestBody = struckBody;
+            }
+            if (nearest == null) { Pursuit.Clear(); return; }
+            // How high its parabola rises (none for the straight launch).
+            float apex = 0f;
+            if (nearest.TryGetComponent<ILaunchable>(out var flight) && flight.IsLaunched && flight.LaunchGravity > 0f)
+                apex = Mathf.Max(0f, flight.LaunchVelocity.y) * Mathf.Max(0f, flight.LaunchVelocity.y) / (2f * flight.LaunchGravity);
+            Pursuit.Begin(nearest, nearestBody.bounds.min.y, apex, Time.timeAsDouble + strongTuning.ChaseWindow, hasAim,
+                aimScreenPosition);
         }
 
         private void StepShield(double now)
@@ -549,6 +700,7 @@ namespace ActionPlatformer.Player
             {
                 if (!strongTuning.TryValidate()) { Debug.LogError("The strong strike needs valid tuning.", this); return false; }
                 Charge = new PlayerCharge(strongTuning);
+                Pursuit = new PlayerPursuit(strongTuning.LiftOffClearance);
             }
             if (combatTuning != null) Feedback = new PlayerImpactFeedback(combatTuning, aimCamera, damageScreenMaterial);
             if (health != null) health.DamageApplied += OnDamageApplied;
@@ -670,12 +822,28 @@ namespace ActionPlatformer.Player
                 if ((command.HasAim || command.GlitchPressed) && Glitch != null && aimCamera != null && !IsHoldingEnemy &&
                     TryCursor(command, out Vector2 cursor))
                 {
-                    var selection = pendingGlitch ? glitchRequest : Glitch.Select(cursor);
+                    bool pursuing = pendingGlitch && glitchIsPursuit, chasing = false;
+                    var selection = pendingGlitch ? glitchRequest :
+                        ChooseGlitch(cursor, command.HasAim, command.AimScreenPosition, command.Move, out pursuing, out chasing);
+                    // A Shift pressed with the strong strike's release or in its windup waits for the strike (12-06 spec
+                    // audit: "강타 명중과 동시에 Shift"): struck, it is the chase; missed, the cursor's target; after the strike
+                    // either way.
+                    bool awaitStrike = command.GlitchPressed && !pendingGlitch && StrongStrikeComing(command) &&
+                        combatTuning != null && combatTuning.AttackBufferTime > 0f && health.DamageVersion == observedDamage;
+                    if (awaitStrike)
+                    {
+                        bufferedGlitch = bufferedGlitchAwaitsStrike = true;
+                        bufferedGlitchIsPursuit = waitingPursuit = false;
+                        bufferedGlitchRequest = selection;
+                        awaitCursor = cursor;
+                        awaitMove = command.Move;
+                    }
                     // Enemies win where they are aimed at (their arrival zone). Elsewhere a terrain face of the
                     // standing colour near the cursor is the target when it is usable, or when the aim-assisted
-                    // enemy is missing or unusable too; otherwise the enemy.
+                    // enemy is missing or unusable too; otherwise the enemy. Never while a chase is on.
                     bool terrain = false;
-                    if (!pendingGlitch && (selection.Target == null || !Glitch.InArrivalZone(selection.Target, cursor)))
+                    if (!pendingGlitch && !pursuing && !chasing && !awaitStrike &&
+                        (selection.Target == null || !Glitch.InArrivalZone(selection.Target, cursor)))
                     {
                         var surface = RawSurfacePreview(cursor);
                         terrain = surface.Visible && (surface.CanExecute || selection.Target == null ||
@@ -685,23 +853,27 @@ namespace ActionPlatformer.Player
                     if (!terrain)
                     {
                         var preview = Glitch.Preview(selection, Time.timeAsDouble);
-                        if (preview.CanExecute && (!CanReposition(Time.timeAsDouble) || health.DamageVersion != observedDamage))
+                        bool free = pursuing ? CanChase(Time.timeAsDouble) : CanReposition(Time.timeAsDouble);
+                        if (preview.CanExecute && (!free || health.DamageVersion != observedDamage))
                         { preview.CanExecute = false; preview.Reason = GlitchBlockReason.Busy; }
                         if (preview.Reason == GlitchBlockReason.Cooldown && IsJammed) preview.Reason = GlitchBlockReason.Jammed;
                         // Not a barrier: a usable glitch out of or into an active domain is marked lethal and still runs.
                         if (preview.CanExecute && GlitchHazards.Count > 0)
                             preview.Lethal = GlitchHazards.Contains(BodyCenter) || GlitchHazards.Contains(preview.Bounds.center);
                         GlitchPreview = preview;
-                        if (command.GlitchPressed && !pendingGlitch && CanReposition(Time.timeAsDouble))
+                        if (!awaitStrike && command.GlitchPressed && !pendingGlitch && free)
                         {
                             glitchRequest = selection;
+                            glitchIsPursuit = pursuing;
                             pendingGlitch = true;
-                            bufferedGlitch = false;
+                            bufferedGlitch = waitingPursuit = bufferedGlitchAwaitsStrike = false;
                         }
                         // Pressed mid-swing: kept like the attack follow-up (Attack Buffer Time 0 turns both off).
-                        else if (command.GlitchPressed && !pendingGlitch && Combat != null && Combat.IsAttacking &&
+                        else if (!awaitStrike && command.GlitchPressed && !pendingGlitch && Combat != null && Combat.IsAttacking &&
                             combatTuning.AttackBufferTime > 0f && health.DamageVersion == observedDamage)
                         {
+                            bufferedGlitchIsPursuit = pursuing;
+                            waitingPursuit = bufferedGlitchAwaitsStrike = false;
                             bufferedGlitchRequest = selection;
                             bufferedGlitch = true;
                         }
@@ -769,10 +941,80 @@ namespace ActionPlatformer.Player
             if (!command.GlitchPressed) return;
             pendingSurface = true;
             surfaceCursor = cursor;
-            bufferedGlitch = false;   // the newer press replaces a kept enemy glitch
+            bufferedGlitch = waitingPursuit = false;   // the newer press replaces a kept enemy glitch
         }
 
         private bool CanReposition(double now) => Combat == null || Combat.CanReposition(now);
+        // The chase may also leave during the strong strike's active frames, once it has struck (12-06 spec audit).
+        private bool CanChase(double now) => Combat == null || Combat.CanChase(now);
+
+        // The Shift's target: the enemy (or none) under the cursor. For a moment after a strong strike the struck enemy is
+        // the target without aiming (12-06 spec audits, lab.js choice 145-152 and core/targeting.js combatApproachChoice
+        // 82-95 without terrain):
+        // - a cursor moved since the hit onto another enemy's arrival zone takes the Shift there (the plan's call);
+        // - on its parabola: the side up or down picks, else the face under a cursor moved since the hit, else ahead of its
+        //   flight; taken when free, or always with a side held;
+        // - otherwise never the terrain: another enemy near the cursor, else the chased one, up or down held as asked, or on
+        //   the first free of the face under the cursor, its near side, left, right, above, below (none free: near).
+        // chasing: a chase was on, so terrain under the cursor does not take the Shift.
+        private GlitchRequest ChooseGlitch(Vector2 cursor, bool aimed, Vector2 screenCursor, Vector2 move, out bool pursuing,
+            out bool chasing)
+        {
+            var selection = Glitch.Select(cursor);
+            pursuing = chasing = false;
+            var chased = Pursuit?.Target(Time.timeAsDouble);
+            var chasedBody = chased != null ? UnitPhysics2D.Body(chased) : null;
+            if (chasedBody == null) return selection;
+            chasing = true;
+            bool pointed = selection.Target != null && Pursuit.Reaimed(aimed, screenCursor, ReaimPixels) &&
+                Glitch.InArrivalZone(selection.Target, cursor);
+            if (pointed && selection.Target != chased) return selection;
+            bool held = Mathf.Abs(move.y) > .5f;
+            var preferred = move.y > 0f ? GlitchDirection.Up : GlitchDirection.Down;
+            Vector2 center = chasedBody.bounds.center;
+            if (PlayerPursuit.OnArc(chased))
+            {
+                Vector2 flight = chased.TryGetComponent<ILaunchable>(out var mover) ? mover.LaunchVelocity : Vector2.zero;
+                var side = held ? preferred : pointed ? selection.Direction :
+                    PlayerPursuit.Side(flight, Vector2.zero, Motor.Position, center);
+                if (held || CanChaseTo(chased, side)) { pursuing = true; return Chase(chased, side); }
+            }
+            if (selection.Target != null && selection.Target != chased) return selection;
+            pursuing = true;
+            if (held) return Chase(chased, preferred);
+            var near = center.x >= Motor.Position.x ? GlitchDirection.Left : GlitchDirection.Right;
+            if (selection.Target == chased && CanChaseTo(chased, selection.Direction)) return Chase(chased, selection.Direction);
+            if (CanChaseTo(chased, near)) return Chase(chased, near);
+            for (var side = GlitchDirection.Left; side <= GlitchDirection.Down; side++)
+                if (side != near && CanChaseTo(chased, side)) return Chase(chased, side);
+            return Chase(chased, near);
+        }
+
+        private static GlitchRequest Chase(UnitHealth target, GlitchDirection side) =>
+            new GlitchRequest { Target = target, Direction = side };
+        private bool CanChaseTo(UnitHealth target, GlitchDirection side) =>
+            Glitch.Preview(Chase(target, side), Time.timeAsDouble).CanExecute;
+
+        // The screen distance (ReturnAimPixels at a 660-pixel-high screen, scaled to this one) past which the cursor
+        // counts as aimed anew.
+        private float ReaimPixels => strongTuning.ReturnAimPixels * Mathf.Max(1, Screen.height) / 660f;
+
+        // The strong strike is on its way: a full charge let go this frame, or released and waiting to start or winding up.
+        private bool StrongStrikeComing(PlayerCommand command) => StrongStrikeUnderway ||
+            (Charge != null && Charge.IsReady(chargeClock) && !command.AttackHeld);
+        private bool StrongStrikeUnderway => strongBuffered ||
+            (Combat != null && Combat.Attack == PlayerAttack.Strong && Combat.Phase == PlayerAttackPhase.Windup);
+
+        // A Shift kept for the strike: its target chosen now, as a fresh press with the cursor and keys it had. Its cursor
+        // aimed the strike, so it never counts as moved since the hit (12-06 final audit: lab.js lets go and strikes at one
+        // instant; moving the mouse in the windup is not a new aim).
+        private void ResolveAwaitedGlitch()
+        {
+            bufferedGlitchAwaitsStrike = false;
+            if (!bufferedGlitch) return;
+            if (Glitch == null) { bufferedGlitch = false; return; }
+            bufferedGlitchRequest = ChooseGlitch(awaitCursor, false, default, awaitMove, out bufferedGlitchIsPursuit, out _);
+        }
         // The colour under the feet, or of the wall or ceiling hung on; -1 (no face matches) in the air.
         private int StandingGroup => IsClinging ? Cling.Group : Motor != null && Motor.Ground != null ? GroundGroup() : -1;
         // The terrain a hang reads along its face (the glitch's obstacles; Default without glitch tuning).
@@ -795,7 +1037,7 @@ namespace ActionPlatformer.Player
         // A glitch started or ended inside an active domain kills outright; invulnerability and remaining health do not matter.
         private void DieInGlitchHazard()
         {
-            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = false;
+            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = waitingPursuit = false;
             glitchRequest = default;
             Combat?.ClearBufferedAttack();
             if (health != null && health.IsAlive) health.ApplyDamage(health.CurrentHealth);
@@ -857,6 +1099,7 @@ namespace ActionPlatformer.Player
         {
             if (Motor == null || tuning == null) return;
             double now = Time.timeAsDouble;
+            KeepRideWithItsPartner();
             if (!UpdateReactions(now))
             {
                 Shield?.Cancel(now);
@@ -876,7 +1119,7 @@ namespace ActionPlatformer.Player
             // Before the shield and grab steps, which read their presses themselves.
             if (IsClinging && Cling.IsMantling)
             {
-                pendingDrop = pendingWallJump = pendingAttack = pendingGlitch = bufferedGlitch = false;
+                pendingDrop = pendingWallJump = pendingAttack = pendingGlitch = bufferedGlitch = waitingPursuit = false;
                 pendingSurface = pendingThrow = pendingGrab = pendingShield = strongBuffered = false;
                 Charge?.Cancel();
             }
@@ -889,7 +1132,8 @@ namespace ActionPlatformer.Player
             if (pendingWallJump) { pendingWallJump = false; KickOffWall(); }
             // With empty hands, attacking or a usable enemy glitch lets go first.
             if (IsClinging && !IsHoldingEnemy && (pendingAttack || strongBuffered ||
-                (pendingGlitch && Glitch != null && CanReposition(now) && Glitch.Preview(glitchRequest, now).CanExecute)))
+                (pendingGlitch && Glitch != null && (glitchIsPursuit ? CanChase(now) : CanReposition(now)) &&
+                 Glitch.Preview(glitchRequest, now).CanExecute)))
                 LetGoOfSurface();
             if (recoilQueued)
             {
@@ -949,25 +1193,58 @@ namespace ActionPlatformer.Player
             }
             else
             {
-                if (bufferedGlitch && !pendingGlitch && CanReposition(now))
+                // A Shift kept for a strong strike that will not come after all (it was dropped) goes as a plain press.
+                if (bufferedGlitch && bufferedGlitchAwaitsStrike && !StrongStrikeUnderway) ResolveAwaitedGlitch();
+                if (bufferedGlitch && !bufferedGlitchAwaitsStrike && !pendingGlitch &&
+                    (bufferedGlitchIsPursuit ? CanChase(now) : CanReposition(now)))
                 {
                     // The kept press runs now; the glitch re-checks the target and space exactly as a fresh press would.
                     glitchRequest = bufferedGlitchRequest;
+                    glitchIsPursuit = bufferedGlitchIsPursuit;
                     pendingGlitch = true;
                     bufferedGlitch = false;
                 }
-                else if (bufferedGlitch && (Combat == null || !Combat.IsAttacking)) bufferedGlitch = false;
+                else if (bufferedGlitch && !bufferedGlitchAwaitsStrike && (Combat == null || !Combat.IsAttacking))
+                    bufferedGlitch = false;
+                if (waitingPursuit && !pendingGlitch)
+                {
+                    glitchRequest = waitingPursuitRequest;
+                    glitchIsPursuit = true;
+                    pendingGlitch = true;
+                }
+                waitingPursuit = false;
+                // A chase whose enemy died or whose moment passed is dropped; one pressed while it is still rising off the
+                // floor beside her waits for it.
+                if (pendingGlitch && glitchIsPursuit && Glitch != null)
+                {
+                    var chased = Pursuit?.Target(now);
+                    var chasedBody = chased != null ? UnitPhysics2D.Body(chased) : null;
+                    if (chasedBody == null || chased != glitchRequest.Target) pendingGlitch = false;
+                    else if (CanChase(now) && Pursuit.WaitsForLiftOff(chasedBody.bounds,
+                        chased.TryGetComponent<ILaunchable>(out var flight) ? flight.LaunchVelocity : Vector2.zero, Motor.IsGrounded))
+                    {
+                        waitingPursuit = true;
+                        waitingPursuitRequest = glitchRequest;
+                        pendingGlitch = false;
+                    }
+                }
                 // Active domains: a glitch that would run is checked at its start (no movement at all) and at its arrival
                 // (before any kept attack). Only the two points count, never the path.
-                if (pendingGlitch && Glitch != null && CanReposition(now) && GlitchHazards.Count > 0 &&
+                bool glitchFree = glitchIsPursuit ? CanChase(now) : CanReposition(now);
+                if (pendingGlitch && Glitch != null && glitchFree && GlitchHazards.Count > 0 &&
                     GlitchHazards.Contains(BodyCenter) && Glitch.Preview(glitchRequest, now).CanExecute)
                 {
                     DieInGlitchHazard();
                     return;
                 }
-                if (pendingGlitch && Glitch != null && CanReposition(now) && Glitch.TryExecute(glitchRequest, now))
+                if (pendingGlitch && Glitch != null && glitchFree && Glitch.TryExecute(glitchRequest, now))
                 {
-                    // Repositioning never shortens the attack interval; a follow-up waits for Ready.
+                    // Repositioning never shortens the attack interval; a follow-up waits for Ready. The chase after a
+                    // strong strike is the exception: it ends the strike's follow-through.
+                    if (glitchIsPursuit) Combat?.SkipRecovery();
+                    // A new arrival ends the ride before (BeginRide may start the next).
+                    Pursuit?.ForgetRide();
+                    NoteArrival();
                     unchecked { RepositionVersion++; }
                     Combat?.ExtendCombo(now);
                     relocated = true;
@@ -976,6 +1253,7 @@ namespace ActionPlatformer.Player
                     ClearJumpState();
                     FaceArrival();
                     if (GlitchHazards.Count > 0 && GlitchHazards.Contains(Glitch.Presentation.To)) { DieInGlitchHazard(); return; }
+                    BeginRide(glitchRequest, glitchIsPursuit);
                 }
                 if (pendingAttack && !IsUnderground && Combat != null && Combat.CanAttack(now))
                 {
@@ -986,9 +1264,9 @@ namespace ActionPlatformer.Player
             }
             // A press that arrived with a burrowing glitch is the next step's emergence request; so is a click still
             // held short of the strong strike (it would have been the slash).
-            if (!wasUnderground && IsUnderground && Charge != null && Charge.IsCounting && !Charge.IsReady(now)) pendingAttack = true;
+            if (!wasUnderground && IsUnderground && Charge != null && Charge.IsCounting && !Charge.IsReady(chargeClock)) pendingAttack = true;
             pendingAttack = pendingAttack && !wasUnderground && IsUnderground;
-            pendingGlitch = pendingCancel = false;
+            pendingGlitch = pendingCancel = glitchIsPursuit = false;
             glitchRequest = default;
             // Burrowing drops a charge or a released strike; nothing fires after coming back up.
             if (IsUnderground) { strongBuffered = false; Charge?.Cancel(); return; }
@@ -1006,8 +1284,14 @@ namespace ActionPlatformer.Player
             {
                 Motor.SetVerticalVelocity(Combat.LaunchSpeed);
                 relocated = true;
+                Pursuit?.ForgetRide();   // a lift carries her up on her own (lab.js comboLaunch)
             }
-            if (Combat != null && Combat.ConsumeStrong(out var strikeDirection)) PerformStrongStrike(strikeDirection);
+            if (Combat != null && Combat.ConsumeStrong(out var strikeDirection))
+            {
+                PerformStrongStrike(strikeDirection);
+                // A Shift kept for this strike takes its target now: the chase when it struck (12-06 spec audit).
+                if (bufferedGlitch && bufferedGlitchAwaitsStrike) ResolveAwaitedGlitch();
+            }
             if (strongBuffered && Combat != null && Combat.CanAttack(now))
             {
                 strongBuffered = false;
@@ -1021,7 +1305,8 @@ namespace ActionPlatformer.Player
                 Combat.TryAttack(Glitch?.ArrivalTarget, facing, false, now, Motor.IsGrounded);
             }
             ApplyImpactFeedback();
-            if (Combat != null && Combat.ConsumeRecoil(out float recoil, out float recoilTime))
+            // No push back while riding an enemy's flight (2026-12-06): the flight carries on through the hit.
+            if (Combat != null && Combat.ConsumeRecoil(out float recoil, out float recoilTime) && !Motor.IsCarried)
             {
                 recoilQueued = true;
                 queuedRecoilVelocity = recoil;
@@ -1042,6 +1327,8 @@ namespace ActionPlatformer.Player
                 pendingJumpRelease = false;
                 Motor.StopHorizontal();
             }
+            // A slam ends the ride (lab.js).
+            if (Combat != null && (Combat.IsPreparingSlam || Combat.IsDescending)) Pursuit?.ForgetRide();
             if (Combat != null && Combat.IsPreparingSlam)
             {
                 ClearJumpState();
@@ -1061,9 +1348,21 @@ namespace ActionPlatformer.Player
             if (wasDescending) Motor.StopSlam();
             if (relocated) { ClearWallKick(); Motor.RefreshContacts(); return; }
             Motor.RefreshContacts();
-            if (Motor.IsGrounded) airHovers = 0;
-            // An air swing holds her still until it ends, then she falls (a hit's knockback still wins).
-            if (!recoilIsKnockback && HoldsInAir(now))
+            if (Motor.IsGrounded) { airHovers = 0; Pursuit?.ForgetRide(); }
+            // A ready charge in the air holds her height, and the enemy she came to when it is within the strike, until
+            // the strike is over (2026-12-06 강타 공중전); a hit's knockback still wins.
+            if (!recoilIsKnockback && HoldsHeightForStrong(now))
+            {
+                HoldPartner();
+                ClearJumpState();
+                ClearRecoil();
+                Motor.Hover();
+                return;
+            }
+            ReleasePartner();
+            // An air swing holds her still until it ends, then she falls (a hit's knockback still wins). Riding an
+            // enemy's flight, it does not: the two fly on.
+            if (!recoilIsKnockback && !Motor.IsCarried && HoldsInAir(now))
             {
                 ClearJumpState();
                 ClearRecoil();
@@ -1163,11 +1462,14 @@ namespace ActionPlatformer.Player
                 Combat?.Interrupt(now);
                 Charge?.Cancel();
                 strongBuffered = false;
+                // Hurt, she forgets the arrival and the ride (lab.js).
+                arrivalTarget = null;
+                Pursuit?.ForgetRide();
                 Feedback?.Reset();
                 PresentDamage();
                 Glitch?.CancelUnderground();
                 ClearWallKick();
-                pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = false;
+                pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = waitingPursuit = false;
                 StartKnockback(health.LastDamage);
             }
             return true;
@@ -1196,14 +1498,21 @@ namespace ActionPlatformer.Player
             else { Glitch?.Reset(); jammedUntil = double.NegativeInfinity; }
             if (Combat != null && (Combat.IsDescending || Combat.IsPreparingSlam)) Motor?.StopSlam();
             Combat?.Reset();
-            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = pendingShield = pendingGrab = pendingThrow = pendingSurface = pendingDrop = pendingWallJump = false;
+            pendingGlitch = pendingAttack = pendingCancel = bufferedGlitch = waitingPursuit = pendingShield = pendingGrab = pendingThrow = pendingSurface = pendingDrop = pendingWallJump = false;
             Cling?.End();
             Grab?.Release();
             throwWindingUp = false;
             glitchRequest = bufferedGlitchRequest = default;
             Shield?.Cancel(Time.timeAsDouble);
             Charge?.Cancel();
-            strongBuffered = false;
+            Pursuit?.Clear();
+            Pursuit?.ForgetRide();
+            arrivalTarget = null;
+            ReleasePartner();
+            Motor?.EndCarry();
+            rideFlight = null;
+            rideTarget = null;
+            strongBuffered = strongReturn = false;
             ClearJumpState();
             ClearRecoil();
             horizontalInput = verticalInput = 0f;
@@ -1246,11 +1555,68 @@ namespace ActionPlatformer.Player
         private uint hoverAttackVersion;
         private bool hoverAllowed;
 
+        // In the air: from the charge's ready moment (or a strong strike waiting to start) through the strike's windup,
+        // hit and follow-through.
+        private bool HoldsHeightForStrong(double now)
+        {
+            if (Charge == null || Motor.IsGrounded || IsClinging || IsUnderground) return false;
+            if (Charge.IsReady(chargeClock) || strongBuffered) return true;
+            return Combat != null && Combat.IsAttacking && Combat.Attack == PlayerAttack.Strong && Combat.GetPresentation(now).Airborne;
+        }
+
+        // The enemy she has just glitched to, or else rides with (12-06 spec audit, lab.js airborneChargePartner), when
+        // it flies a parabola within the strike, is held with her once the charge is ready.
+        private void HoldPartner()
+        {
+            if (heldPartner != null || !(Charge.IsReady(chargeClock) || strongBuffered)) return;
+            var target = FreshArrival ?? Pursuit?.RidePartner;
+            if (target == null || !UnitPhysics2D.IsAvailable(target) || !target.TryGetComponent<ILaunchable>(out var flight) ||
+                !flight.IsLaunched || flight.LaunchGravity <= 0f) return;
+            var targetBody = UnitPhysics2D.Body(target);
+            if (targetBody == null || !InStrongReach(targetBody)) return;
+            if (flight.SuspendLaunch()) heldPartner = flight;
+        }
+
+        private UnitHealth FreshArrival => arrivalTarget != null && Glitch != null && Glitch.ArrivalTarget == arrivalTarget &&
+            Glitch.SuccessVersion == arrivalGlitch && (Combat == null || Combat.AttackVersion == arrivalAttack) ? arrivalTarget : null;
+
+        private void NoteArrival()
+        {
+            arrivalTarget = Glitch?.ArrivalTarget;
+            arrivalGlitch = Glitch?.SuccessVersion ?? 0;
+            arrivalAttack = Combat?.AttackVersion ?? 0;
+        }
+
+        // Missed or let go: it flies on along its own parabola. Struck, it already took its new flight (Resume does nothing).
+        private void ReleasePartner()
+        {
+            if (heldPartner == null) return;
+            if (heldPartner is MonoBehaviour alive && alive != null) heldPartner.ResumeLaunch();
+            heldPartner = null;
+        }
+
+        private bool InStrongReach(Collider2D target)
+        {
+            Vector2 center = BodyCenter;
+            if (strongTuning.Radius > 0f && Vector2.Distance(target.ClosestPoint(center), center) <= strongTuning.Radius) return true;
+            var crescent = StrongCrescent(center, facing < 0f ? -1f : 1f);
+            return crescent.HasValue && crescent.Value.Contains(target);
+        }
+
+        private PlayerLaunchStrike.CrescentReach? StrongCrescent(Vector2 center, float side) => strongTuning.HasCrescent
+            ? new PlayerLaunchStrike.CrescentReach
+            {
+                Center = center + new Vector2(strongTuning.CrescentCenter.x * side, strongTuning.CrescentCenter.y),
+                Radii = strongTuning.CrescentRadii, From = strongTuning.CrescentFrom, To = strongTuning.CrescentTo, Facing = side
+            }
+            : (PlayerLaunchStrike.CrescentReach?)null;
+
         private bool HoldsInAir(double now)
         {
             if (Combat == null || combatTuning == null || !Combat.IsAttacking || Motor.IsGrounded) return false;
             var attack = Combat.GetPresentation(now);
-            if (attack.Kind != PlayerAttack.Air && !(attack.Kind == PlayerAttack.Strong && attack.Airborne)) return false;
+            // An air strong strike holds by its own rule (HoldsHeightForStrong) and uses none of these.
+            if (attack.Kind != PlayerAttack.Air) return false;
             if (attack.Version != hoverAttackVersion)
             {
                 hoverAttackVersion = attack.Version;

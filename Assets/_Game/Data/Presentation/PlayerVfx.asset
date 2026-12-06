@@ -424,6 +424,33 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 0a9047f022791c74db652b6dd8b97b70, type: 3}
   - {fileID: 21300000, guid: c695e730a42bc6a4d86775f23a8daab2, type: 3}
   strongSlashFps: 60
+  strongUpSlashFrames:
+  - {fileID: 21300000, guid: 1ad574373df40b146930319f1b46554d, type: 3}
+  - {fileID: 21300000, guid: 01071f397572ce74f86de64e7965ed63, type: 3}
+  - {fileID: 21300000, guid: b6e430ab54885e2418d34f4eb430804b, type: 3}
+  - {fileID: 21300000, guid: 03d92980c12c6e44c8f80b0e366e8e60, type: 3}
+  - {fileID: 21300000, guid: 515ace8aa57e2a44abcda40a064f169b, type: 3}
+  - {fileID: 21300000, guid: a9430114d461a4640a29bf09fe9259cd, type: 3}
+  - {fileID: 21300000, guid: caa0a1f6ebbc43140913c0d3b3243bd6, type: 3}
+  - {fileID: 21300000, guid: 1da42953285f20746bc6effe75d22e23, type: 3}
+  - {fileID: 21300000, guid: 2086859980f51034b9004488cd439618, type: 3}
+  - {fileID: 21300000, guid: 6109c9b0d0315eb48a3270f34335c3a2, type: 3}
+  - {fileID: 21300000, guid: 60cc19651bcea06479ab8cef6de70bb9, type: 3}
+  - {fileID: 21300000, guid: c88c1a6f186f9794088f75c26eda3cf0, type: 3}
+  - {fileID: 21300000, guid: d1ba6601ca309324db7f14fca94f75d3, type: 3}
+  - {fileID: 21300000, guid: 1ae1a4759c2ac3042b6a08d114512e69, type: 3}
+  - {fileID: 21300000, guid: 0a959e14d5918f34c8cdd8119408c908, type: 3}
+  - {fileID: 21300000, guid: 8a0146e7d27e23c48b3b2fdd63f62cfb, type: 3}
+  - {fileID: 21300000, guid: 4d6c260f3f3676d41b09773a01903263, type: 3}
+  - {fileID: 21300000, guid: 7077b477a84f08745b7c833715828ddd, type: 3}
+  - {fileID: 21300000, guid: 772fceec67955be439d54930779eaeec, type: 3}
+  - {fileID: 21300000, guid: 59735e211b4224443801185e498ec6df, type: 3}
+  - {fileID: 21300000, guid: 386f0a990e2234945853c41214544609, type: 3}
+  - {fileID: 21300000, guid: 630c392a2214d824d95bc65056c295e5, type: 3}
+  - {fileID: 21300000, guid: 647912b36454460499bc2643c4852ff3, type: 3}
+  - {fileID: 21300000, guid: 3e27649ebd4b6bb41bac7f9d693bab60, type: 3}
+  - {fileID: 21300000, guid: 17ae00fe1617b404f91d9586d4e54f19, type: 3}
+  - {fileID: 21300000, guid: d475c35441838c2489133eeb4df1fff5, type: 3}
   groundArc1Frames:
   - {fileID: 21300000, guid: a8e69ee56b98ec14390738469fe6a66e, type: 3}
   - {fileID: 21300000, guid: 03f494efc7b7e144ca9431390873c23a, type: 3}

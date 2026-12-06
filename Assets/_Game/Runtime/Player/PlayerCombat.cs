@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace ActionPlatformer.Player
 {
-    public enum PlayerImpactStrength { Normal, Heavy, Slam }
+    public enum PlayerImpactStrength { Normal, Heavy, Slam, Strong }
 
     public readonly struct PlayerImpact
     {
@@ -55,6 +55,10 @@ namespace ActionPlatformer.Player
         private bool hasRecoil;
         private float recoilVelocity, recoilDuration;
         public bool HasBufferedAttack => bufferedAttack;
+        // Counts every attack started (swings and strong strikes).
+        public uint AttackVersion => attackVersion;
+        // The enemy a tap was pressed right over, in the air (12-06 spec audit, lab.js fromAboveId).
+        private UnitHealth slamFromAbove;
         public int Strike => combo.Strike;
         public PlayerAttack Attack => selection.Kind;
         public PlayerAttackPhase Phase { get; private set; }
@@ -75,6 +79,10 @@ namespace ActionPlatformer.Player
         public bool CanReposition(double now) => now >= stunnedUntil &&
             (Phase == PlayerAttackPhase.Ready || Phase == PlayerAttackPhase.Recovery);
         public bool CanAttack(double now) => now >= stunnedUntil && Phase == PlayerAttackPhase.Ready;
+        // The chase after a strong strike may go once the strike has struck (12-06 spec audit: "히트스탑이 풀리고 ... 접근"),
+        // through the strike's active frames too, not only from its follow-through.
+        public bool CanChase(double now) => CanReposition(now) || (now >= stunnedUntil && Attack == PlayerAttack.Strong &&
+            Phase == PlayerAttackPhase.Active && !strongPending);
 
         // Any press during an attack keeps one follow-up for the next Ready step. Zero buffer time disables it.
         public bool BufferAttack(double pressedAt)
@@ -130,6 +138,7 @@ namespace ActionPlatformer.Player
         {
             if (strongTuning == null || !CanAttack(now)) return false;
             strong = strongTuning;
+            slamFromAbove = null;
             strongDirection = direction.sqrMagnitude > .0001f ? direction.normalized : new Vector2(Facing, 0f);
             // Straight up or down keeps the way the player is facing now.
             float facing = Mathf.Abs(strongDirection.x) > .05f ? Mathf.Sign(strongDirection.x)
@@ -153,6 +162,15 @@ namespace ActionPlatformer.Player
 
         public Vector2 StrongDirection => strongDirection;
 
+        // A chase after the strong strike ends its follow-through (2026-12-06 강타 공중전): ready to swing at once. Since the
+        // 12-06 spec audit the chase may leave during the strike's active frames as well (CanChase).
+        public void SkipRecovery()
+        {
+            if (Attack == PlayerAttack.Strong && (Phase == PlayerAttackPhase.Recovery ||
+                (Phase == PlayerAttackPhase.Active && !strongPending)))
+                Phase = PlayerAttackPhase.Ready;
+        }
+
         public bool ConsumeStrong(out Vector2 direction)
         {
             direction = strongDirection;
@@ -168,13 +186,18 @@ namespace ActionPlatformer.Player
             if (!CanAttack(now)) return false;
             var targetBody = UnitPhysics2D.Body(target);
             bool emerging = emergence && grounded;
-            if (!emerging && (!Damageable(target) || targetBody == null ||
+            var overhead = slamFromAbove;
+            slamFromAbove = null;
+            bool keepSlam = !emerging && !grounded && StillUnderBlade(overhead);
+            if (keepSlam) target = overhead;
+            else if (!emerging && (!Damageable(target) || targetBody == null ||
                 !PlayerAttackSelection.WithinReach(body.bounds, targetBody.bounds, tuning))) target = NearestTarget();
             combo = comboRule?.Select(nextStrike, now > comboExpiresAt, target != previousComboTarget) ?? PlayerComboStep.Basic;
             pendingComboTarget = target;
             var forward = PlayerAttackSelection.Side(body.bounds, facing, tuning);
             selection = attackSelector?.Select(body.bounds, target, facing, emergence, grounded) ?? (grounded ? forward :
                 new PlayerAttackSelection(PlayerAttack.Air, facing, forward.HitOffset, forward.HitSize));
+            if (keepSlam && selection.Kind != PlayerAttack.Slam) selection = SlamAt(overhead, facing);
             hit.Clear();
             bufferedAttack = launched = launchPending = false;
             emittedImpactStages = 0;
@@ -185,6 +208,37 @@ namespace ActionPlatformer.Player
             phaseStartedAt = now;
             phaseEndsAt = now + (Attack == PlayerAttack.Slam ? tuning.SlamHoverDuration : tuning.Windup);
             return true;
+        }
+
+        // A tap pressed in the air right over an enemy (the selector's slam) is kept as the slam for the swing it starts,
+        // while that enemy is still below her middle and across within the blade's width (12-06 spec audit: "적 바로 위에서
+        // 클릭했다면, 버튼을 놓을 때도 같은 적이 칼 아래에 있고 가로로 칼 폭 안에 있는지 확인한다").
+        public void NoteSlamPress(float facing, bool grounded)
+        {
+            slamFromAbove = null;
+            if (grounded || attackSelector == null) return;
+            var target = NearestTarget();
+            if (target != null && attackSelector.Select(body.bounds, target, facing, false, false).Kind == PlayerAttack.Slam)
+                slamFromAbove = target;
+        }
+
+        private bool StillUnderBlade(UnitHealth target)
+        {
+            var targetBody = UnitPhysics2D.Body(target);
+            if (!Damageable(target) || targetBody == null) return false;
+            Bounds own = body.bounds, other = targetBody.bounds;
+            return PlayerAttackSelection.WithinReach(own, other, tuning) && other.center.y <= own.center.y &&
+                Mathf.Abs(other.center.x - own.center.x) <= tuning.Width * .5f + other.extents.x;
+        }
+
+        // The selector's slam: facing its target, striking the column below her descent.
+        private PlayerAttackSelection SlamAt(UnitHealth target, float facing)
+        {
+            Bounds own = body.bounds;
+            float dx = UnitPhysics2D.Body(target).bounds.center.x - own.center.x;
+            float direction = Mathf.Abs(dx) > .01f ? Mathf.Sign(dx) : facing < 0f ? -1f : 1f;
+            return new PlayerAttackSelection(PlayerAttack.Slam, direction, new Vector2(0f, -(own.extents.y + tuning.Reach * .5f)),
+                new Vector2(tuning.Width, tuning.Reach));
         }
 
         // Candidates extend past Reach so the selector can measure large bodies; it applies the exact range.
@@ -422,7 +476,7 @@ namespace ActionPlatformer.Player
             Phase = PlayerAttackPhase.Ready;
             nextStrike = 1;
             combo = default;
-            pendingComboTarget = previousComboTarget = null;
+            pendingComboTarget = previousComboTarget = slamFromAbove = null;
             comboExpiresAt = stunnedUntil = 0;
             shockwaveStartedAt = double.NegativeInfinity;
             bufferedAttack = launched = launchPending = hasImpact = hasRecoil = strongPending = false;

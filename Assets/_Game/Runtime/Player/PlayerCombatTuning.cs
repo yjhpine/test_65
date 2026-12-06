@@ -121,6 +121,8 @@ namespace ActionPlatformer.Player
         [SerializeField, Min(0f)] private float hitStopDuration = 0.035f;
         [SerializeField, Min(0f)] private float heavyHitStopDuration = 0.055f;
         [SerializeField, Min(0f)] private float slamHitStopDuration = 0.08f;
+        [Tooltip("The strong strike's stop: 12 frames at 60 fps (2026-12-06 강타 공중전 기획서).")]
+        [SerializeField, Min(0f)] private float strongHitStopDuration = .2f;
         [Tooltip("Normal hit movement in reference-screen pixels (1120 x 660). Capped at 4.")]
         [SerializeField, Min(0f)] private float shakeAmplitude = 1.5f;
         [Tooltip("Lift/emergence movement in reference-screen pixels; finishers do not boost camera motion.")]
@@ -223,6 +225,7 @@ namespace ActionPlatformer.Player
         public float HitStopDuration => hitStopDuration;
         public float HeavyHitStopDuration => heavyHitStopDuration;
         public float SlamHitStopDuration => slamHitStopDuration;
+        public float StrongHitStopDuration => strongHitStopDuration;
         public float ShakeAmplitude => shakeAmplitude;
         public float HeavyShakeAmplitude => heavyShakeAmplitude;
         public float SlamShakeAmplitude => slamShakeAmplitude;
@@ -260,7 +263,7 @@ namespace ActionPlatformer.Player
             ValidSweep(liftSweep) && ValidSweep(slamSweep) &&
             NonNegative(recoilSpeed) && NonNegative(recoilDuration) && NonNegative(finisherRecoilSpeed) &&
             NonNegative(finisherRecoilDuration) && NonNegative(airRecoilMultiplier) && airRecoilMultiplier <= 1f &&
-            NonNegative(hitStopDuration) && NonNegative(heavyHitStopDuration) && NonNegative(slamHitStopDuration) &&
+            NonNegative(hitStopDuration) && NonNegative(heavyHitStopDuration) && NonNegative(slamHitStopDuration) && NonNegative(strongHitStopDuration) &&
             NonNegative(shakeAmplitude) && NonNegative(heavyShakeAmplitude) && NonNegative(slamShakeAmplitude) &&
             NonNegative(shakeDuration) && Positive(shakeFrequency) && NonNegative(killHitStopBonus) &&
             Positive(finalBlowSlowTimeScale) && finalBlowSlowTimeScale <= 1f && NonNegative(finalBlowSlowDuration) &&

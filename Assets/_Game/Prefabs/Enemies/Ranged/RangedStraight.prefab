@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 5716863663958824266}
   - component: {fileID: 8211718201457887354}
   - component: {fileID: 2675786538302418054}
+  - component: {fileID: 1827589237164153687}
   m_Layer: 2
   m_Name: RangedStraight
   m_TagString: Untagged
@@ -178,6 +179,20 @@ MonoBehaviour:
   ignoreKnockback: 1
   arrivalTolerance: 0.02
   groundProbeDistance: 0.3
+--- !u!114 &1827589237164153687
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 318062271344810193}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa2eb4d78c99f914082a999dd5050d9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Units.Features.LaunchTilt
+  visual: {fileID: 4620305190799554062}
+  body: {fileID: 838106616598874471}
 --- !u!1 &2338253379901782883
 GameObject:
   m_ObjectHideFlags: 0
@@ -291,6 +306,7 @@ MonoBehaviour:
   laserLook: {fileID: 0}
   sfxProfile: {fileID: 11400000, guid: 0728a1a1c40389b499aa10ef614b72f7, type: 2}
   projectileLook: {fileID: 11400000, guid: f2bd859f4bef908469372c7d2a5a236b, type: 2}
+  aimLine: {fileID: 0}
 --- !u!114 &1713510675069974272
 MonoBehaviour:
   m_ObjectHideFlags: 0

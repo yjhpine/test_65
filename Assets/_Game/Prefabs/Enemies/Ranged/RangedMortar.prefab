@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 7578632759104192279}
   - component: {fileID: 2362495237414732361}
   - component: {fileID: 5601011348021524226}
+  - component: {fileID: 1515504945749674232}
   m_Layer: 2
   m_Name: RangedMortar
   m_TagString: Untagged
@@ -174,6 +175,20 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 1
   reactionGravity: 35
+--- !u!114 &1515504945749674232
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1612265188328799818}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa2eb4d78c99f914082a999dd5050d9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Units.Features.LaunchTilt
+  visual: {fileID: 4002588239066645535}
+  body: {fileID: 1780933842048187374}
 --- !u!1 &3442339082166599827
 GameObject:
   m_ObjectHideFlags: 0
@@ -286,6 +301,7 @@ MonoBehaviour:
   laserLook: {fileID: 0}
   sfxProfile: {fileID: 11400000, guid: 0728a1a1c40389b499aa10ef614b72f7, type: 2}
   projectileLook: {fileID: 11400000, guid: f2bd859f4bef908469372c7d2a5a236b, type: 2}
+  aimLine: {fileID: 0}
 --- !u!114 &1222603046439358185
 MonoBehaviour:
   m_ObjectHideFlags: 0

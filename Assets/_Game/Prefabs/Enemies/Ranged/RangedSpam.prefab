@@ -140,6 +140,7 @@ GameObject:
   - component: {fileID: 4020082785418594763}
   - component: {fileID: 83646294432160969}
   - component: {fileID: 8384463054882656360}
+  - component: {fileID: 5676036631840742911}
   m_Layer: 2
   m_Name: RangedSpam
   m_TagString: Untagged
@@ -303,3 +304,17 @@ MonoBehaviour:
   ignoreKnockback: 1
   arrivalTolerance: 0.02
   groundProbeDistance: 0.3
+--- !u!114 &5676036631840742911
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6663412946071223879}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa2eb4d78c99f914082a999dd5050d9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Units.Features.LaunchTilt
+  visual: {fileID: 8142360883604151794}
+  body: {fileID: 6527827386905202748}

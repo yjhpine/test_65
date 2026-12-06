@@ -34,26 +34,92 @@ namespace ActionPlatformer.Units.Features
         private Action<LaunchImpact> onImpact;
         private float launchRemaining;
         private float launchHorizontal;
+        // A parabola's own vertical speed and gravity (the body's gravity is taken off meanwhile); a suspended launch
+        // keeps its vertical speed here too.
+        private float launchVertical;
+        private float launchGravity;
+        private bool launchSuspended;
+        // The fixed step in which the parabola last advanced: queried within it, launchVertical is already the step's
+        // end speed, so LaunchVelocity adds that step back and always reports the speed this step's move starts from.
+        private double arcSteppedAt = double.NegativeInfinity;
+        private bool gravityTaken;
+        private float freeGravityScale;
         private bool held;
         private RigidbodyType2D freeBodyType;
         public bool IsLaunched => launchRemaining > 0f;
         public bool IsHeld => held;
         // Being held counts as forced movement, so nothing that waits for it to end acts meanwhile.
         public bool IsForcedMoving => held || forcedRemaining > 0f || knockbackActive || IsLaunched;
+        public Vector2 LaunchVelocity => !IsLaunched ? Vector2.zero :
+            new Vector2(launchHorizontal, launchGravity > 0f || launchSuspended ? ArcStartSpeed() : Velocity.y);
+        private float ArcStartSpeed() => launchGravity > 0f && !launchSuspended && arcSteppedAt == Time.fixedTimeAsDouble
+            ? launchVertical + launchGravity * Time.fixedDeltaTime : launchVertical;
+        public float LaunchGravity => IsLaunched ? launchGravity : 0f;
 
-        public bool Launch(Vector2 velocity, float maxDuration, Action<LaunchImpact> impactHandler)
+        public bool Launch(Vector2 velocity, float maxDuration, Action<LaunchImpact> impactHandler) =>
+            Launch(velocity, maxDuration, impactHandler, 0f);
+
+        public bool Launch(Vector2 velocity, float maxDuration, Action<LaunchImpact> impactHandler, float gravity)
         {
             if (!IsFinite(velocity.x) || !IsFinite(velocity.y) || !IsFinite(maxDuration) || maxDuration <= 0f)
                 throw new ArgumentOutOfRangeException(nameof(maxDuration));
+            if (!IsFinite(gravity) || gravity < 0f) throw new ArgumentOutOfRangeException(nameof(gravity));
             if (!CanApplyForcedMovement() || (TryGetComponent<UnitHealth>(out var health) && !health.IsAlive)) return false;
             knockbackActive = false;
             hasDestination = false;
             forcedRemaining = 0f;
+            ReleaseGravity();
+            launchSuspended = false;
             launchRemaining = maxDuration;
             launchHorizontal = velocity.x;
+            launchVertical = velocity.y;
+            launchGravity = gravity;
+            arcSteppedAt = double.NegativeInfinity;
             onImpact = impactHandler;
-            body.linearVelocity = velocity;
+            if (gravity > 0f) TakeGravity();
+            body.linearVelocity = gravity > 0f ? ArcStepVelocity(Time.fixedDeltaTime) : velocity;
             return true;
+        }
+
+        public bool SuspendLaunch()
+        {
+            if (!IsLaunched || body == null) return false;
+            if (launchSuspended) return true;
+            // Held from where it is: a step already advanced in this fixed step does not move it, so it is taken back.
+            if (launchGravity <= 0f) launchVertical = body.linearVelocity.y;
+            else launchVertical = ArcStartSpeed();
+            arcSteppedAt = double.NegativeInfinity;
+            TakeGravity();
+            launchSuspended = true;
+            body.linearVelocity = Vector2.zero;
+            return true;
+        }
+
+        public void ResumeLaunch()
+        {
+            if (!launchSuspended) return;
+            launchSuspended = false;
+            if (launchGravity > 0f || body == null) return;
+            ReleaseGravity();
+            body.linearVelocity = new Vector2(launchHorizontal, launchVertical);
+        }
+
+        // The parabola moves each step at its average velocity over the step, so it follows the curve exactly.
+        private Vector2 ArcStepVelocity(float dt) => new Vector2(launchHorizontal, launchVertical - launchGravity * dt * .5f);
+
+        private void TakeGravity()
+        {
+            if (gravityTaken || body == null) return;
+            freeGravityScale = body.gravityScale;
+            body.gravityScale = 0f;
+            gravityTaken = true;
+        }
+
+        private void ReleaseGravity()
+        {
+            if (!gravityTaken) return;
+            gravityTaken = false;
+            if (body != null) body.gravityScale = freeGravityScale;
         }
 
         public bool BeginHeld()
@@ -225,7 +291,10 @@ namespace ActionPlatformer.Units.Features
         private void StepLaunch()
         {
             float dt = Time.fixedDeltaTime;
-            var velocity = new Vector2(launchHorizontal, body.linearVelocity.y);
+            // Suspended: still, with its time left kept.
+            if (launchSuspended) { body.linearVelocity = Vector2.zero; return; }
+            bool arc = launchGravity > 0f;
+            var velocity = arc ? ArcStepVelocity(dt) : new Vector2(launchHorizontal, body.linearVelocity.y);
             if (LaunchSweep.Check(bodyCollider, velocity, dt, environmentMask, UnitMask, sweepHits, sweepOverlaps,
                 out var impact, out var landed))
             {
@@ -242,6 +311,7 @@ namespace ActionPlatformer.Units.Features
                 SetHorizontalVelocity(0f);
                 return;
             }
+            if (arc) { launchVertical -= launchGravity * dt; arcSteppedAt = Time.fixedTimeAsDouble; }
             body.linearVelocity = velocity;
         }
 
@@ -249,6 +319,9 @@ namespace ActionPlatformer.Units.Features
         {
             launchRemaining = 0f;
             onImpact = null;
+            launchGravity = 0f;
+            launchSuspended = false;
+            ReleaseGravity();
         }
 
         private bool IsWallBlocked(float direction, float step)

@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Player.StrongStrikeTuning
   chargeTime: 0.3
   indicatorDelay: 0.12
+  airIndicatorDelay: 0.09
   maxChargeTime: 1
   radius: 0
   damage: 20
@@ -22,7 +23,17 @@ MonoBehaviour:
   launchMaxDuration: 1.2
   windup: 0.1
   activeDuration: 0.06
-  recovery: 0.2
+  recovery: 0.25
+  aimLimit: 60
+  arcSpeed: 11.317895
+  arcGravity: 11.408438
+  arcMinAngle: 35
+  arcMaxDuration: 4
+  returnSpeed: 6.1052632
+  returnRise: 1.5157895
+  returnTopMargin: 1.0105263
+  returnAimPixels: 12
+  liftOffClearance: 0.35789475
   chaseWindow: 1
   targetMask:
     serializedVersion: 2
