@@ -22,6 +22,8 @@ namespace ActionPlatformer.Units.Fsm
         [Tooltip("Straight/shotgun shots: no knockback, freeze or interrupted action; the next glitch waits a moment.")]
         [SerializeField] private bool lightHit;
         [SerializeField, Min(0)] private float deathDuration = .6f;
+        [Tooltip("2026-12-08 spec: any hit that deals damage stuns a living unit this long; another hit restarts it.")]
+        [SerializeField, Min(0)] private float stunDuration = .6f;
         [Header("Shots")]
         [SerializeField, Min(.01f)] private float shotSpeed = 4.42f;
         [SerializeField, Min(.01f)] private float shotRadius = .295f;
@@ -125,11 +127,11 @@ namespace ActionPlatformer.Units.Fsm
             public float SweepFrom { get; set; }
             public float SweepTo { get; set; }
             public float Recognized, SinceTelegraph = float.PositiveInfinity;
-            public uint ObservedInterrupt;
+            public uint ObservedDamage;
             public Context(Unit owner, RangedCombat2D combat, UnitHealth health, GroundMovement2D ground, FlyingMovement2D flying, RangedFsmDefinition settings)
             {
                 Owner = owner; Combat = combat; Health = health; Ground = ground; Flying = flying; S = settings; Facing = combat.InitialFacing;
-                ObservedInterrupt = health.InterruptVersion;
+                ObservedDamage = health.DamageVersion;
                 Idle = new State(this, RangedPhase.Idle); Prepare = new State(this, RangedPhase.Preparing); Sweep = new State(this, RangedPhase.Sweeping);
                 Afterimage = new State(this, RangedPhase.Afterimage); React = new State(this, RangedPhase.Reacting); Death = new State(this, RangedPhase.Death);
                 combat.Bind(settings, this);
@@ -181,11 +183,13 @@ namespace ActionPlatformer.Units.Fsm
                 if (!c.Health.IsAlive && phase != RangedPhase.Death) return c.Death;
                 c.SinceTelegraph += deltaTime;
                 if (phase != RangedPhase.Death) c.Combat.TickDomain(deltaTime);
-                // Ordinary hits change nothing; a launch/slam cancels the telegraph or sweep (an open field stays).
-                if (c.Health.InterruptVersion != c.ObservedInterrupt)
+                // 2026-12-08 spec: any hit that deals damage stuns a living unit and cancels its telegraph, sweep or
+                // remaining shots (shots already fired fly on, an open field stays). Another hit restarts the stun.
+                if (c.Health.DamageVersion != c.ObservedDamage)
                 {
-                    c.ObservedInterrupt = c.Health.InterruptVersion;
-                    if (phase != RangedPhase.Death && phase != RangedPhase.Reacting) return c.React;
+                    c.ObservedDamage = c.Health.DamageVersion;
+                    if (phase == RangedPhase.Reacting) c.Elapsed = 0f;
+                    else if (phase != RangedPhase.Death) return c.React;
                 }
                 c.Elapsed += deltaTime;
                 switch (phase)
@@ -219,7 +223,7 @@ namespace ActionPlatformer.Units.Fsm
                     case RangedPhase.Reacting:
                         // A slammed mortar falls, then flies straight back up to its height without firing.
                         if (c.Flying != null && !c.Flying.IsForcedMoving) c.Flying.Hover();
-                        return c.Settled ? c.Idle : null;
+                        return c.Elapsed >= S.stunDuration && c.Settled ? c.Idle : null;
                     case RangedPhase.Death:
                         if (c.Elapsed >= c.Duration) c.Owner.gameObject.SetActive(false);
                         return null;
@@ -254,6 +258,7 @@ namespace ActionPlatformer.Units.Fsm
                     c.Combat.CancelAction(); c.Combat.CloseDomain(); c.Stop();
                     c.Facing = c.Combat.InitialFacing; c.Elapsed = 0f; c.Phase = RangedPhase.Idle;
                     c.Recognized = 0f; c.SinceTelegraph = float.PositiveInfinity;
+                    c.ObservedDamage = c.Health.DamageVersion; // a hit taken just before being switched off is not a stun later
                 }
             }
         }

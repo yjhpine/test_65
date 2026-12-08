@@ -15,12 +15,11 @@ namespace ActionPlatformer.Units.Fsm
             IFsmState TickPreparing();                    // Checked before the telegraph's clock: null = continue.
                                                           // May restart that clock (Surveillance resets Elapsed).
             IFsmState AfterPreparing();                   // The state once the telegraph is over.
-            IFsmState OnInterrupt(EnemyPhase phase);      // An interrupting hit: null = ignored.
             void TickRecovery();
             bool TurnsWhileTracking { get; }              // Whether Track() also turns Facing.
         }
-        // The two beam patterns (Surveillance, Drone): they track while aiming, end every telegraph in the Locked
-        // shot, and drop an attack in progress into recovery on an interrupting hit.
+        // The two beam patterns (Surveillance, Drone): they track while aiming and end every telegraph in the Locked
+        // shot.
         private abstract class BeamRules : IPatternRules
         {
             protected readonly Context c;
@@ -31,12 +30,6 @@ namespace ActionPlatformer.Units.Fsm
             public abstract void EnterPreparing();
             public abstract IFsmState TickPreparing();
             public IFsmState AfterPreparing() => c.Locked;
-            public IFsmState OnInterrupt(EnemyPhase phase)
-            {
-                if (phase == EnemyPhase.Preparing || phase == EnemyPhase.Locked || phase == EnemyPhase.Dash)
-                { c.Combat.ClearAttack(); return c.Recover; }
-                return null;
-            }
             public abstract void TickRecovery();
         }
         // The definition is immutable at runtime; each unit gets its own graph and action state.
@@ -56,12 +49,12 @@ namespace ActionPlatformer.Units.Fsm
             public bool Vertical { get; set; }
             public float Progress => Duration <= 0 ? 1f : Mathf.Clamp01(Elapsed / Duration);
             public bool First = true;
-            public uint ObservedReposition, ObservedInterrupt;
+            public uint ObservedReposition, ObservedDamage;
             public Vector2 PreviousCenter;
             public Context(Unit owner, EnemyCombat2D combat, UnitHealth health, GroundMovement2D ground, FlyingMovement2D flying, EnemyFsmDefinition settings)
             {
                 Owner = owner; Combat = combat; Health = health; Ground = ground; Flying = flying; S = settings; Facing = combat.InitialFacing;
-                ObservedInterrupt = health.InterruptVersion;
+                ObservedDamage = health.DamageVersion;
                 Rules = CreateRules(settings.pattern, this);
                 Idle = new State(this, EnemyPhase.Idle); Turn = new State(this, EnemyPhase.Turning); Prepare = new State(this, EnemyPhase.Preparing);
                 Locked = new State(this, EnemyPhase.Locked); Dash = new State(this, EnemyPhase.Dash); Recover = new State(this, EnemyPhase.Recovery); Death = new State(this, EnemyPhase.Death);
@@ -80,6 +73,8 @@ namespace ActionPlatformer.Units.Fsm
                 }
             }
             public void Stop() { Ground?.Stop(); Flying?.Cruise(false); }
+            // Done being moved (launched, slammed, knocked) and, on legs, back on the ground.
+            public bool Settled => Ground != null ? !Ground.IsForcedMoving && Ground.IsGrounded : Flying == null || !Flying.IsForcedMoving;
             public void Cancel() { Stop(); Ground?.CancelForcedMovement(); Flying?.CancelForcedMovement(); Combat.ClearAttack(); }
             public void Track()
             {
@@ -123,12 +118,14 @@ namespace ActionPlatformer.Units.Fsm
             {
                 if (!c.Health.IsAlive && phase != EnemyPhase.Death) return c.Death;
                 c.SinceTelegraph += deltaTime;
-                // Ordinary hits never reset preparation; launches and slams stop an attack in progress.
-                if (c.Health.InterruptVersion != c.ObservedInterrupt)
+                // 2026-12-08 spec (common rules): any hit that deals damage stuns a living unit; the telegraph or
+                // attack in progress is dropped and not resumed. Another hit while stunned restarts the stun.
+                // A shield-blocked hit deals no damage and never gets here.
+                if (c.Health.DamageVersion != c.ObservedDamage)
                 {
-                    c.ObservedInterrupt = c.Health.InterruptVersion;
-                    IFsmState interrupted = c.Rules.OnInterrupt(phase);
-                    if (interrupted != null) return interrupted;
+                    c.ObservedDamage = c.Health.DamageVersion;
+                    if (phase == EnemyPhase.Reacting) c.Elapsed = 0f;
+                    else if (phase != EnemyPhase.Death) return c.React;
                 }
                 c.Elapsed += deltaTime;
                 switch (phase)
@@ -155,8 +152,8 @@ namespace ActionPlatformer.Units.Fsm
                     case EnemyPhase.Strike:
                         return c.Elapsed >= c.Duration ? c.Recover : null;
                     case EnemyPhase.Reacting:
-                        // Back on the ground and done being moved: the shield comes up again.
-                        return !c.Ground.IsForcedMoving && c.Ground.IsGrounded ? c.Idle : null;
+                        // Stunned until the time is up and it is done being moved; then a shield comes up again.
+                        return c.Elapsed >= S.stunDuration && c.Settled ? c.Idle : null;
                     case EnemyPhase.Recovery:
                         c.Rules.TickRecovery();
                         return c.Elapsed >= c.Duration ? c.Idle : null;
@@ -176,6 +173,7 @@ namespace ActionPlatformer.Units.Fsm
                 {
                     c.Cancel(); c.First = true; c.Facing = c.Combat.InitialFacing; c.Elapsed = 0; c.Phase = EnemyPhase.Idle;
                     c.Recognized = 0f; c.SinceTelegraph = float.PositiveInfinity;
+                    c.ObservedDamage = c.Health.DamageVersion; // a hit taken just before being switched off is not a stun later
                 }
             }
         }

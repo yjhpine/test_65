@@ -16,6 +16,8 @@ namespace ActionPlatformer.Units.Fsm
         [SerializeField, Min(.01f)] private float preparation = .85f;
         [SerializeField, Min(0)] private float recovery = 1.2f;
         [SerializeField, Min(0)] private float deathDuration = .6f;
+        [Tooltip("2026-12-08 spec: any hit that deals damage stuns a living unit this long; another hit restarts it.")]
+        [SerializeField, Min(0)] private float stunDuration = .6f;
         [Header("Shield (never walks; turns only when a telegraph starts)")]
         [SerializeField] private ShieldAttack shieldAttack;
         [Tooltip("Wait after the player is recognized before a telegraph may start.")]

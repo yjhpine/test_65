@@ -25,7 +25,7 @@ namespace ActionPlatformer.Units.Fsm
         [SerializeField, Min(0.05f)] private float attackInterval = 1f;
 
         [Header("Hit and death")]
-        [SerializeField, Min(0f)] private float hitStunDuration = 0.25f;
+        [SerializeField, Min(0f)] private float hitStunDuration = 0.6f;
         [Tooltip("Time spent in Death before deactivating the GameObject. Zero deactivates immediately.")]
         [SerializeField, Min(0f)] private float deathDelay = 0.8f;
 
@@ -87,13 +87,12 @@ namespace ActionPlatformer.Units.Fsm
             public readonly DeathState Death;
             public float Clock;
             public float NextAttackAt;
-            public uint ObservedDamage, ObservedInterrupt;
+            public uint ObservedDamage;
             private float nextScanAt;
 
             public Context(Unit owner, GroundMovement2D movement, UnitHealth health, UnitCombat2D combat, GroundUnitFsmDefinition settings)
             {
                 Owner = owner; Movement = movement; Health = health; Combat = combat; Settings = settings;
-                if (health != null) ObservedInterrupt = health.InterruptVersion;
                 WaitRight = new WaitState(this);
                 var walkRight = new WalkState(this, 1f);
                 var waitLeft = new WaitState(this);
@@ -142,14 +141,9 @@ namespace ActionPlatformer.Units.Fsm
                     if (context.Health.DamageVersion != context.ObservedDamage)
                     {
                         context.ObservedDamage = context.Health.DamageVersion;
-                        bool interrupted = context.Health.InterruptVersion != context.ObservedInterrupt;
-                        context.ObservedInterrupt = context.Health.InterruptVersion;
-                        // Ordinary hits leave an attack in progress running; launches and slams stop it.
-                        if (this != context.Attack || interrupted)
-                        {
-                            if (this != context.Hit) return context.Hit;
-                            context.Hit.RestartStun();
-                        }
+                        // 2026-12-08 spec: any hit stuns, cancelling an attack in progress; another hit restarts it.
+                        if (this != context.Hit) return context.Hit;
+                        context.Hit.RestartStun();
                     }
                 }
                 // An attack in progress also rides out ordinary knockback.

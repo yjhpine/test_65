@@ -23,5 +23,5 @@ MonoBehaviour:
   attackRange: 1.2
   attackWindup: 0.2
   attackInterval: 1
-  hitStunDuration: 0.25
+  hitStunDuration: 0.6
   deathDelay: 0.8

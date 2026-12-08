@@ -160,18 +160,17 @@ namespace ActionPlatformer.Tests
             Tick(); Assert.That(Phase, Is.EqualTo(RangedPhase.Idle), "off screen cancels the telegraph");
         }
 
-        [UnityTest] public IEnumerator LaunchCancelsTelegraphAndSweepButOrdinaryHitsDoNot()
+        [UnityTest] public IEnumerator AnyHitStunsAndCancelsTelegraphAndSweep()
         {
             yield return Spawn("SweepLaser", new Vector2(-5, 51));
             Telegraph();
             Health.ApplyDamage(1, Combat.Center + Vector2.left); Tick();
-            Assert.That(Phase, Is.EqualTo(RangedPhase.Preparing), "a basic hit keeps the telegraph");
-            Health.ApplyDamage(1, Combat.Center + Vector2.left, true, true); Tick();
-            Assert.That(Phase, Is.EqualTo(RangedPhase.Reacting)); Tick();
-            Assert.That(Phase, Is.EqualTo(RangedPhase.Idle), "not moved: back at once, the attack is not resumed");
+            Assert.That(Phase, Is.EqualTo(RangedPhase.Reacting), "a basic hit stuns and cancels the telegraph");
+            Tick(.58f); Assert.That(Phase, Is.EqualTo(RangedPhase.Reacting), "stunned for 0.6 s");
+            Tick(.03f); Assert.That(Phase, Is.EqualTo(RangedPhase.Idle), "the attack is not resumed");
             Tick(5f); Assert.That(Phase, Is.EqualTo(RangedPhase.Preparing));
             Tick(.41f); Assert.That(Phase, Is.EqualTo(RangedPhase.Sweeping)); Assert.That(Combat.SweepActive, Is.True);
-            Health.ApplyDamage(1, Combat.Center + Vector2.left, true, true); Tick();
+            Health.ApplyDamage(1, Combat.Center + Vector2.left); Tick();
             Assert.That(Phase, Is.EqualTo(RangedPhase.Reacting)); Assert.That(Combat.SweepActive, Is.False, "the live beam is removed");
         }
 

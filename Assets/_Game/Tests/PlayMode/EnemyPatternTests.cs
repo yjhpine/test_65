@@ -123,19 +123,39 @@ namespace ActionPlatformer.Tests
             SampleShield("Strike", "angry/pose/left");
         }
 
-        [UnityTest] public IEnumerator InterruptingHitKnocksTheShieldOutButOrdinaryHitsDoNot()
+        // 2026-12-08 spec (common rules): any hit that deals damage stuns a living enemy for 0.6 s, restarted by
+        // every further hit; a blocked hit does not.
+        [UnityTest] public IEnumerator AnyRealHitStunsTheShieldAndAnotherHitRestartsIt()
         {
             yield return Spawn("ShieldSoldier", Vector2.left);
             Tick(); Tick(.2f);
             Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing));
+            Assert.That(Health.ApplyDamage(1, Combat.Center + Vector2.left), Is.Zero);
+            Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing), "A blocked hit does not stun.");
             Health.ApplyDamage(1, Combat.Center + Vector2.right);
             Tick();
-            Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing), "A basic hit keeps the telegraph.");
-            Health.ApplyDamage(1, Combat.Center + Vector2.right, true, true);
-            Tick();
-            Assert.That(Phase, Is.EqualTo(EnemyPhase.Reacting), "A launch or slam stops the attack and drops the shield.");
-            Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Idle), "Not moved, so it is back on guard at once.");
+            Assert.That(Phase, Is.EqualTo(EnemyPhase.Reacting), "A basic slash from behind stuns and drops the shield.");
+            Assert.That(Combat.Guarding, Is.False);
+            Tick(.4f);
+            Assert.That(Health.ApplyDamage(1, Combat.Center + Vector2.left), Is.EqualTo(1), "The shield is down while stunned.");
+            Tick(); Tick(.58f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Reacting), "The second hit restarted the 0.6 s.");
+            Tick(.03f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Idle), "Stun over: back on guard.");
+            Assert.That(Combat.Guarding, Is.True);
             Tick(.3f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Idle), "The cancelled attack is not resumed.");
+        }
+
+        [UnityTest] public IEnumerator ABackHitEndsTheRushAndItsContact()
+        {
+            yield return Spawn("ShieldSoldier", Vector2.left * 1.5f);
+            int hp = target.CurrentHealth;
+            Tick(); Tick(.2f); Tick(.41f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Dash));
+            Health.ApplyDamage(1, Combat.Center + Vector2.right);
+            Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Reacting));
+            float x = enemy.transform.position.x;
+            float until = Time.realtimeSinceStartup + .3f;
+            while (Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(enemy.transform.position.x, Is.EqualTo(x).Within(.3f), "The rush stops where it was hit.");
+            Assert.That(target.CurrentHealth, Is.EqualTo(hp), "No contact damage after the hit.");
         }
 
         [UnityTest] public IEnumerator ShieldBlockAndHitReactWithoutResettingFsmAndClearOnReuse()
@@ -147,8 +167,7 @@ namespace ActionPlatformer.Tests
             Assert.That(Health.CurrentHealth, Is.EqualTo(75));
             Assert.That(Health.ApplyDamage(1, Combat.Center + Vector2.right), Is.EqualTo(1));
             SampleShield("Hit", "angry/pose/left");
-            Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing));
-            Assert.That(Combat.State.Elapsed, Is.EqualTo(.3f).Within(.001f));
+            Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Reacting), "A hit from behind stuns.");
             yield return new WaitForSeconds(.12f);
             Health.ApplyDamage(1, Combat.Center + Vector2.right);
             SampleShield("Hit", "angry/pose/left");
@@ -215,7 +234,7 @@ namespace ActionPlatformer.Tests
             yield return Spawn("ShieldSoldier",Vector2.right);
             Tick();Assert.That(Phase,Is.EqualTo(EnemyPhase.Idle));Assert.That(Combat.Facing,Is.EqualTo(-1),"Seeing the player behind does not turn it.");
             Tick(.2f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));Assert.That(Combat.Facing,Is.EqualTo(1),"It turns as the telegraph starts.");
-            MoveTarget(Combat.Center+Vector2.left);Tick(.2f);Health.ApplyDamage(1);Tick(.1f);
+            MoveTarget(Combat.Center+Vector2.left);Tick(.2f);Tick(.1f);
             Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));Assert.That(Combat.State.Elapsed,Is.EqualTo(.3f).Within(.001));
             Assert.That(Combat.Facing,Is.EqualTo(1),"Direction holds through the telegraph.");
         }
@@ -362,7 +381,7 @@ namespace ActionPlatformer.Tests
         {
             yield return Spawn("SurveillanceTurret",Vector2.left*3);
             Tick();Tick(1.01f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Locked));Vector2 aim=Combat.State.Aim;
-            MoveTarget(Combat.Center+Vector2.left*3+Vector2.up*2);Health.ApplyDamage(5);Tick(.41f);
+            MoveTarget(Combat.Center+Vector2.left*3+Vector2.up*2);Tick(.41f);
             Assert.That(Combat.ShotVersion,Is.EqualTo(1));Assert.That(target.CurrentHealth,Is.EqualTo(1000));Assert.That(Combat.State.Aim,Is.EqualTo(aim));
             MoveTarget(Combat.Center+Vector2.left*3);Tick(.2f);Assert.That(target.CurrentHealth,Is.EqualTo(1000));
             Tick(1.31f);Tick();Tick(1.01f);Tick(.41f);Assert.That(target.CurrentHealth,Is.EqualTo(990));Tick(.3f);Assert.That(target.CurrentHealth,Is.EqualTo(990));
@@ -513,7 +532,7 @@ namespace ActionPlatformer.Tests
         [UnityTest] public IEnumerator DroneLockedDirectionAndAttackClockSurviveKnockback()
         {
             yield return Spawn("FlyingDrone",Vector2.left*3);Tick();Tick(.81f);Vector2 aim=Combat.State.Aim;
-            Flying.ApplyForcedMovement(new Vector2(4,10),.35f);Health.ApplyDamage(2);
+            Flying.ApplyForcedMovement(new Vector2(4,10),.35f);
             yield return Step;yield return Step;Vector2 origin=Combat.Center;
             Assert.That(origin.y,Is.GreaterThan(54));Assert.That(Flying.IsForcedMoving,Is.True);
             MoveTarget(Combat.Center+Vector2.right*3);Tick(.41f);
@@ -549,23 +568,21 @@ namespace ActionPlatformer.Tests
             enemy.gameObject.SetActive(false);Assert.That(Flying.IsForcedMoving,Is.False);Assert.That(Combat.Target,Is.Null);
             enemy.gameObject.SetActive(true);Tick();Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));Tick(.76f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));Assert.That(Combat.ShotVersion,Is.Zero);
         }
-        [UnityTest] public IEnumerator BeamEnemyInterruptDuringTelegraphGoesToRecovery()
+        [UnityTest] public IEnumerator BeamEnemiesAreStunnedByAnyHitAndNeverFireTheCancelledShot()
         {
-            // Turret and drone share one interrupt rule: a launch or slam during preparation or the lock drops the attack.
-            foreach (var (name, toLock, recovery) in new[] { ("SurveillanceTurret", 1.01f, 1.51f), ("FlyingDrone", .81f, 1.21f) })
+            foreach (var (name, toLock) in new[] { ("SurveillanceTurret", 1.01f), ("FlyingDrone", .81f) })
             {
                 yield return Spawn(name, Vector2.left * 3);
                 Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing), name);
                 Health.ApplyDamage(1, Combat.Center + Vector2.left); Tick();
-                Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing), name + ": an ordinary hit keeps the telegraph.");
-                Health.ApplyDamage(1, Combat.Center + Vector2.left, true, true); Tick();
-                Assert.That(Phase, Is.EqualTo(EnemyPhase.Recovery), name + ": an interrupting hit in preparation goes to recovery.");
+                Assert.That(Phase, Is.EqualTo(EnemyPhase.Reacting), name + ": a basic hit stuns.");
                 Assert.That(Combat.Target, Is.Null, name + ": the attack is cleared.");
-                Tick(recovery); Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing), name + ": a new telegraph after recovery.");
+                Tick(.58f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Reacting), name);
+                Tick(.03f); Assert.That(Phase, Is.EqualTo(EnemyPhase.Idle), name + ": stun over.");
+                Tick(); Assert.That(Phase, Is.EqualTo(EnemyPhase.Preparing), name + ": a new telegraph.");
                 Tick(toLock); Assert.That(Phase, Is.EqualTo(EnemyPhase.Locked), name);
-                Health.ApplyDamage(1, Combat.Center + Vector2.left, true, true); Tick();
-                Assert.That(Phase, Is.EqualTo(EnemyPhase.Recovery), name + ": an interrupting hit while locked goes to recovery.");
-                Assert.That(Combat.Target, Is.Null, name + ": the attack is cleared.");
+                Health.ApplyDamage(1, Combat.Center + Vector2.left); Tick();
+                Assert.That(Phase, Is.EqualTo(EnemyPhase.Reacting), name + ": a basic hit while locked stuns.");
                 Tick(.41f); Assert.That(Combat.ShotVersion, Is.Zero, name + ": the locked shot is never fired.");
                 Cleanup();
             }

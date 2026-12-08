@@ -199,14 +199,18 @@ namespace ActionPlatformer.Tests
             Assert.That(target.CurrentHealth, Is.EqualTo(100));
         }
 
-        [Test] public void OrdinaryHitLeavesAnAttackInProgressRunning()
+        [Test] public void AnyHitStopsTheAttackAndStunsForSixTenths()
         {
             StartAttack();
             Health.ApplyDamage(1);
             enemy.Fsm.Tick(0f);
-            Assert.That(State, Is.EqualTo("AttackState"));
+            Assert.That(State, Is.EqualTo("HitState"), "A basic hit stuns.");
             enemy.Fsm.Tick(0.21f);
-            Assert.That(target.CurrentHealth, Is.EqualTo(95), "A basic hit does not cancel the windup.");
+            Assert.That(target.CurrentHealth, Is.EqualTo(100), "The windup was cancelled.");
+            enemy.Fsm.Tick(0.38f);
+            Assert.That(State, Is.EqualTo("HitState"), "Stunned for 0.6 s.");
+            enemy.Fsm.Tick(0.02f);
+            Assert.That(State, Is.Not.EqualTo("HitState"));
         }
 
         [Test] public void InterruptingHitStopsAttackAndRepeatedDamageRestartsStun()
@@ -221,7 +225,7 @@ namespace ActionPlatformer.Tests
             enemy.Fsm.Tick(0.15f);
             Assert.That(State, Is.EqualTo("HitState"));
             Assert.That(target.CurrentHealth, Is.EqualTo(100));
-            enemy.Fsm.Tick(0.11f);
+            enemy.Fsm.Tick(0.46f);
             Assert.That(State, Is.EqualTo("AttackState"));
             enemy.Fsm.Tick(0f);
             Assert.That(target.CurrentHealth, Is.EqualTo(100), "Interrupted windup cannot apply deferred damage.");
@@ -317,7 +321,7 @@ namespace ActionPlatformer.Tests
             yield return WaitForPresentation(() => animator.GetCurrentAnimatorStateInfo(0).IsName("Attack"), "Attack entry");
             Health.ApplyDamage(1, Health.transform.position, true, true);
             yield return WaitForPresentation(() => animator.GetCurrentAnimatorStateInfo(0).IsName("Hit"), "Hit interruption");
-            enemy.Fsm.Tick(0.16f);
+            enemy.Fsm.Tick(0.39f);
             yield return WaitForPresentation(() => renderer.sprite.name == "Hit_1", "Hit final frame");
             Health.ApplyDamage(1);
             yield return WaitForPresentation(() => renderer.sprite.name == "Hit_0", "Repeated hit restarts frame zero");
