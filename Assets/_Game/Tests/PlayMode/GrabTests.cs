@@ -513,14 +513,19 @@ namespace ActionPlatformer.Tests
             }
         }
 
-        [UnityTest] public IEnumerator ThrownIntoAWallDiesOutright()
+        // 12-08: a wall only ends the flight; it no longer kills (another monster still does).
+        [UnityTest] public IEnumerator ThrownIntoAWallStopsThereAndLives()
         {
             Block(new Vector2(6f, FloorTop + 3f), new Vector2(1f, 6f));
             yield return SpawnPlayer();
             yield return GrabPatrol();
             yield return ClickToward(new Vector2(6f, 0f));
-            yield return UntilDead(EnemyHealth);
-            Assert.That(EnemyHealth.IsAlive, Is.False);
+            var flight = enemy.GetComponent<ILaunchable>();
+            float until = Time.time + 1.5f;
+            while (flight.IsLaunched && Time.time < until) yield return Step;
+            Assert.That(flight.IsLaunched, Is.False, "the wall ended the flight");
+            Assert.That(EnemyHealth.IsAlive, Is.True, "a wall no longer kills");
+            Assert.That(enemy.GetComponent<Collider2D>().bounds.max.x, Is.LessThan(5.55f), "stopped at the wall");
         }
 
         [UnityTest] public IEnumerator ThrownIntoAnotherOnlyTheThrownOneDies()

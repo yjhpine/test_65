@@ -7,7 +7,7 @@ using UnityEngine;
 namespace ActionPlatformer.Player
 {
     // A launching blow shared by the shield burst and the charged strike: damages monsters in the radius that have a solid
-    // sight line, launches the survivors, and kills a launched one outright when it strikes a wall, ceiling or monster.
+    // sight line, launches the survivors, and kills a launched one outright when it strikes another monster.
     public static class PlayerLaunchStrike
     {
         // A reach beside the radius: the inside of an ellipse's sweep in front (the charged strike's crescent, 2026-11-30).
@@ -105,14 +105,15 @@ namespace ActionPlatformer.Player
             return new Vector2(rusher.Center.x + rusher.Facing * (body.bounds.extents.x + 1f), center.y);
         }
 
-        // The wall, ceiling and monster kill every launch shares.
+        // The monster kill every launch shares. A wall or a ceiling only ends the flight (12-08, the spec leaves it open):
+        // the mover has already stopped it, and it falls from there.
         public static Action<LaunchImpact> CrushOnImpact(UnitHealth victim, Vector2 direction, uint version,
             Action<PlayerHitPresentation> present) => impact => Crush(victim, impact, direction, version, present);
 
         private static void Crush(UnitHealth victim, LaunchImpact impact, Vector2 direction, uint version,
             Action<PlayerHitPresentation> present)
         {
-            if (victim == null || !victim.IsAlive) return;
+            if (impact.Kind != LaunchImpactKind.Unit || victim == null || !victim.IsAlive) return;
             int before = victim.CurrentHealth;
             int dealt = victim.ApplyDamage(before);
             if (dealt > 0) present?.Invoke(new PlayerHitPresentation(version, PlayerAttack.Shockwave, victim, impact.Point,

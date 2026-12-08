@@ -103,75 +103,25 @@ namespace ActionPlatformer.Tests
         }
 
 #if UNITY_EDITOR
-        [UnityTest] public IEnumerator StrongStrikeWallKillCountsTowardTheRoomClear()
+        // 12-08: a wall or a ceiling no longer kills a launch; another monster still does, and that kill counts toward
+        // the room clear like any other (the strike, the burst and the throw all share PlayerLaunchStrike.Crush).
+        [UnityTest] public IEnumerator ThrownIntoAnotherKillCountsTowardTheRoomClear()
         {
             var enemies = flow.ActiveEnemies.ToList();
             var victim = enemies.First(e => e.Owner.Definition.UnitId == "enemy.patrol");
-            foreach (var other in enemies) if (other != victim) other.ApplyDamage(int.MaxValue);
+            var obstacle = enemies.First(e => e != victim && e.GetComponent<GroundMovement2D>() != null);
+            foreach (var other in enemies) if (other != victim && other != obstacle) other.ApplyDamage(int.MaxValue);
             yield return null;
             var exit = Object.FindObjectsByType<StageGate>(FindObjectsSortMode.None)
                 .Where(g => g.EntryX < flow.CurrentRestArea.NextEntry.EntryX).OrderByDescending(g => g.EntryX).First();
             victim.Owner.Fsm.Stop();
+            obstacle.Owner.Fsm.Stop();
             var body = victim.GetComponent<Rigidbody2D>();
-            var wall = new GameObject("Strong strike test wall");
-            wall.transform.position = body.position + new Vector2(2f, 2f);
-            wall.AddComponent<BoxCollider2D>().size = new Vector2(.4f, 6f);
-            player.Motor.Teleport(body.position + new Vector2(-1.5f, .3f));
-            Physics2D.SyncTransforms();
-            yield return new WaitForFixedUpdate();
-            var tuning = UnityEditor.AssetDatabase.LoadAssetAtPath<StrongStrikeTuning>("Assets/_Game/Data/StrongStrikeTuning.asset");
-            Assert.That(player.Combat.TryStrongAttack(Vector2.right, tuning, Time.timeAsDouble), Is.True);
-            float deadline = Time.realtimeSinceStartup + 3f;
-            while (victim.IsAlive && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.That(victim.IsAlive, Is.False);
-            yield return Until(EncounterPhase.TransferPending);
-            Assert.That(flow.RemainingEnemies, Is.Zero);
-            Assert.That(exit.IsLocked, Is.False);
-            Object.Destroy(wall);
-        }
-
-        [UnityTest] public IEnumerator BurstWallKillCountsTowardTheRoomClear()
-        {
-            var enemies = flow.ActiveEnemies.ToList();
-            var victim = enemies.First(e => e.Owner.Definition.UnitId == "enemy.patrol");
-            foreach (var other in enemies) if (other != victim) other.ApplyDamage(int.MaxValue);
-            yield return null;
-            Assert.That(flow.RemainingEnemies, Is.EqualTo(1));
-            var exit = Object.FindObjectsByType<StageGate>(FindObjectsSortMode.None)
-                .Where(g => g.EntryX < flow.CurrentRestArea.NextEntry.EntryX).OrderByDescending(g => g.EntryX).First();
-            Assert.That(exit.IsLocked, Is.True);
-            victim.Owner.Fsm.Stop();
-            var body = victim.GetComponent<Rigidbody2D>();
-            var wall = new GameObject("Burst test wall");
-            wall.transform.position = body.position + new Vector2(2f, 2f);
-            wall.AddComponent<BoxCollider2D>().size = new Vector2(.4f, 6f);
-            Physics2D.SyncTransforms();
-            var tuning = UnityEditor.AssetDatabase.LoadAssetAtPath<ShieldTuning>("Assets/_Game/Data/ShieldTuning.asset");
-            Vector2 center = (Vector2)victim.GetComponent<Collider2D>().bounds.center + Vector2.left * 1.2f;
-            Assert.That(ShieldBurst.Execute(player, center, 1f, tuning,
-                new System.Collections.Generic.List<Collider2D>(16), new System.Collections.Generic.List<RaycastHit2D>(16), null), Is.EqualTo(1));
-            float deadline = Time.realtimeSinceStartup + 3f;
-            while (victim.IsAlive && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.That(victim.IsAlive, Is.False);
-            yield return Until(EncounterPhase.TransferPending);
-            Assert.That(flow.RemainingEnemies, Is.Zero);
-            Assert.That(exit.IsLocked, Is.False);
-            Object.Destroy(wall);
-        }
-
-        [UnityTest] public IEnumerator ThrownWallKillCountsTowardTheRoomClear()
-        {
-            var enemies = flow.ActiveEnemies.ToList();
-            var victim = enemies.First(e => e.Owner.Definition.UnitId == "enemy.patrol");
-            foreach (var other in enemies) if (other != victim) other.ApplyDamage(int.MaxValue);
-            yield return null;
-            var exit = Object.FindObjectsByType<StageGate>(FindObjectsSortMode.None)
-                .Where(g => g.EntryX < flow.CurrentRestArea.NextEntry.EntryX).OrderByDescending(g => g.EntryX).First();
-            victim.Owner.Fsm.Stop();
-            var body = victim.GetComponent<Rigidbody2D>();
-            var wall = new GameObject("Throw test wall");
-            wall.transform.position = body.position + new Vector2(2f, 2f);
-            wall.AddComponent<BoxCollider2D>().size = new Vector2(.4f, 6f);
+            Bounds victimBounds = victim.GetComponent<Collider2D>().bounds, obstacleBounds = obstacle.GetComponent<Collider2D>().bounds;
+            // Standing on the same floor, 1.5 to the victim's right.
+            var obstacleBody = obstacle.GetComponent<Rigidbody2D>();
+            obstacleBody.position += new Vector2(victimBounds.max.x + 1.5f - obstacleBounds.min.x, victimBounds.min.y - obstacleBounds.min.y);
+            obstacle.transform.position = obstacleBody.position;
             player.Motor.Teleport(body.position + new Vector2(-1.2f, .3f));
             Physics2D.SyncTransforms();
             yield return new WaitForFixedUpdate();
@@ -180,11 +130,15 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Grab.Throw(capsule.bounds.center, Vector2.right, null), Is.True);
             float deadline = Time.realtimeSinceStartup + 3f;
             while (victim.IsAlive && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.That(victim.IsAlive, Is.False);
+            Assert.That(victim.IsAlive, Is.False, "thrown into another monster");
+            Assert.That(obstacle.IsAlive, Is.True, "only the thrown one dies");
+            yield return null;
+            Assert.That(flow.RemainingEnemies, Is.EqualTo(1));
+            Assert.That(exit.IsLocked, Is.True);
+            obstacle.ApplyDamage(int.MaxValue);
             yield return Until(EncounterPhase.TransferPending);
             Assert.That(flow.RemainingEnemies, Is.Zero);
             Assert.That(exit.IsLocked, Is.False);
-            Object.Destroy(wall);
         }
 #endif
 

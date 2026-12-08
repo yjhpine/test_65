@@ -522,16 +522,23 @@ namespace ActionPlatformer.Tests
             Assert.That(Body(enemy).linearVelocity.y, Is.LessThan(-1f));
         }
 
-        [UnityTest] public IEnumerator LaunchedByStrikeIntoWallDies()
+        // 12-08: a wall only ends the flight; it no longer kills (another monster still does).
+        [UnityTest] public IEnumerator LaunchedByStrikeIntoAWallLives()
         {
             yield return ChargeUp(new Vector2(4f, .3f));
             var enemy = Patrol(1.2f);
             Wall(3.2f);
             yield return null; yield return Step;
             yield return Release();
-            float until = Time.time + 2f;
-            while (enemy.IsAlive && Time.time < until) yield return Step;
-            Assert.That(enemy.IsAlive, Is.False);
+            var flight = enemy.GetComponent<ILaunchable>();
+            float until = Time.time + 1f;
+            while (!flight.IsLaunched && Time.time < until) yield return Step;
+            Assert.That(flight.IsLaunched, Is.True, "the strike launched it");
+            until = Time.time + 2f;
+            while (flight.IsLaunched && Time.time < until) yield return Step;
+            Assert.That(flight.IsLaunched, Is.False, "the wall ended the flight");
+            Assert.That(enemy.IsAlive, Is.True, "a wall no longer kills");
+            Assert.That(enemy.GetComponent<Collider2D>().bounds.max.x, Is.LessThan(3.05f), "stopped at the wall");
         }
 
         // Both in front of her (12-03: nothing behind her is struck): the soldier facing her, so its front shield is

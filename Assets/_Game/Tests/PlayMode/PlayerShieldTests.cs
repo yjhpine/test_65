@@ -267,14 +267,23 @@ namespace ActionPlatformer.Tests
             Assert.That(hidden.CurrentHealth, Is.EqualTo(50));
         }
 
-        [UnityTest] public IEnumerator LaunchedIntoWallDiesOutright()
+        // 12-08: a wall or a ceiling only ends the flight; it no longer kills (another monster still does).
+        [UnityTest] public IEnumerator LaunchedIntoAWallOrACeilingStopsAndLives()
         {
-            var enemy = Patrol(1.2f);
+            var right = Patrol(1.2f);
+            var left = Patrol(-1.2f);
             Wall(3.2f);
+            Wall(-2.6f, 122.1f, .2f, 3f);   // a ceiling over the left one's way, short of the player
             yield return null; yield return Step;
-            Assert.That(Explode(), Is.EqualTo(1));
-            yield return UntilDead(enemy);
-            Assert.That(enemy.IsAlive, Is.False, "hitting the wall kills whatever health is left");
+            Assert.That(Explode(), Is.EqualTo(2));
+            var rightFlight = right.GetComponent<ILaunchable>();
+            var leftFlight = left.GetComponent<ILaunchable>();
+            float until = Time.time + 2f;
+            while ((rightFlight.IsLaunched || leftFlight.IsLaunched) && Time.time < until) yield return Step;
+            Assert.That(rightFlight.IsLaunched || leftFlight.IsLaunched, Is.False, "the wall and the ceiling ended both flights");
+            Assert.That(right.IsAlive, Is.True, "a wall no longer kills");
+            Assert.That(left.IsAlive, Is.True, "a ceiling no longer kills");
+            Assert.That(right.GetComponent<Collider2D>().bounds.max.x, Is.LessThan(3.05f), "stopped at the wall");
         }
 
         [UnityTest] public IEnumerator LaunchedIntoAnotherOnlyTheFlyerDies()

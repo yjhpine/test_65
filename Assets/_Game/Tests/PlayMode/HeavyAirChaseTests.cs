@@ -263,14 +263,16 @@ namespace ActionPlatformer.Tests
         [UnityTest] public IEnumerator APursuitWhoseTargetDiesIsDropped()
         {
             var enemy = Patrol(1.5f);
-            Block(new Vector2(2.4f, 153f), new Vector2(.4f, 5f));
             yield return Strike(new Vector2(4f, 0f), enemy);
+            // 12-08: a wall no longer kills a launch; it dies in flight from a blow instead.
+            Assert.That(enemy.GetComponent<ILaunchable>().IsLaunched, Is.True);
+            enemy.ApplyDamage(enemy.CurrentHealth);
             uint before = player.Glitch.SuccessVersion;
             Vector2 at = player.Motor.Position;
             yield return Shift(EmptyAir);
             yield return new WaitForSecondsRealtime(.3f);
             yield return new WaitForSeconds(.3f);
-            Assert.That(enemy.IsAlive, Is.False, "crushed on the wall");
+            Assert.That(enemy.IsAlive, Is.False, "killed in flight");
             Assert.That(player.Glitch.SuccessVersion, Is.EqualTo(before), "the chase was dropped");
             Assert.That(Mathf.Abs(player.Motor.Position.x - at.x), Is.LessThan(1f));
         }
