@@ -290,16 +290,36 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Glitch.ArrivalTarget, Is.Null);
         }
 
-        [UnityTest] public IEnumerator AirborneShowsNoTerrainTarget()
+        // 2026-12-08 (user decision): a terrain teleport works in the air too. Its colour there is the last one stood on or
+        // hung on, so jumping does not open faces of other colours.
+        [UnityTest] public IEnumerator InTheAirTheTeleportReachesTheColourLastStoodOn()
         {
             yield return Arena();
             input.Command.JumpPressed = input.Command.JumpHeld = true;
             yield return null; yield return Settle(4);
+            input.Command.JumpPressed = false;
             Assert.That(player.IsGrounded, Is.False);
             yield return Aim(new Vector2(6f, 225f));
-            Assert.That(player.GlitchPreview.Visible, Is.False, "no terrain target in the air");
+            Assert.That(player.GlitchPreview.Visible && player.GlitchPreview.CanExecute, Is.True, "the ledge is a target in the air");
             yield return Shift(new Vector2(6f, 225f));
-            Assert.That(PlayerCenter.x, Is.EqualTo(0f).Within(.3f), "no teleport in the air");
+            yield return Settle(10);
+            Assert.That(PlayerCenter.x, Is.EqualTo(6f).Within(.1f));
+            Assert.That(PlayerCenter.y, Is.GreaterThan(LedgeTop), "on the ledge");
+        }
+
+        [UnityTest] public IEnumerator InTheAirAFaceOfAnotherColourStaysOutOfReach()
+        {
+            yield return Arena();
+            Link(TerrainAt(new Vector2(0f, 220f)), 1);
+            Link(TerrainAt(new Vector2(6f, 224f)), 2);
+            input.Command.JumpPressed = input.Command.JumpHeld = true;
+            yield return null; yield return Settle(4);
+            input.Command.JumpPressed = false;
+            Assert.That(player.IsGrounded, Is.False);
+            yield return Aim(new Vector2(6f, 225f));
+            Assert.That(player.GlitchPreview.Visible, Is.False, "the ledge is another colour than the floor jumped from");
+            yield return Shift(new Vector2(6f, 225f));
+            Assert.That(PlayerCenter.x, Is.EqualTo(0f).Within(.3f), "no teleport");
         }
 
         [UnityTest] public IEnumerator InTheAirAimAssistStillReachesTheEnemy()
@@ -310,7 +330,9 @@ namespace ActionPlatformer.Tests
             input.Command.JumpPressed = input.Command.JumpHeld = true;
             yield return null; yield return Settle(4);
             Assert.That(player.IsGrounded, Is.False);
-            yield return Shift(new Vector2(1.5f, FloorTop + .5f));   // beside the pig, near the floor, outside its arrival zone
+            // Beside the pig and above its arrival zone, with no face within reach of the cursor: since 12-08 a face near
+            // the cursor wins in the air too (as on the ground), so this aims where only the aim assist can find a target.
+            yield return Shift(new Vector2(1.5f, FloorTop + 2.5f));
             Assert.That(player.Glitch.ArrivalTarget, Is.SameAs(target.GetComponent<UnitHealth>()));
         }
 

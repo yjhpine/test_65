@@ -405,7 +405,7 @@ namespace ActionPlatformer.Player
         {
             if (!pendingSurface) return false;
             pendingSurface = false;
-            if (Glitch == null || grabTuning == null || !StandsOnTerrain || IsUnderground || !CanReposition(now) ||
+            if (Glitch == null || grabTuning == null || IsUnderground || !CanReposition(now) ||
                 !Glitch.PreviewSurface(surfaceCursor, grabTuning.SurfaceAimRadius, StandingGroup, now, out _).CanExecute) return false;
             // Active domains are checked at the start (no movement) and at the arrival, as for enemy glitches.
             if (GlitchHazards.Count > 0 && GlitchHazards.Contains(BodyCenter)) { DieInGlitchHazard(); return false; }
@@ -921,9 +921,6 @@ namespace ActionPlatformer.Player
             return true;
         }
 
-        // A terrain teleport needs the feet on terrain (or a hang on a wall or ceiling).
-        private bool StandsOnTerrain => (Motor != null && Motor.IsGrounded) || IsClinging;
-
         // The face near the cursor as the glitch rules see it (range, view, gate, space, cooldown), before this
         // player's own state (busy, hurt). Not visible when no face of the standing colour is near.
         private GlitchPreview RawSurfacePreview(Vector2 cursor) => grabTuning == null ? default :
@@ -931,7 +928,7 @@ namespace ActionPlatformer.Player
 
         private void TakeSurface(PlayerCommand command, Vector2 cursor, GlitchPreview preview)
         {
-            if (preview.CanExecute && (!StandsOnTerrain || !CanReposition(Time.timeAsDouble) || health.DamageVersion != observedDamage))
+            if (preview.CanExecute && (!CanReposition(Time.timeAsDouble) || health.DamageVersion != observedDamage))
             { preview.CanExecute = false; preview.Reason = GlitchBlockReason.Busy; }
             if (preview.Reason == GlitchBlockReason.Cooldown && IsJammed) preview.Reason = GlitchBlockReason.Jammed;
             if (preview.CanExecute && GlitchHazards.Count > 0)
@@ -1015,8 +1012,18 @@ namespace ActionPlatformer.Player
             if (Glitch == null) { bufferedGlitch = false; return; }
             bufferedGlitchRequest = ChooseGlitch(awaitCursor, false, default, awaitMove, out bufferedGlitchIsPursuit, out _);
         }
-        // The colour under the feet, or of the wall or ceiling hung on; -1 (no face matches) in the air.
-        private int StandingGroup => IsClinging ? Cling.Group : Motor != null && Motor.Ground != null ? GroundGroup() : -1;
+        // The colour under the feet, or of the wall or ceiling hung on. In the air (12-08: the terrain teleport works there
+        // too) it is the last one stood on or hung on, so a jump does not open faces of other colours; -1 before any.
+        private int StandingGroup
+        {
+            get
+            {
+                int group = IsClinging ? Cling.Group : Motor != null && Motor.Ground != null ? GroundGroup() : -1;
+                if (group >= 0) lastStandingGroup = group;
+                return lastStandingGroup;
+            }
+        }
+        private int lastStandingGroup = -1;
         // The terrain a hang reads along its face (the glitch's obstacles; Default without glitch tuning).
         private int TerrainMask => glitchTuning != null ? glitchTuning.ObstacleMask : 1;
 
@@ -1093,6 +1100,7 @@ namespace ActionPlatformer.Player
             // turn toward their target, so she stays facing it after (side and air swings already keep their start).
             if (Combat != null && Combat.IsAttacking) facing = Combat.Facing;
             CarryHeld();
+            _ = StandingGroup;   // keeps the last colour stood on for a teleport from the air
         }
 
         private void StepPhysics()
