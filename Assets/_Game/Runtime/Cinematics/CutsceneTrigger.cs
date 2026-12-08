@@ -8,6 +8,7 @@ namespace ActionPlatformer.Cinematics
         [SerializeField] private CutsceneRunner runner;
         [SerializeField] private BoxCollider2D area;
         [SerializeField] private bool oncePerScene = true;
+        public CutsceneRunner Runner => runner;
         private Collider2D playerBody;
         private bool wasInside;
         public bool HasCompleted { get; private set; }

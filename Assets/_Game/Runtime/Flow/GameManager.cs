@@ -224,12 +224,12 @@ namespace ActionPlatformer.Flow
                 !player.TryGetComponent(out playerBody) || !player.isActiveAndEnabled || player.Motor == null ||
                 playerHealth.MaxHealth <= 0 || layout.gameObject.scene.buildIndex < 0 ||
                 (bossArena != null && !bossArena.IsConfigured))
-                return Reject(layout);
+                return Reject(layout, Explain(layout));
             var entry = TakeEntry(layout.gameObject.scene);
             playerHealth.SetMaxHealth(HeartsFor(entry));
             progress = new StageProgress(player, playerHealth, playerBody, requiredEnemies, encounters, goal,
                 cinematics, view, layout.TransferTerrainMask, layout.gameObject.scene, layout, FailConfiguration);
-            if (!progress.TryInitialize(entry.Checkpoint)) return Reject(layout);
+            if (!progress.TryInitialize(entry.Checkpoint)) return Reject(layout, Explain(layout));
             stage = layout;
             initialized = true;
             SubscribeStageView(true);
@@ -254,9 +254,19 @@ namespace ActionPlatformer.Flow
             view.ShowStage(false);
         }
 
-        private bool Reject(StageLayout layout)
+        // The first thing the layout itself reports, else what only the running game can see.
+        private string Explain(StageLayout layout)
         {
-            Debug.LogError(ConfigurationErrorMessage, layout);
+            var problems = layout.FindProblems();
+            if (problems.Count > 0) return problems[0];
+            if (view == null || !view.IsConfigured) return "GameManager 프리팹의 StageFlowView 연결이 빠졌어요.";
+            if (player != null && (!player.isActiveAndEnabled || player.Motor == null)) return "플레이어가 꺼져 있거나 아직 준비되지 않았어요.";
+            return "웨이브 1의 적이 꺼져 있어요: 첫 웨이브 적은 켜 두세요(등장 트리거로 숨긴 적은 괜찮아요).";
+        }
+
+        private bool Reject(StageLayout layout, string reason)
+        {
+            Debug.LogError(ConfigurationErrorMessage + "\n" + reason, layout);
             Release();
             transition?.FailPreparing(SceneTransition.PrepareFailedMessage);
             return false;

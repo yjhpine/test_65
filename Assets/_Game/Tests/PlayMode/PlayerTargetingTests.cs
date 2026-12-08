@@ -99,7 +99,7 @@ namespace ActionPlatformer.Tests
 
         private static int Hit(PlayerHitter hitter, List<Collider2D> overlaps, ISet<UnitHealth> struck, StruckRule rule,
             HitDirection direction = HitDirection.FromOriginToOverlap, bool requireSight = false, SightRule sight = SightRule.IgnoreOneWay) =>
-            hitter.Damage(overlaps, 10, Origin, struck, rule, direction, requireSight, sight);
+            hitter.Damage(overlaps, 1, Origin, struck, rule, direction, requireSight, sight); // 1: the stand-in has 3 hearts (12-08)
 
         [UnityTest] public IEnumerator FacingFilterSkipsTargetBehind()
         {

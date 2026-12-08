@@ -208,7 +208,7 @@ namespace ActionPlatformer.Tests
         [UnityTest] public IEnumerator DamageCancelsTheCharge()
         {
             yield return PressAndHold(.4f);
-            health.ApplyDamage(5);
+            health.ApplyDamage(1);
             yield return null; yield return new WaitForSeconds(.1f);
             yield return Release();
             Assert.That(player.Charge.ReleaseVersion, Is.Zero);

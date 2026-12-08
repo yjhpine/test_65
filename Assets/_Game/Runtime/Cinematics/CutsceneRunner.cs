@@ -63,14 +63,16 @@ namespace ActionPlatformer.Cinematics
         public float MaxLandingWait { get => maxLandingWait; set { if (!IsRunning && float.IsFinite(value) && value >= 0) maxLandingWait = value; } }
         public double CurrentTime => currentTime;
         public event Action<CutsceneEndReason> Finished;
-        // The persistent GameManager has this scene's stage registered and playing.
+        // The persistent GameManager has this scene's stage registered and playing. A scene with no stage at all
+        // (a test level) has nothing to wait for, so its cutscenes play too.
         private bool StagePlaying
         {
             get
             {
                 var game = GameManager.Existing;
-                return game != null && game.Stage != null && game.Stage.gameObject.scene == gameObject.scene &&
-                    game.State == StageState.Playing;
+                if (game != null && game.Stage != null && game.Stage.gameObject.scene == gameObject.scene)
+                    return game.State == StageState.Playing;
+                return StageLayout.FindIn(gameObject.scene) == null;
             }
         }
 
@@ -82,20 +84,38 @@ namespace ActionPlatformer.Cinematics
             {
                 if (track is DialogueTrack || track is FadeTrack) director.SetGenericBinding(track, view);
                 if (track is CinemachineTrack && coordinator != null && coordinator.CameraRig != null)
-                    { director.SetGenericBinding(track, coordinator.CameraRig.Brain); director.SetReferenceValue(new PropertyName("CutsceneEntryCamera"), coordinator.CameraRig.EntryCamera); }
+                    { director.SetGenericBinding(track, coordinator.CameraRig.Brain); director.SetReferenceValue(EntryCameraName, coordinator.CameraRig.EntryCamera); }
             }
         }
+        private static readonly PropertyName EntryCameraName = new PropertyName("CutsceneEntryCamera");
+
+        // Left empty, the player and the coordinator are the ones in this runner's scene.
+        private PlayerUnit LinkedPlayer => player != null ? player : StageLayout.FindInScene<PlayerUnit>(gameObject.scene, false);
+        private CutsceneCoordinator LinkedCoordinator =>
+            coordinator != null ? coordinator : StageLayout.FindInScene<CutsceneCoordinator>(gameObject.scene, true);
+
+        private void Awake() => FillFromScene();
+
+        private void FillFromScene()
+        {
+            if (!Application.isPlaying) return;
+            if (player == null) player = LinkedPlayer;
+            if (coordinator == null) coordinator = LinkedCoordinator;
+        }
+
         public bool TryValidate(out string error)
         {
             error = null;
+            var player = LinkedPlayer;
+            var coordinator = LinkedCoordinator;
             if (director == null || !(director.playableAsset is TimelineAsset timeline) || timeline.duration <= 0 ||
                 double.IsInfinity(timeline.duration)) error = "유효한 Timeline을 지정하세요.";
             else if (view == null || !view.IsConfigured) error = "대화 UI의 Document, UXML, Panel Settings를 연결하세요.";
             else if (coordinator == null || coordinator.CameraRig == null || !coordinator.CameraRig.IsConfigured)
                 error = "씬의 CutsceneCoordinator와 카메라 연결을 확인하세요.";
-            else if (player == null || StageLayout.FindIn(gameObject.scene) == null || cutsceneInput == null ||
+            else if (player == null || cutsceneInput == null ||
                 cutsceneInput.FindAction("Cutscene/Confirm") == null || cutsceneInput.FindAction("Cutscene/Skip") == null)
-                error = "플레이어, 스테이지 흐름, 연출 입력을 연결하세요.";
+                error = "플레이어와 연출 입력을 연결하세요.";
             else if (player.gameObject.scene != gameObject.scene || coordinator.gameObject.scene != gameObject.scene)
                 error = "연출 연결은 같은 씬에 있어야 합니다.";
             else if (float.IsNaN(returnDuration) || float.IsInfinity(returnDuration) || returnDuration < 0)
@@ -132,7 +152,9 @@ namespace ActionPlatformer.Cinematics
                     if (clip.asset is DialogueClip dialogue && (float.IsNaN(dialogue.CharactersPerSecond) ||
                         float.IsInfinity(dialogue.CharactersPerSecond) || dialogue.CharactersPerSecond < 0))
                     { error = "글자 출력 속도는 유한한 0 이상의 값이어야 합니다."; return false; }
-                    if (clip.asset is CinemachineShot shot && shot.VirtualCamera.Resolve(director) == null)
+                    // The coordinator binds the start camera at play time, so that one needs no saved reference.
+                    if (clip.asset is CinemachineShot shot && shot.VirtualCamera.Resolve(director) == null &&
+                        !(shot.VirtualCamera.exposedName == EntryCameraName && coordinator.CameraRig.EntryCamera != null))
                     { error = "Cinemachine Shot에 카메라를 연결하세요."; return false; }
                 }
             }
@@ -148,6 +170,7 @@ namespace ActionPlatformer.Cinematics
         public bool TryPlay()
         {
             if (!Application.isPlaying || !isActiveAndEnabled || IsRunning) return false;
+            FillFromScene();
             if (!TryValidate(out string error)) { Debug.LogError(error, this); return false; }
             boundSpeakers.Clear();
             foreach (var track in ((TimelineAsset)director.playableAsset).GetOutputTracks())

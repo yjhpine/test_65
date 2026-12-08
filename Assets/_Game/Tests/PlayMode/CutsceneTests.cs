@@ -129,6 +129,122 @@ namespace ActionPlatformer.Tests
                 }
             }
         }
+#if UNITY_EDITOR
+        // 2026-12-08: enemies can come out when a cutscene ends, wired in the inspector (runner Completed -> trigger Spawn).
+        // A trigger set not to fire on entry waits for that call; a cutscene cut short by a hit brings nothing out.
+        // 2026-12-08: a runner whose Player and Coordinator are left empty uses the ones in its scene, and the start camera
+        // the coordinator binds at play time needs no saved reference in the scene.
+        [UnityTest] public IEnumerator AnUnlinkedRunnerUsesThePlayerAndCameraOfItsScene()
+        {
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(CutsceneRunner).GetField("player", flags).SetValue(runner, null);
+            typeof(CutsceneRunner).GetField("coordinator", flags).SetValue(runner, null);
+            runner.Director.ClearReferenceValue(new PropertyName("CutsceneEntryCamera"));
+            Assert.That(runner.TryValidate(out string error), Is.True, error);
+            Assert.That(runner.TryPlay(), Is.True);
+            Assert.That(runner.Player, Is.SameAs(player));
+            yield return Until(() => runner.State == CutsceneState.Playing || runner.State == CutsceneState.Waiting);
+            runner.Skip();
+            yield return Until(() => finished == 1);
+            AssertRestored();
+        }
+
+        // 2026-12-08: a scene with no stage at all (a test level such as TuningLab) still plays its cutscenes.
+        // A scene that has a stage keeps the old rule: only while that stage is registered and playing.
+        [UnityTest] public IEnumerator ACutscenePlaysInASceneWithNoStage()
+        {
+            Object.Destroy(Object.FindFirstObjectByType<StageLayout>().gameObject);
+            yield return null; yield return null;
+            Assert.That(stage.HasStage, Is.False);
+            Assert.That(runner.TryPlay(), Is.True, "No stage in the scene: the cutscene plays.");
+            yield return Until(() => runner.State == CutsceneState.Playing);
+            yield return new WaitForSecondsRealtime(.3f);
+            Assert.That(runner.IsRunning, Is.True, "It is not cancelled for want of a stage.");
+            runner.Skip();
+            yield return Until(() => finished == 1);
+            Assert.That(reason, Is.EqualTo(CutsceneEndReason.Skipped));
+            AssertRestored();
+        }
+
+        [UnityTest] public IEnumerator ACutsceneEndingCanBringOutEnemiesWiredInTheInspector()
+        {
+            var pig = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/PatrolEnemy.prefab"),
+                new Vector3(40, 1.5f, 0), Quaternion.identity);
+            SceneManager.MoveGameObjectToScene(pig, SceneManager.GetSceneByName("CoreLoopStage"));
+            var zone = new GameObject("Spawn after cutscene");
+            SceneManager.MoveGameObjectToScene(zone, SceneManager.GetSceneByName("CoreLoopStage"));
+            zone.transform.position = player.transform.position;
+            zone.AddComponent<BoxCollider2D>().size = new Vector2(4, 6);
+            var spawn = zone.AddComponent<ActionPlatformer.Flow.EnemySpawnTrigger>();
+            spawn.Configure(new[] { pig }, player, spawnOnEnter: false);
+            var completed = (UnityEngine.Events.UnityEvent)typeof(CutsceneRunner)
+                .GetField("completed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(runner);
+            UnityEditor.Events.UnityEventTools.AddVoidPersistentListener(completed, spawn.Spawn);
+            try
+            {
+                yield return null; yield return null;
+                Assert.That(pig.activeSelf, Is.False, "Standing in its box does not bring it out when entry is off.");
+                Assert.That(runner.TryPlay(), Is.True);
+                runner.Cancel();
+                yield return Until(() => !runner.IsRunning);
+                Assert.That(pig.activeSelf, Is.False, "A cutscene that did not finish brings nothing out.");
+                Assert.That(runner.TryPlay(), Is.True);
+                runner.Skip();
+                yield return Until(() => !runner.IsRunning);
+                Assert.That(pig.activeSelf, Is.True, "Finishing (or skipping) the cutscene brings it out.");
+                Assert.That(spawn.HasFired, Is.True);
+            }
+            finally { UnityEditor.Events.UnityEventTools.RemovePersistentListener(completed, spawn.Spawn); }
+        }
+#endif
+
+#if UNITY_EDITOR
+        private (GameObject pig, ActionPlatformer.Flow.EnemySpawnTrigger spawn) SpawnZoneAtPlayer(CutsceneRunner before, CutsceneRunner after)
+        {
+            var scene = SceneManager.GetSceneByName("CoreLoopStage");
+            var pig = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/PatrolEnemy.prefab"),
+                new Vector3(40, 1.5f, 0), Quaternion.identity);
+            SceneManager.MoveGameObjectToScene(pig, scene);
+            var zone = new GameObject("Fight zone");
+            SceneManager.MoveGameObjectToScene(zone, scene);
+            zone.transform.position = player.transform.position;
+            zone.AddComponent<BoxCollider2D>().size = new Vector2(4, 6);
+            var spawn = zone.AddComponent<ActionPlatformer.Flow.EnemySpawnTrigger>();
+            spawn.Configure(new[] { pig }, player, true, before, after);
+            return (pig, spawn);
+        }
+
+        // 2026-12-08: a spawn trigger can play a cutscene before its fight (the enemies come out when it ends)...
+        [UnityTest] public IEnumerator ACutsceneBeforeTheFightPlaysFirstThenTheEnemiesComeOut()
+        {
+            var (pig, spawn) = SpawnZoneAtPlayer(runner, null);
+            yield return Until(() => runner.IsRunning);
+            Assert.That(pig.activeSelf, Is.False, "The fight waits for the cutscene.");
+            runner.Skip();
+            yield return Until(() => !runner.IsRunning);
+            yield return null;
+            Assert.That(pig.activeSelf, Is.True, "The enemies come out when it ends.");
+            Assert.That(spawn.HasFired, Is.True);
+        }
+
+        // ...and one after it, when every enemy it brought out has been beaten.
+        [UnityTest] public IEnumerator ACutsceneAfterTheFightPlaysWhenItsEnemiesAreBeaten()
+        {
+            var (pig, spawn) = SpawnZoneAtPlayer(null, runner);
+            yield return Until(() => pig.activeSelf);
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(runner.IsRunning, Is.False, "Not while the fight goes on.");
+            var health = pig.GetComponent<UnitHealth>();
+            health.ApplyDamage(health.CurrentHealth);
+            yield return Until(() => runner.IsRunning);
+            Assert.That(spawn.FightOver, Is.True);
+            runner.Skip();
+            yield return Until(() => !runner.IsRunning);
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(runner.IsRunning, Is.False, "It plays once.");
+        }
+#endif
+
         [UnityTest] public IEnumerator SkipDuringMotionAndWaitingFinishesOnlyOnce()
         {
             Assert.That(runner.TryPlay(), Is.True); runner.Skip(); runner.Skip();

@@ -129,7 +129,7 @@ namespace ActionPlatformer.Tests
             yield return LoadSceneWithoutStage();
             var game = GameManager.Instance;
             int version = game.StageVersion;
-            LogAssert.Expect(LogType.Error, GameManager.ConfigurationErrorMessage);
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("^" + System.Text.RegularExpressions.Regex.Escape(GameManager.ConfigurationErrorMessage)));
             new GameObject("Invalid stage").AddComponent<StageLayout>();
             yield return null;
             Assert.That(game.HasStage, Is.False);
@@ -188,5 +188,41 @@ namespace ActionPlatformer.Tests
             Assert.That(Time.fixedDeltaTime, Is.EqualTo(fixedStep).Within(.00001f));
             Assert.That(game.CanRequestTransfer, Is.False);
         }
+#if UNITY_EDITOR
+        // 2026-12-08: a stage that cannot start says which piece is missing, not only the general setup message.
+        [UnityTest] public IEnumerator ARejectedStageSaysWhatIsMissing()
+        {
+            yield return LoadSceneWithoutStage();
+            var game = GameManager.Instance;
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("웨이브 1에 적이 없어요"));
+            Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Environment/StageLayout.prefab"));
+            yield return null; yield return null;
+            Assert.That(game.HasStage, Is.False);
+        }
+
+        // 2026-12-08: the Stage Layout prefab dropped into any scene in Build Settings with a player runs a stage:
+        // it finds the scene's player itself and counts the enemies put under its Enemies child.
+        [UnityTest] public IEnumerator TheStageLayoutPrefabRunsAStageWithTheEnemiesPutUnderIt()
+        {
+            yield return LoadSceneWithoutStage();
+            var game = GameManager.Instance;
+            int version = game.StageVersion;
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Environment/StageLayout.prefab");
+            Assert.That(prefab, Is.Not.Null, "Prefabs/Environment/StageLayout.prefab exists.");
+            var layout = Object.Instantiate(prefab).GetComponent<StageLayout>();
+            var enemies = layout.transform.Find("Enemies");
+            Assert.That(enemies, Is.Not.Null, "The prefab has an Enemies child to put the wave under.");
+            var pig = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/PatrolEnemy.prefab"),
+                new Vector3(40, 0.5f, 0), Quaternion.identity, enemies);
+            yield return Until(() => game.StageVersion > version, "The prefab registers a stage without hand wiring.");
+            Assert.That(game.Stage, Is.SameAs(layout));
+            Assert.That(game.State, Is.EqualTo(StageState.Playing));
+            Assert.That(layout.Player, Is.Not.Null, "It found the scene's player.");
+            Assert.That(game.RemainingEnemies, Is.EqualTo(1), "The enemy put under Enemies is the wave.");
+            var health = pig.GetComponent<ActionPlatformer.Units.Features.UnitHealth>();
+            health.ApplyDamage(health.CurrentHealth);
+            yield return Until(() => game.RemainingEnemies == 0 && layout.Goal.IsUnlocked, "Beating it opens the exit.");
+        }
+#endif
     }
 }

@@ -18,5 +18,21 @@ namespace ActionPlatformer.Flow
         public float EndX => endX;
         public StageGate ExitGate => exitGate;
         public StageRestArea FollowingRest => followingRest;
+
+        // An empty list means every unit under the root, so a wave is set up by putting enemies under it.
+        public System.Collections.Generic.IReadOnlyList<UnitHealth> EffectiveEnemies(UnitHealth exclude)
+        {
+            if (enemies != null && enemies.Length > 0) return enemies;
+            if (enemyRoot == null) return Array.Empty<UnitHealth>();
+            var found = new System.Collections.Generic.List<UnitHealth>(enemyRoot.GetComponentsInChildren<UnitHealth>(true));
+            found.Remove(exclude);
+            return found;
+        }
+
+        internal void TakeEnemiesFromRoot(UnitHealth exclude)
+        {
+            if (enemies != null && enemies.Length > 0) return;
+            enemies = new System.Collections.Generic.List<UnitHealth>(EffectiveEnemies(exclude)).ToArray();
+        }
     }
 }

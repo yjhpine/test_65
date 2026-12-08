@@ -71,6 +71,8 @@ namespace ActionPlatformer.Tests
             {
                 definition = Object.Instantiate(AssetDatabase.LoadAssetAtPath<UnitDefinition>(
                     "Assets/_Game/Data/Units/PlayerDefinition.asset"));
+                // A plain 100-point target: these tests count the pig's blows (5 each), not the player's hearts (3 since 12-08).
+                var sized = new SerializedObject(definition); sized.FindProperty("maxHealth").intValue = 100; sized.ApplyModifiedPropertiesWithoutUndo();
                 created.Add(definition);
             }
             var instance = new GameObject("Combat test target");

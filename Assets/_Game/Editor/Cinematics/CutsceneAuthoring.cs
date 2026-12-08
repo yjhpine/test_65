@@ -30,7 +30,7 @@ namespace ActionPlatformer.Editor
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             Undo.RegisterCreatedObjectUndo(instance, "Create Cutscene");
             Selection.activeGameObject = instance;
-            Debug.Log("연출을 만들었습니다. Inspector에서 씬의 Coordinator, Player, Stage를 연결하세요.", instance);
+            Debug.Log("연출을 만들었습니다. Player와 Coordinator는 비워 두면 같은 씬에서 찾습니다(씬에 Cinematics가 없으면 Game > Stage > 이 씬을 스테이지로 준비).", instance);
         }
 
         // Also used by integration tests and the initial stage setup. Never overwrite authored assets.

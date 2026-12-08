@@ -83,7 +83,7 @@ namespace ActionPlatformer.Tests
                 var exit = Object.FindObjectsByType<StageGate>(FindObjectsSortMode.None)
                     .Where(g => g.EntryX < area.NextEntry.EntryX).OrderByDescending(g => g.EntryX).First();
                 Assert.That(exit.IsLocked, Is.True);
-                health.ApplyDamage(10); yield return null;
+                health.ApplyDamage(1); yield return null;
                 KillRoom(); yield return Until(EncounterPhase.TransferPending);
                 Assert.That(exit.IsLocked, Is.False, "Clearing a room must open the walking route before Shift is pressed.");
                 Assert.That(area.NextEntry.IsLocked, Is.True, "Next fight stays locked until rest is visited.");
@@ -94,10 +94,10 @@ namespace ActionPlatformer.Tests
                 Assert.That(player.IsScriptedTransferring || player.IsControlLocked, Is.False);
                 Assert.That(area.Visited, Is.True); Assert.That(area.NextEntry.IsLocked, Is.False);
                 Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth));
-                health.ApplyDamage(5);
+                health.ApplyDamage(1);
                 yield return null;
                 Assert.That(area.TryVisit(health, player.GetComponent<Collider2D>()), Is.False);
-                Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 5));
+                Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 1));
                 yield return EnterNextRoom();
             }
         }
@@ -227,7 +227,7 @@ namespace ActionPlatformer.Tests
                 if (wave == 2) break;
                 var currentRest = flow.CurrentRestArea;
                 Assert.That(currentRest.Visited, Is.False);
-                health.ApplyDamage(20); yield return null;
+                health.ApplyDamage(1); yield return null;
                 KillRoom(); yield return RequestTransfer(); yield return Until(EncounterPhase.Transferring);
                 float before = player.Motor.Position.x; yield return new WaitForFixedUpdate();
                 Assert.That(player.Motor.Position.x, Is.GreaterThan(before));
@@ -269,23 +269,23 @@ namespace ActionPlatformer.Tests
         {
             var obstruction = new GameObject("Blocked rest destination"); obstruction.AddComponent<BoxCollider2D>().size = new Vector2(3, 3);
             obstruction.transform.position = new Vector3(66, 1, 0); Physics2D.SyncTransforms();
-            health.ApplyDamage(10); yield return null;
+            health.ApplyDamage(1); yield return null;
             LogAssert.Expect(LogType.Error, "Rest transfer destination is blocked or unsupported; player control is preserved.");
             KillRoom(); yield return RequestTransfer(); yield return Until(EncounterPhase.TransferBlocked); Object.Destroy(obstruction);
             yield return new WaitForSeconds(1.5f);
             Assert.That(flow.Phase, Is.EqualTo(EncounterPhase.TransferBlocked)); Assert.That(rest.Visited, Is.False);
-            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 10)); AssertRestored();
+            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 1)); AssertRestored();
         }
         [UnityTest] public IEnumerator PauseFreezesTransferAndDisableRestoresBodyWithoutHealing()
         {
-            health.ApplyDamage(10); yield return null; KillRoom(); yield return RequestTransfer(); yield return Until(EncounterPhase.Transferring);
+            health.ApplyDamage(1); yield return null; KillRoom(); yield return RequestTransfer(); yield return Until(EncounterPhase.Transferring);
             var position = player.Motor.Position; Time.timeScale = 0;
             yield return new WaitForSecondsRealtime(.15f);
             Assert.That(player.Motor.Position, Is.EqualTo(position)); Assert.That(Time.timeScale, Is.Zero);
             player.enabled = false; yield return null;
             Assert.That(flow.Phase, Is.EqualTo(EncounterPhase.TransferBlocked)); AssertRestored();
             Assert.That(player.Motor.Position.x, Is.EqualTo(3f).Within(.1f)); Assert.That(rest.Visited, Is.False);
-            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 10)); Time.timeScale = 1;
+            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 1)); Time.timeScale = 1;
         }
         [UnityTest] public IEnumerator FailedTransferKeepsGateOpenAndAllowsExplicitShiftRetry()
         {
@@ -307,7 +307,7 @@ namespace ActionPlatformer.Tests
             var obstruction = new GameObject("Blocked transfer destination with open walking entrance");
             obstruction.AddComponent<BoxCollider2D>().size = new Vector2(3, 3);
             obstruction.transform.position = new Vector3(66, 1, 0); Physics2D.SyncTransforms();
-            health.ApplyDamage(10); yield return null; KillRoom();
+            health.ApplyDamage(1); yield return null; KillRoom();
             LogAssert.Expect(LogType.Error, "Rest transfer destination is blocked or unsupported; player control is preserved.");
             yield return RequestTransfer(); yield return Until(EncounterPhase.TransferBlocked);
             var exit = Object.FindObjectsByType<StageGate>(FindObjectsSortMode.None)
@@ -367,8 +367,8 @@ namespace ActionPlatformer.Tests
         [UnityTest] public IEnumerator HealingDoesNotEmitDamageOrReviveDeadUnits()
         {
             int events = 0; health.DamageApplied += _ => events++;
-            health.ApplyDamage(17); uint version = health.DamageVersion;
-            Assert.That(health.RestoreToFull(), Is.EqualTo(17)); Assert.That(health.RestoreToFull(), Is.Zero);
+            health.ApplyDamage(2); uint version = health.DamageVersion;
+            Assert.That(health.RestoreToFull(), Is.EqualTo(2)); Assert.That(health.RestoreToFull(), Is.Zero);
             Assert.That(health.DamageVersion, Is.EqualTo(version)); Assert.That(events, Is.EqualTo(1));
             var enemy = flow.ActiveEnemies[0]; enemy.ApplyDamage(int.MaxValue);
             Assert.That(enemy.RestoreToFull(), Is.Zero); Assert.That(enemy.CurrentHealth, Is.Zero);
@@ -391,7 +391,7 @@ namespace ActionPlatformer.Tests
 
         [UnityTest] public IEnumerator DestinationBlockedDuringTravelRollsBackWithoutConsumingRecovery()
         {
-            health.ApplyDamage(10); yield return null; KillRoom(); yield return RequestTransfer(); yield return Until(EncounterPhase.Transferring);
+            health.ApplyDamage(1); yield return null; KillRoom(); yield return RequestTransfer(); yield return Until(EncounterPhase.Transferring);
             var obstruction = new GameObject("Destination changed during travel");
             obstruction.AddComponent<BoxCollider2D>().size = new Vector2(3, 3);
             obstruction.transform.position = new Vector3(66, 1, 0); Physics2D.SyncTransforms();
@@ -399,7 +399,7 @@ namespace ActionPlatformer.Tests
             yield return Until(EncounterPhase.TransferBlocked);
             AssertRestored(); Assert.That(rest.Visited, Is.False);
             Assert.That(player.Motor.Position.x, Is.EqualTo(3f).Within(.1f));
-            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 10));
+            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 1));
             Object.Destroy(obstruction);
         }
 
@@ -413,11 +413,11 @@ namespace ActionPlatformer.Tests
 
         [UnityTest] public IEnumerator ClearWaitsForGlitchInputAndDoesNotHealBeforeDeparture()
         {
-            health.ApplyDamage(10); yield return null; KillRoom();
+            health.ApplyDamage(1); yield return null; KillRoom();
             yield return new WaitForSeconds(1.2f);
             Assert.That(flow.Phase, Is.EqualTo(EncounterPhase.TransferPending));
             Assert.That(player.Motor.Position.x, Is.EqualTo(3f).Within(.1f));
-            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 10));
+            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 1));
             Assert.That(rest.Visited, Is.False); Assert.That(player.IsControlLocked, Is.False);
             var view = flow.View;
             Assert.That(view.IsTransferHintVisible, Is.True);
@@ -428,7 +428,7 @@ namespace ActionPlatformer.Tests
 
         [UnityTest] public IEnumerator FallingDepartureReachesRestWithoutRollback()
         {
-            health.ApplyDamage(10); yield return null;
+            health.ApplyDamage(1); yield return null;
             KillRoom(); yield return new WaitForSeconds(1.2f);
             player.Motor.Teleport(new Vector2(10, 20));
             yield return new WaitForSeconds(.24f);
@@ -441,7 +441,7 @@ namespace ActionPlatformer.Tests
 
         [UnityTest] public IEnumerator RisingDepartureReachesRestWithoutRollback()
         {
-            health.ApplyDamage(10); yield return null;
+            health.ApplyDamage(1); yield return null;
             KillRoom(); yield return new WaitForSeconds(1.2f);
             driver.Command = new PlayerCommand { JumpPressed = true, JumpHeld = true, Move = Vector2.right };
             yield return null;

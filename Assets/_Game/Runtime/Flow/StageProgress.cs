@@ -165,7 +165,10 @@ namespace ActionPlatformer.Flow
         private static bool EnemiesInitialized(StageEncounter room)
         {
             foreach (var enemy in room.Enemies)
+            {
+                if (EnemySpawnTrigger.IsHolding(enemy)) continue; // hidden by a spawn trigger; it wakes on the first entry
                 if (enemy == null || enemy.MaxHealth <= 0 || enemy.Owner == null || !enemy.Owner.isActiveAndEnabled) return false;
+            }
             return true;
         }
 
@@ -198,7 +201,7 @@ namespace ActionPlatformer.Flow
             {
                 // Destroying an objective is a setup error, never an implicit kill.
                 if (enemy == null) { failConfiguration(); return false; }
-                if (enemy.CurrentHealth > 0) remaining++;
+                if (enemy.CurrentHealth > 0 || EnemySpawnTrigger.IsHolding(enemy)) remaining++;
             }
             // The kill that clears the current group gets a short slow motion after its hit stop.
             if (RemainingEnemies > 0 && remaining == 0 && player != null) player.PresentFinalBlow();

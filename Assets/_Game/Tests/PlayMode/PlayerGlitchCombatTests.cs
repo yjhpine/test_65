@@ -1986,6 +1986,7 @@ namespace ActionPlatformer.Tests
 
         [UnityTest] public IEnumerator PlayerHitAnimationRestartsOnDamageThenReturnsToMovementAndClearsOnDisable()
         {
+            Health.SetMaxHealth(5); // three blows land below; the player has 3 hearts since 12-08
             var animator = player.GetComponentInChildren<Animator>();
             var sprite = player.GetComponentInChildren<SpriteRenderer>();
             Combat.TryAttack(enemy, 1f, false, Time.timeAsDouble);

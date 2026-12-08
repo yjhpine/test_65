@@ -115,7 +115,7 @@ namespace ActionPlatformer.Tests
 
         [UnityTest] public IEnumerator InvulnerabilityClockStopsWhileThePauseHoldsTime()
         {
-            Assert.That(health.ApplyDirectedDamage(10, Vector2.left), Is.EqualTo(10));
+            Assert.That(health.ApplyDirectedDamage(10, Vector2.left), Is.EqualTo(1), "An enemy blow costs one heart.");
             // Let 0.3 s of the protection run first; the hit's own full stop (if any) does not count either.
             float frozen = tuning.DamageSlowTimeScale <= 0f ? tuning.DamageSlowDuration : 0f;
             yield return Realtime(frozen + .3f);
@@ -131,8 +131,8 @@ namespace ActionPlatformer.Tests
         [UnityTest] public IEnumerator ContextFreeDamageNeitherKnocksBackNorIsBlocked()
         {
             Vector2 start = player.Motor.Position;
-            Assert.That(health.ApplyDamage(10), Is.EqualTo(10));
-            Assert.That(health.ApplyDamage(10), Is.EqualTo(10), "Context-free damage bypasses invulnerability, like the shield.");
+            Assert.That(health.ApplyDamage(1), Is.EqualTo(1));
+            Assert.That(health.ApplyDamage(1), Is.EqualTo(1), "Context-free damage bypasses invulnerability, like the shield.");
             Assert.That(health.ApplyDirectedDamage(10, Vector2.right), Is.Zero, "It still grants the protection against enemies.");
             yield return Realtime(1f);
             Assert.That(player.Motor.Position.x, Is.EqualTo(start.x).Within(.02f), "No source, no knockback.");
