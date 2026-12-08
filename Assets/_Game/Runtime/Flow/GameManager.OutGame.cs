@@ -79,9 +79,7 @@ namespace ActionPlatformer.Flow
             if (pauseMenu != null)
             {
                 pauseMenu.SettingsRequested += OpenSettingsFromPause;
-                pauseMenu.ControlsRequested += OpenControlsFromPause;
-                pauseMenu.RestartRequested += AskRestartFromPause;
-                pauseMenu.TitleRequested += AskTitleFromPause;
+                pauseMenu.QuitRequested += AskQuitFromPause;
             }
             if (outGame != null)
             {
@@ -100,9 +98,7 @@ namespace ActionPlatformer.Flow
             if (pauseMenu != null)
             {
                 pauseMenu.SettingsRequested -= OpenSettingsFromPause;
-                pauseMenu.ControlsRequested -= OpenControlsFromPause;
-                pauseMenu.RestartRequested -= AskRestartFromPause;
-                pauseMenu.TitleRequested -= AskTitleFromPause;
+                pauseMenu.QuitRequested -= AskQuitFromPause;
             }
             if (outGame != null) outGame.Built -= WireMenus;
             Application.wantsToQuit -= OnWantsToQuit;
@@ -435,36 +431,9 @@ namespace ActionPlatformer.Flow
             OpenSettings(false, () => { if (IsPaused) pauseMenu.Show(true, true); });
         }
 
-        private void OpenControlsFromPause()
-        {
-            if (!IsPaused || outGame == null) return;
-            pauseMenu.Show(false);
-            OpenControls(() => { if (IsPaused) pauseMenu.Show(true, true); });
-        }
-
         private void ReturnFocusToPause()
         {
             if (IsPaused && pauseMenu != null && pauseMenu.IsVisible && (outGame == null || !outGame.HasOpenPanel)) pauseMenu.Show(true, true);
-        }
-
-        private void AskRestartFromPause()
-        {
-            if (!IsPaused || outGame == null) return;
-            bool savedPoint = saves?.Progress != null && saves.Progress.mainStage == stageId && saves.Progress.mainCheckpoint >= 0 &&
-                !saves.Progress.IsCleared(stageId);
-            outGame.ShowDialog("현재 스테이지 재시작",
-                "스테이지를 처음부터 다시 시작합니다. 현재 시도의 진행이 초기화됩니다" +
-                (savedPoint ? " (저장된 휴식 구역 기록도 처음으로 돌아갑니다)." : ".") + " 재시작하시겠습니까?",
-                ReturnFocusToPause,
-                new ConfirmDialog.Choice("restart-confirm", "재시작", Restart),
-                new ConfirmDialog.Choice("restart-cancel", "취소", null, true));
-        }
-
-        private void AskTitleFromPause()
-        {
-            if (!IsPaused || outGame == null) return;
-            outGame.ShowDialog("타이틀로", LeaveMessage("타이틀로 돌아가시겠습니까?"), ReturnFocusToPause,
-                LeaveChoices("title-confirm", "타이틀로", ReturnToTitle, "title-cancel", AskTitleFromPause));
         }
 
         // The result and failure screens leave at once, unless a save failed: then the loss is explained again
@@ -862,6 +831,12 @@ namespace ActionPlatformer.Flow
             if (quitConfirmed || !QuitNeedsConfirm || outGame == null || instance != this) return true;
             AskQuit();
             return false;
+        }
+
+        private void AskQuitFromPause()
+        {
+            if (!IsPaused || outGame == null) return;
+            AskQuit();
         }
 
         private void AskQuit()

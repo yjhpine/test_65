@@ -300,55 +300,28 @@ namespace ActionPlatformer.Tests
             Assert.That(game.Saves.Progress.mainCheckpoint, Is.EqualTo(1));
         }
 
-        [UnityTest] public IEnumerator PauseRestartAsksFirstAndStartsTheStageOver()
+        // 2026-12-08 team spec 아웃게임/UI순서도: the pause menu is 계속하기 · 옵션 · 게임 종료; quitting asks first.
+        [UnityTest] public IEnumerator PauseQuitSaysWhatIsLostAndQuits()
         {
             StoreProgress(0);
             yield return LoadTitle();
             int version = game.StageVersion;
             game.ContinueGame();
             yield return AwaitStage(version);
+            int quits = 0;
+            GameManager.QuitHandler = () => quits++;
             Assert.That(game.TryPause(), Is.True);
-            game.PauseMenu.Item(PauseMenuView.RestartName).Activate();
+            game.PauseMenu.Item(PauseMenuView.QuitName).Activate();
             var dialog = game.OutGame.Dialog;
-            Assert.That(game.OutGame.IsOpen(dialog), Is.True);
-            Assert.That(dialog.Message, Does.Contain("저장된 휴식 구역 기록"));
-            yield return Until(() => dialog.Focused?.name == "restart-cancel", "The question selects 취소 first.", 2f);
-            Assert.That(game.IsPaused, Is.True);
-            Assert.That(Time.timeScale, Is.Zero, "The question keeps the pause.");
-            dialog.Item("restart-confirm").Activate();
-            version = game.StageVersion;
-            yield return AwaitStage(version);
-            Assert.That(game.ResumedCheckpoint, Is.EqualTo(ProgressData.NoCheckpoint));
-            Assert.That(game.CurrentEncounterIndex, Is.Zero);
-            Assert.That(game.Phase, Is.EqualTo(EncounterPhase.Combat));
-            Assert.That(game.Saves.Progress.mainCheckpoint, Is.EqualTo(ProgressData.NoCheckpoint), "Restart starts this attempt over.");
-            Assert.That(game.IsPaused, Is.False);
-            Assert.That(Time.timeScale, Is.EqualTo(1f));
-        }
-
-        [UnityTest] public IEnumerator PauseToTitleSaysWhatIsKeptAndReturnsToTheMenu()
-        {
-            StoreProgress(0);
-            yield return LoadTitle();
-            int version = game.StageVersion;
-            game.ContinueGame();
-            yield return AwaitStage(version);
-            Assert.That(game.TryPause(), Is.True);
-            game.PauseMenu.Item(PauseMenuView.TitleName).Activate();
-            var dialog = game.OutGame.Dialog;
+            Assert.That(dialog.Title, Is.EqualTo("게임 종료"));
             Assert.That(dialog.Message, Does.StartWith("마지막 휴식 구역 이후의 진행은 저장되지 않습니다."));
-            Assert.That(dialog.Message, Does.Not.Contain("이어하기는"));
+            yield return Until(() => dialog.Focused?.name == "quit-cancel", "The question selects 취소 first.", 2f);
             Assert.That(game.OutGame.HandleBack(), Is.True);
             Assert.That(game.PauseMenu.IsVisible, Is.True, "취소 returns to the pause menu.");
-            game.PauseMenu.Item(PauseMenuView.TitleName).Activate();
-            game.OutGame.Dialog.Item("title-confirm").Activate();
-            yield return Until(() => game.IsTitle, "The title should load.");
-            yield return OutGameTestSupport.WaitForTransition(game);
-            Assert.That(game.HasStage, Is.False);
-            Assert.That(game.IsPaused, Is.False);
-            Assert.That(game.OutGame.IsOpen(game.OutGame.Title), Is.True);
-            Assert.That(game.OutGame.Title.Continue.Available, Is.True);
-            Assert.That(Time.timeScale, Is.EqualTo(1f));
+            Assert.That(quits, Is.Zero);
+            game.PauseMenu.Item(PauseMenuView.QuitName).Activate();
+            game.OutGame.Dialog.Item("quit-confirm").Activate();
+            Assert.That(quits, Is.EqualTo(1));
         }
 
         private static void UseSingleEnemyObjective(Scene scene, LoadSceneMode mode)
@@ -531,8 +504,7 @@ namespace ActionPlatformer.Tests
             {
                 most = 0;
                 Assert.That(game.TryPause(), Is.True);
-                game.PauseMenu.Item(PauseMenuView.TitleName).Activate();
-                game.OutGame.Dialog.Item("title-confirm").Activate();
+                game.ReturnToTitle();
                 while (game.Transition.IsBusy) { most = Mathf.Max(most, view.TransitionGlitchBands); yield return null; }
                 Assert.That(most, Is.Zero, "Distortion 0 turns the bands off.");
                 view.UpdateGlitch(OutGameView.TitleBurstPeriod * 10 + .05);

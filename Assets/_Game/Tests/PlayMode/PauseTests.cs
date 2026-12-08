@@ -231,10 +231,10 @@ namespace ActionPlatformer.Tests
             Assert.That(menu.parent, Is.SameAs(root), "The menu is its own section under the shared root.");
             Assert.That(root.Q("stage-hud").parent, Is.SameAs(root), "The stage HUD section stays.");
             Assert.That(root.IndexOf(menu), Is.EqualTo(root.childCount - 1), "The menu draws above the stage HUD.");
-            var buttons = new[] { "pause-continue", "pause-settings", "pause-controls", "pause-restart", "pause-title" }
+            var buttons = new[] { "pause-continue", "pause-settings", "pause-quit" }
                 .Select(name => MenuButton(game, name)).ToArray();
             Assert.That(buttons.All(b => b != null && b.parent != null && menu.Contains(b)), Is.True);
-            Assert.That(buttons.Select(b => b.Text), Is.EqualTo(new[] { "계속하기", "설정", "조작 안내", "현재 스테이지 재시작", "타이틀로" }));
+            Assert.That(buttons.Select(b => b.Text), Is.EqualTo(new[] { "계속하기", "옵션", "게임 종료" }), "2026-12-08 team spec: three items");
             yield return Until(() => root.panel.focusController.focusedElement == buttons[0], "계속하기 should take focus.", 2f);
             Assert.That(buttons.All(b => b.resolvedStyle.unityFontDefinition.fontAsset != null &&
                 b.resolvedStyle.unityFontDefinition.fontAsset.name == "Galmuri11-Bitmap"), Is.True,

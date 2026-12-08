@@ -400,7 +400,7 @@ namespace ActionPlatformer.Flow
             view.ShowFailed(RetryDetail());
         }
 
-        // The current stage from its start (planning doc: 다시 플레이, and 현재 스테이지 재시작 from the pause menu).
+        // The current stage from its start (planning doc: 다시 플레이 on the result and failure screens).
         public void Restart()
         {
             if (stage == null || !initialized) return;
