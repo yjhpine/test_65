@@ -64,7 +64,7 @@ namespace ActionPlatformer.Presentation
         [SerializeField] private Sprite[] groundArc2Frames;
         // The finisher's spin (hero-slash-ground3-arc, 12-02): one turn round her at hip height, hidden behind her body.
         [SerializeField] private Sprite[] groundArc3Frames;
-        [SerializeField, Min(1f)] private float groundArcFps = 60f;
+        [SerializeField, Min(1f)] private float groundArcFps = 90f;
         // variant: 0 the first swing's art, 1 the second's, 2 the finisher's spin.
         public Sprite[] GroundArcFrames(int variant) => variant == 2 ? groundArc3Frames : variant == 1 ? groundArc2Frames
             : variant == 0 ? groundArc1Frames : null;

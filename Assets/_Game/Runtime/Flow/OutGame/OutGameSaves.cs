@@ -95,9 +95,9 @@ namespace ActionPlatformer.Flow
         }
 
         // The new record replaces the old one only after the first stage was entered (planning doc 4.2).
-        public void StartNewProgress()
+        public void StartNewProgress(Difficulty difficulty = Difficulty.Normal)
         {
-            Progress = ProgressRules.NewGame(catalog);
+            Progress = ProgressRules.NewGame(catalog, difficulty);
             ProgressLoad = SaveReadResult.Loaded;
         }
 

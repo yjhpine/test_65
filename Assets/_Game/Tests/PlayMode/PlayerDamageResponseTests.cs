@@ -57,11 +57,25 @@ namespace ActionPlatformer.Tests
             while (Time.realtimeSinceStartup < until) yield return null;
         }
 
+        // 2026-12-08 team spec 캐릭터/체력: health is whole hearts (보통 3) and any enemy blow takes one, however strong.
+        [UnityTest] public IEnumerator EveryEnemyBlowCostsOneHeart()
+        {
+            Assert.That(health.MaxHealth, Is.EqualTo(3));
+            Assert.That(health.ApplyDirectedDamage(14, Vector2.left), Is.EqualTo(1));
+            Assert.That(health.CurrentHealth, Is.EqualTo(2));
+            health.SetInvulnerable(false);
+            Assert.That(health.ApplyDamage(5, (Vector2)player.transform.position + Vector2.left), Is.EqualTo(1));
+            health.SetInvulnerable(false);
+            Assert.That(health.ApplyDirectedDamage(10, Vector2.left, light: true), Is.EqualTo(1));
+            Assert.That(health.IsAlive, Is.False, "The third heart was the last.");
+            yield break;
+        }
+
         [UnityTest] public IEnumerator EnemyHitKnocksThePlayerAwayFromTheSourceWithASmallHop()
         {
             Vector2 start = player.Motor.Position;
             // The source is on the player's left, so the hit travels right.
-            Assert.That(health.ApplyDirectedDamage(10, Vector2.right), Is.EqualTo(10));
+            Assert.That(health.ApplyDirectedDamage(10, Vector2.right), Is.EqualTo(1));
             float highest = start.y, until = Time.realtimeSinceStartup + 2.5f;
             while (Time.realtimeSinceStartup < until) { highest = Mathf.Max(highest, player.Motor.Position.y); yield return null; }
             Assert.That(player.Motor.Position.x - start.x, Is.GreaterThan(.6f), "Pushed away from the source.");
@@ -71,11 +85,11 @@ namespace ActionPlatformer.Tests
 
         [UnityTest] public IEnumerator HitGrantsInvulnerabilityThatBlinksForAboutOnePointFiveSeconds()
         {
-            Assert.That(health.ApplyDirectedDamage(10, Vector2.left), Is.EqualTo(10));
+            Assert.That(health.ApplyDirectedDamage(10, Vector2.left), Is.EqualTo(1));
             float hitAt = Time.realtimeSinceStartup;
             Assert.That(health.ApplyDirectedDamage(10, Vector2.left), Is.Zero, "Enemy hits are ignored while invulnerable.");
             Assert.That(health.ApplyDamage(10, (Vector2)player.transform.position + Vector2.left), Is.Zero);
-            Assert.That(health.CurrentHealth, Is.EqualTo(90));
+            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 1));
             Assert.That(health.DamageVersion, Is.EqualTo(1));
             Assert.That(health.CanReceiveDamage, Is.True, "Enemies keep the player as their target.");
             yield return null;
@@ -96,7 +110,7 @@ namespace ActionPlatformer.Tests
             yield return Realtime(frozen + 1.65f - (Time.realtimeSinceStartup - hitAt));
             Assert.That(player.ReactionPresentation.Invulnerable, Is.False, "Protection ends after about 1.5 s of moving time.");
             Assert.That(sprite.color.a, Is.EqualTo(1f).Within(.001f));
-            Assert.That(health.ApplyDirectedDamage(10, Vector2.left), Is.EqualTo(10));
+            Assert.That(health.ApplyDirectedDamage(10, Vector2.left), Is.EqualTo(1));
         }
 
         [UnityTest] public IEnumerator InvulnerabilityClockStopsWhileThePauseHoldsTime()
@@ -129,7 +143,7 @@ namespace ActionPlatformer.Tests
             AudioSource[] Hurt() => EffectsRuntime.Sfx.GetComponentsInChildren<AudioSource>()
                 .Where(s => s.clip != null && s.clip.name == "Hurt").ToArray();
             Assert.That(Hurt(), Is.Empty);
-            Assert.That(health.ApplyDirectedDamage(10, Vector2.right), Is.EqualTo(10));
+            Assert.That(health.ApplyDirectedDamage(10, Vector2.right), Is.EqualTo(1));
             health.ApplyDirectedDamage(10, Vector2.right);
             float until = Time.realtimeSinceStartup + .15f; float tilt = 0f;
             while (Time.realtimeSinceStartup < until)

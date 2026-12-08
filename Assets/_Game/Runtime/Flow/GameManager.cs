@@ -226,6 +226,7 @@ namespace ActionPlatformer.Flow
                 (bossArena != null && !bossArena.IsConfigured))
                 return Reject(layout);
             var entry = TakeEntry(layout.gameObject.scene);
+            playerHealth.SetMaxHealth(HeartsFor(entry));
             progress = new StageProgress(player, playerHealth, playerBody, requiredEnemies, encounters, goal,
                 cinematics, view, layout.TransferTerrainMask, layout.gameObject.scene, layout, FailConfiguration);
             if (!progress.TryInitialize(entry.Checkpoint)) return Reject(layout);
@@ -320,6 +321,7 @@ namespace ActionPlatformer.Flow
                 !player.IsControlLocked && (cinematics == null || !cinematics.IsBusy) && !IsPaused;
             view?.ShowGlitchHint(combatHud ? player.GlitchPreview : default, player != null ? player.AimCamera : null);
             view?.ShowCombo(combatHud ? player.ComboCount : 0, combatHud ? player.ComboLength : 0);
+            view?.ShowHearts(playerHealth != null ? playerHealth.CurrentHealth : 0, playerHealth != null ? playerHealth.MaxHealth : 0);
             bool canTransfer = CanRequestTransfer;
             if (!canTransfer) progress?.ClearTransferRequest();
             view?.ShowTransferHint(canTransfer);

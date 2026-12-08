@@ -15,6 +15,6 @@ MonoBehaviour:
   unitId: player
   displayName: Player
   kind: 1
-  maxHealth: 100
+  maxHealth: 3
   attackPower: 10
   fsm: {fileID: 0}

@@ -31,6 +31,22 @@ namespace ActionPlatformer.Tests
             Object.DestroyImmediate(catalog);
         }
 
+        // 2026-12-08 team spec 게임규칙/난이도: health in whole hearts, chosen once per new game and kept with the record.
+        [Test] public void DifficultySetsTheHeartsAndIsSavedWithTheRecord()
+        {
+            Assert.That(DifficultyRules.Hearts(Difficulty.Easy), Is.EqualTo(5));
+            Assert.That(DifficultyRules.Hearts(Difficulty.Normal), Is.EqualTo(3));
+            Assert.That(DifficultyRules.Hearts(Difficulty.Hard), Is.EqualTo(1));
+            var catalog = TwoStages();
+            var hard = ProgressRules.NewGame(catalog, Difficulty.Hard);
+            Assert.That(ProgressData.FromJson(hard.ToJson(), catalog).difficulty, Is.EqualTo(Difficulty.Hard));
+            Assert.That(ProgressRules.NewGame(catalog).difficulty, Is.EqualTo(Difficulty.Normal));
+            // A record saved before difficulty existed plays on 보통.
+            string old = hard.ToJson().Replace("\"difficulty\"", "\"unknownField\"");
+            Assert.That(ProgressData.FromJson(old, catalog).difficulty, Is.EqualTo(Difficulty.Normal));
+            Object.DestroyImmediate(catalog);
+        }
+
         [Test] public void RestAreasMoveTheMainCheckpointOnlyForTheMainUnclearedStage()
         {
             var catalog = TwoStages();

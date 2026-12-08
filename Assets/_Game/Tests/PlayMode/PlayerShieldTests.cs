@@ -177,7 +177,7 @@ namespace ActionPlatformer.Tests
         [UnityTest] public IEnumerator DomainDamageIsNotBlocked()
         {
             yield return Press();
-            Assert.That(health.ApplyDamage(10), Is.EqualTo(10));
+            Assert.That(health.ApplyDamage(1), Is.EqualTo(1));
         }
 
         [UnityTest] public IEnumerator ControlLockCancelsWithoutBurst()

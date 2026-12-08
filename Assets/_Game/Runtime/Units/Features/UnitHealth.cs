@@ -10,6 +10,9 @@ namespace ActionPlatformer.Units.Features
         [SerializeField] private bool deactivateOnDeath = true;
         [Tooltip("Accept hits and damage reactions without losing health, for training targets.")]
         [SerializeField] private bool preserveHealthOnDamage;
+        [Tooltip("2026-12-08 team spec: when above 0, every positioned or directed blow (an enemy's) costs exactly this, " +
+            "however strong. Context-free ApplyDamage(int) keeps its amount, so instant kills still kill. The player uses 1 (one heart).")]
+        [SerializeField, Min(0)] private int damagePerHit;
         private Unit owner;
         private bool initialized;
         private IUnitDamageGuard damageGuard;
@@ -45,6 +48,17 @@ namespace ActionPlatformer.Units.Features
             return restored;
         }
 
+        // Difficulty sets the player's hearts; a living unit starts again at full.
+        public void SetMaxHealth(int value)
+        {
+            if (value < 1) throw new System.ArgumentOutOfRangeException(nameof(value));
+            if (!IsAlive) return;
+            MaxHealth = value;
+            CurrentHealth = value;
+        }
+
+        private int PerHit(int amount) => damagePerHit > 0 && amount > 0 ? damagePerHit : amount;
+
         private void Awake()
         {
             owner = GetComponent<Unit>();
@@ -73,7 +87,7 @@ namespace ActionPlatformer.Units.Features
                 unchecked { GuardBlockVersion++; }
                 return 0;
             }
-            return ApplyDamageCore(amount, (Vector2)transform.position - sourcePosition, interruptsAttack);
+            return ApplyDamageCore(PerHit(amount), (Vector2)transform.position - sourcePosition, interruptsAttack);
         }
 
         public int ApplyDamage(int amount)
@@ -85,7 +99,7 @@ namespace ActionPlatformer.Units.Features
             if (amount < 0) throw new System.ArgumentOutOfRangeException(nameof(amount));
             if (amount == 0 || !CanReceiveDamage || Invulnerable) return 0;
             if (hitAbsorber != null && hitAbsorber.TryAbsorb(direction)) return 0;
-            return ApplyDamageCore(amount, direction, false, light);
+            return ApplyDamageCore(PerHit(amount), direction, false, light);
         }
 
         private int ApplyDamageCore(int amount, Vector2 direction, bool interruptsAttack = false, bool light = false)

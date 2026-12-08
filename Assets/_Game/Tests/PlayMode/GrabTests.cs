@@ -588,12 +588,12 @@ namespace ActionPlatformer.Tests
         {
             yield return SpawnPlayer();
             yield return GrabPatrol(1.2f, true);
-            health.ApplyDamage(5);
+            health.ApplyDamage(1);
             yield return null; yield return Step;
             Assert.That(player.Grab.IsHolding, Is.False);
             Assert.That(Holdable(enemy).IsHeld, Is.False);
             Assert.That(enemy.Fsm.IsRunning, Is.True, "it acts again");
-            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 5), "the hit still counts");
+            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 1), "the hit still counts");
         }
 
         // Letting go any way while pressed against a thin gate-like wall must not drop it on the far side.
@@ -607,7 +607,7 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Grab.IsHolding, Is.True);
             Assert.That(player.transform.position.x, Is.GreaterThan(1.3f), "pressed against the wall");
             Assert.That(Body(enemy).position.x + .5f, Is.LessThanOrEqualTo(1.9f), "carried on this side");
-            health.ApplyDamage(5);
+            health.ApplyDamage(1);
             yield return null; yield return Settle(20);
             Assert.That(player.Grab.IsHolding, Is.False);
             Assert.That(Body(enemy).position.x, Is.LessThan(1.85f), "still on this side");

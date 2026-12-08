@@ -18,6 +18,8 @@ namespace ActionPlatformer.Flow
         private Label goalHint, glitchHint, comboReady;
         private VisualElement comboBar;
         private VisualElement[] comboPips = Array.Empty<VisualElement>();
+        private VisualElement heartBar;
+        private VisualElement[] hearts = Array.Empty<VisualElement>();
         private ResultPanel result;
         private bool transferHintVisible;
         private string transferKey = "SHIFT";
@@ -36,6 +38,8 @@ namespace ActionPlatformer.Flow
         public string GlitchHintText => glitchHint?.text;
         public bool IsComboVisible => comboBar != null && comboBar.style.display == DisplayStyle.Flex;
         public int ComboPipsLit { get; private set; }
+        public int HeartsShown => heartBar != null && heartBar.style.display == DisplayStyle.Flex ? hearts.Length : 0;
+        public int HeartsLeft { get; private set; }
         public bool IsStrongNextVisible => comboReady != null && comboReady.style.display == DisplayStyle.Flex;
         public bool IsStageVisible => stageSection != null && stageSection.style.display == DisplayStyle.Flex;
 
@@ -97,6 +101,16 @@ namespace ActionPlatformer.Flow
             stageSection.Add(comboBar);
             comboPips = Array.Empty<VisualElement>();
 
+            // Player health in whole hearts, top left (2026-12-08 team spec 캐릭터/체력). Placeholder squares until art exists.
+            heartBar = new VisualElement { name = "hearts", pickingMode = PickingMode.Ignore };
+            heartBar.style.position = Position.Absolute;
+            heartBar.style.left = 32;
+            heartBar.style.top = 32;
+            heartBar.style.flexDirection = FlexDirection.Row;
+            heartBar.style.display = DisplayStyle.None;
+            stageSection.Add(heartBar);
+            hearts = Array.Empty<VisualElement>();
+
             result = new ResultPanel(this);
             if (fontAsset != null) result.Root.style.unityFontDefinition = FontDefinition.FromSDFFont(fontAsset);
             stageSection.Add(result.Root);
@@ -116,6 +130,7 @@ namespace ActionPlatformer.Flow
             ShowGoalHint(false);
             if (glitchHint != null) glitchHint.style.display = DisplayStyle.None;
             ShowCombo(0, 0);
+            ShowHearts(0, 0);
             HideResult();
         }
 
@@ -206,6 +221,34 @@ namespace ActionPlatformer.Flow
             comboReady.style.display = strongNext ? DisplayStyle.Flex : DisplayStyle.None;
             ComboPipsLit = count;
             comboBar.style.display = DisplayStyle.Flex;
+        }
+
+        private static readonly Color HeartFullColor = new Color(0.86f, 0.2f, 0.28f);
+        private static readonly Color HeartEmptyColor = new Color(1f, 1f, 1f, 0.18f);
+
+        public void ShowHearts(int left, int max)
+        {
+            if (heartBar == null) return;
+            if (max <= 0) { heartBar.style.display = DisplayStyle.None; HeartsLeft = 0; return; }
+            if (hearts.Length != max)
+            {
+                foreach (var heart in hearts) heart.RemoveFromHierarchy();
+                hearts = new VisualElement[max];
+                for (int i = 0; i < max; i++)
+                {
+                    var heart = new VisualElement { pickingMode = PickingMode.Ignore };
+                    heart.style.width = heart.style.height = 22;
+                    heart.style.marginRight = 6;
+                    heart.style.borderTopLeftRadius = heart.style.borderTopRightRadius =
+                        heart.style.borderBottomLeftRadius = heart.style.borderBottomRightRadius = 3;
+                    heartBar.Add(heart);
+                    hearts[i] = heart;
+                }
+            }
+            left = Mathf.Clamp(left, 0, max);
+            for (int i = 0; i < max; i++) hearts[i].style.backgroundColor = i < left ? HeartFullColor : HeartEmptyColor;
+            HeartsLeft = left;
+            heartBar.style.display = DisplayStyle.Flex;
         }
 
         private static string HintText(GlitchBlockReason reason)

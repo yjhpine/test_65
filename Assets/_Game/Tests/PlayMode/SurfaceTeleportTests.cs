@@ -715,7 +715,7 @@ namespace ActionPlatformer.Tests
             input.Command.Move = Vector2.up;
             for (int i = 0; i < 60 && !player.Cling.IsMantling; i++) yield return Step;
             Assert.That(player.Cling.IsMantling, Is.True);
-            Assert.That(health.ApplyDirectedDamage(10, Vector2.left), Is.EqualTo(10));
+            Assert.That(health.ApplyDirectedDamage(10, Vector2.left), Is.EqualTo(1));
             yield return null; yield return Step; yield return Step;
             input.Command.Move = Vector2.zero;
             Assert.That(player.Cling.IsMantling, Is.False);
@@ -1225,7 +1225,7 @@ namespace ActionPlatformer.Tests
         [UnityTest] public IEnumerator AHitDropsTheClingAndKnocksBack()
         {
             yield return ClingToWall();
-            Assert.That(health.ApplyDirectedDamage(10, Vector2.left), Is.EqualTo(10));
+            Assert.That(health.ApplyDirectedDamage(10, Vector2.left), Is.EqualTo(1));
             yield return null; yield return Step; yield return Step;
             AssertReleased();
             Assert.That(player.Motor.Velocity.x, Is.LessThan(-1f), "pushed away");

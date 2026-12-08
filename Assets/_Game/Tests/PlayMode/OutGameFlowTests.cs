@@ -168,6 +168,7 @@ namespace ActionPlatformer.Tests
             yield return LoadTitle();
             int version = game.StageVersion, started = game.Transition.Started;
             game.OutGame.Title.NewGame.Activate();
+            PickDifficulty("difficulty-normal");
             game.OutGame.Title.NewGame.Activate();
             Assert.That(game.Transition.Started, Is.EqualTo(started + 1), "A second click during the change is ignored.");
             Assert.That(game.OutGame.IsInteractable, Is.False);
@@ -185,6 +186,35 @@ namespace ActionPlatformer.Tests
             var saved = ProgressData.FromJson(storage.Entries[OutGameSaves.ProgressName], game.Catalog);
             Assert.That(saved.mainStage, Is.EqualTo("stage1"));
             Assert.That(saved.mainCheckpoint, Is.EqualTo(ProgressData.NoCheckpoint));
+        }
+
+        private void PickDifficulty(string choice)
+        {
+            var dialog = game.OutGame.Dialog;
+            Assert.That(game.OutGame.IsOpen(dialog), Is.True, "새 게임 asks the difficulty first.");
+            Assert.That(dialog.Title, Is.EqualTo("난이도 선택"));
+            dialog.Item(choice).Activate();
+        }
+
+        // 2026-12-08 team spec 게임규칙/난이도: 쉬움 5 / 보통 3 / 어려움 1 hearts, chosen before play and kept with the record.
+        [UnityTest] public IEnumerator NewGameAsksTheDifficultyAndItSetsTheHearts()
+        {
+            yield return LoadTitle();
+            int version = game.StageVersion, started = game.Transition.Started;
+            game.OutGame.Title.NewGame.Activate();
+            Assert.That(game.Transition.Started, Is.EqualTo(started), "Nothing starts before a difficulty is chosen.");
+            Assert.That(game.OutGame.Dialog.ChoiceNames, Is.EqualTo(new[] { "difficulty-easy", "difficulty-normal", "difficulty-hard", "difficulty-cancel" }));
+            PickDifficulty("difficulty-hard");
+            yield return Until(() => game.StageVersion > version, "The first stage should load.");
+            yield return OutGameTestSupport.WaitForTransition(game);
+            var health = game.Player.GetComponent<UnitHealth>();
+            Assert.That(health.MaxHealth, Is.EqualTo(1));
+            Assert.That(health.CurrentHealth, Is.EqualTo(1));
+            var saved = ProgressData.FromJson(storage.Entries[OutGameSaves.ProgressName], game.Catalog);
+            Assert.That(saved.difficulty, Is.EqualTo(Difficulty.Hard));
+            yield return null;
+            Assert.That(game.View.HeartsShown, Is.EqualTo(1));
+            Assert.That(game.View.HeartsLeft, Is.EqualTo(1));
         }
 
         [UnityTest] public IEnumerator NewGameOverExistingProgressAsksAndCancelKeepsEverything()
@@ -486,6 +516,7 @@ namespace ActionPlatformer.Tests
             int most = 0;
             bool textWithBands = false;
             game.OutGame.Title.NewGame.Activate();
+            PickDifficulty("difficulty-normal");
             while (game.Transition.IsBusy)
             {
                 most = Mathf.Max(most, view.TransitionGlitchBands);

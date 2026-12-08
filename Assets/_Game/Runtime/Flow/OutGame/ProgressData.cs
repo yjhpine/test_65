@@ -19,6 +19,8 @@ namespace ActionPlatformer.Flow
         public List<string> unlocked = new List<string>();
         public List<string> cleared = new List<string>();
         public bool allCleared;
+        // Chosen at 새 게임 (2026-12-08 team spec); every run of this record plays on it.
+        public Difficulty difficulty = Difficulty.Normal;
 
         public bool IsUnlocked(string id) => !string.IsNullOrEmpty(id) && unlocked.Contains(id);
         public bool IsCleared(string id) => !string.IsNullOrEmpty(id) && cleared.Contains(id);
@@ -45,6 +47,7 @@ namespace ActionPlatformer.Flow
             data.cleared.RemoveAll(id => catalog.IndexOfId(id) < 0);
             if (!data.IsUnlocked(data.mainStage)) return null;
             if (data.mainCheckpoint < NoCheckpoint) data.mainCheckpoint = NoCheckpoint;
+            if (!Enum.IsDefined(typeof(Difficulty), data.difficulty)) data.difficulty = Difficulty.Normal;
             data.version = CurrentVersion;
             return data;
         }
@@ -53,10 +56,10 @@ namespace ActionPlatformer.Flow
     // When each save point changes the record (planning doc 7.2). Every method returns true when the record changed.
     public static class ProgressRules
     {
-        public static ProgressData NewGame(StageCatalog catalog)
+        public static ProgressData NewGame(StageCatalog catalog, Difficulty difficulty = Difficulty.Normal)
         {
             var first = catalog[0].Id;
-            var data = new ProgressData { mainStage = first };
+            var data = new ProgressData { mainStage = first, difficulty = difficulty };
             data.unlocked.Add(first);
             return data;
         }

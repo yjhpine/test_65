@@ -297,7 +297,7 @@ namespace ActionPlatformer.Tests
                 Assert.That(keys.Select(k => k.value.name), Is.EqualTo(new[] { $"hero_{art}_01", $"hero_{art}_04" }), name);
             }
             var profile = AssetDatabase.LoadAssetAtPath<ActionPlatformer.Presentation.PlayerVfxProfile>("Assets/_Game/Data/Presentation/PlayerVfx.asset");
-            Assert.That(profile.GroundArcFps, Is.EqualTo(60f));
+            Assert.That(profile.GroundArcFps, Is.EqualTo(90f), "1.5x (12-08, user wanted it faster)");
             foreach (int variant in new[] { 0, 1, 2 })
             {
                 var frames = profile.GroundArcFrames(variant);

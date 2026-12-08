@@ -56,7 +56,8 @@ namespace ActionPlatformer.Flow
             foreach (var choice in choices)
             {
                 var c = choice;
-                var item = new MenuEntry(c.Name, c.Label, () => Choose(c), 220);
+                // Four answers (the difficulty question) still fit the 860 box on one row.
+                var item = new MenuEntry(c.Name, c.Label, () => Choose(c), choices.Length > 3 ? 170 : 220);
                 item.style.marginLeft = item.style.marginRight = 8;
                 row.Add(item);
                 buttons.Add((Track(item), c));

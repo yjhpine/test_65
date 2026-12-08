@@ -22,6 +22,7 @@ namespace ActionPlatformer.Flow
         private struct Entry
         {
             public bool Valid, NewGame;
+            public Difficulty Difficulty;
             public string Id, Scene;
             public int Checkpoint;
         }
@@ -162,7 +163,7 @@ namespace ActionPlatformer.Flow
                 // record is left alone unless the player chose a new game (planning doc 7.3).
                 if (entry.NewGame || (saves.Progress == null && saves.ProgressLoad != SaveReadResult.Failed && catalog.IndexOfId(stageId) == 0))
                 {
-                    saves.StartNewProgress();
+                    saves.StartNewProgress(entry.Difficulty);
                     changed = true;
                 }
                 changed |= ProgressRules.OnStageEntered(saves.Progress, catalog, stageId, progress.ResumedFrom);
@@ -248,13 +249,14 @@ namespace ActionPlatformer.Flow
 
         // ---- Scene changes ----
 
-        private bool EnterStage(string id, string scene, int checkpoint, bool newGame, bool fromStart)
+        private bool EnterStage(string id, string scene, int checkpoint, bool newGame, bool fromStart, Difficulty difficulty = Difficulty.Normal)
         {
             if (transition == null || transition.IsBusy || string.IsNullOrEmpty(scene)) return false;
-            pending = new Entry { Valid = true, Id = id, Scene = scene, Checkpoint = fromStart ? ProgressData.NoCheckpoint : checkpoint, NewGame = newGame };
+            pending = new Entry { Valid = true, Id = id, Scene = scene, Checkpoint = fromStart ? ProgressData.NoCheckpoint : checkpoint,
+                NewGame = newGame, Difficulty = difficulty };
             int version = StageVersion;
             bool started = BeginTransition(scene, () => stage != null && initialized && StageVersion > version &&
-                stage.gameObject.scene.name == scene, () => EnterStage(id, scene, checkpoint, newGame, fromStart));
+                stage.gameObject.scene.name == scene, () => EnterStage(id, scene, checkpoint, newGame, fromStart, difficulty));
             if (!started) pending = default;
             return started;
         }
@@ -358,10 +360,28 @@ namespace ActionPlatformer.Flow
             var first = catalog[0];
             if (saves.HasAnyProgress)
                 outGame.ShowDialog("새 게임", NewGameQuestion,
-                    new ConfirmDialog.Choice("new-game-confirm", "시작", () => EnterStage(first.Id, first.Scene, ProgressData.NoCheckpoint, true, true)),
+                    new ConfirmDialog.Choice("new-game-confirm", "시작", AskDifficulty),
                     new ConfirmDialog.Choice("new-game-cancel", "취소", null, true));
-            else EnterStage(first.Id, first.Scene, ProgressData.NoCheckpoint, true, true);
+            else AskDifficulty();
         }
+
+        public const string DifficultyQuestion = "체력: 쉬움 5칸 · 보통 3칸 · 어려움 1칸";
+
+        // 2026-12-08 team spec 아웃게임/UI순서도: 게임 시작 → 난이도 선택 → 플레이.
+        private void AskDifficulty()
+        {
+            if (catalog == null || catalog.Count == 0 || transition.IsBusy) return;
+            var first = catalog[0];
+            ConfirmDialog.Choice Pick(string name, Difficulty d) => new ConfirmDialog.Choice(name, DifficultyRules.Label(d),
+                () => EnterStage(first.Id, first.Scene, ProgressData.NoCheckpoint, true, true, d));
+            outGame.ShowDialog("난이도 선택", DifficultyQuestion,
+                Pick("difficulty-easy", Difficulty.Easy), Pick("difficulty-normal", Difficulty.Normal),
+                Pick("difficulty-hard", Difficulty.Hard), new ConfirmDialog.Choice("difficulty-cancel", "취소", null, true));
+        }
+
+        // The run's hearts: a new game's choice, else the record's, else 보통 (a stage opened straight in the editor).
+        private int HeartsFor(Entry entry)
+            => DifficultyRules.Hearts(entry.NewGame ? entry.Difficulty : saves?.Progress?.difficulty ?? Difficulty.Normal);
 
         public void ContinueGame()
         {

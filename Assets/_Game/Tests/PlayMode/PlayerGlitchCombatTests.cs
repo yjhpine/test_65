@@ -223,7 +223,7 @@ namespace ActionPlatformer.Tests
             yield return Step;
             Health.ApplyDirectedDamage(10, Vector2.left, true);
             yield return null; yield return Step;
-            Assert.That(Health.CurrentHealth, Is.EqualTo(90));
+            Assert.That(Health.CurrentHealth, Is.EqualTo(Health.MaxHealth - 1));
             Assert.That(Combat.IsAttacking, Is.True, "the swing goes on");
             Assert.That(Time.timeScale, Is.EqualTo(1f), "no hit freeze");
             Assert.That(Mathf.Abs(player.Motor.Velocity.x), Is.LessThan(.01f), "no knockback");
@@ -349,7 +349,7 @@ namespace ActionPlatformer.Tests
             Assert.That(enemy.CurrentHealth, Is.EqualTo(190));
             while (Combat.IsAttacking && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(Combat.Phase, Is.EqualTo(PlayerAttackPhase.Ready));
-            Health.ApplyDamage(5); yield return Step; yield return null;
+            Health.ApplyDamage(1); yield return Step; yield return null;
             Assert.That(Combat.CanAttack(Time.timeAsDouble), Is.False);
             player.enabled = false;
             Assert.That(Combat.Strike, Is.Zero);
@@ -1337,7 +1337,7 @@ namespace ActionPlatformer.Tests
             Glitch.Tick(2.01);
             AssertRestored();
             Assert.That(player.Motor.Position, Is.EqualTo(original));
-            Assert.That(Health.ApplyDamage(5), Is.EqualTo(5));
+            Assert.That(Health.ApplyDamage(1), Is.EqualTo(1));
         }
 
         private void AssertRestored()
