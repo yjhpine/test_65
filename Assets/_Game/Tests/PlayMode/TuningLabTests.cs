@@ -21,7 +21,8 @@ namespace ActionPlatformer.Tests
         [UnitySetUp] public IEnumerator Load()
         {
             Time.timeScale = 1f;
-            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            // In Build Settings since 2026-12-08 (its StageLayout needs a build index); the editor-only path load gives -1.
+            yield return SceneManager.LoadSceneAsync(ScenePath, LoadSceneMode.Single);
             yield return null;
         }
 

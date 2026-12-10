@@ -18,9 +18,7 @@ namespace ActionPlatformer.Tests
         private const string RigPath = "Assets/_Game/Prefabs/Environment/CameraRig.prefab";
         private const string CinematicsPath = "Assets/_Game/Prefabs/Environment/Cinematics.prefab";
         private const string PlayerPath = "Assets/_Game/Prefabs/Player.prefab";
-        // TuningLab, the scene the values come from, uses the prefabs too, but it is a tuning scene kept out of commits,
-        // so it is not checked here.
-        private static readonly string[] Scenes = { "CoreLoopStage", "Stage2", "MovementLab", "BossTest", "EnemyTest" };
+        private static readonly string[] Scenes = { "TuningLab", "CoreLoopStage", "Stage2", "MovementLab", "BossTest", "EnemyTest" };
 
         [Test] public void TheStandardRigCarriesTheTuningLabCamera()
         {
