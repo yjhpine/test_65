@@ -9,14 +9,15 @@ using UnityEngine;
 namespace ActionPlatformer.Tests
 {
     // User-supplied monster sprite sets (2026-11-29/30). Visual only: clips swap sprites, bodies keep their colliders.
+    // 2026-12-10: the barrage (PK_22) and laser (FL_99) sets were redrawn: feet 11 and 10 px up, laser walk 16 frames.
     public sealed class MonsterArtAssetTests
     {
         private const string Enemies = "Assets/_Game/Prefabs/Enemies/";
 
-        [TestCase("SweepLaser", "FL_99/neutral/Idle", "FL_99/angry/Idle", "FL_99/angry/Pose", "FL_99/neutral/Walk", "FL_99/angry/Walk", 15f, 10)]
-        [TestCase("RangedStraight", "PK_22/normal/idle", "PK_22/angry/idle", "PK_22/angry/pose", "PK_22/normal/walk", "PK_22/angry/walk", 12f, 16)]
-        [TestCase("RangedShotgun", "PK_22/normal/idle", "PK_22/angry/idle", "PK_22/angry/pose", "PK_22/normal/walk", "PK_22/angry/walk", 12f, 16)]
-        [TestCase("RangedHeavy", "PK_22/normal/idle", "PK_22/angry/idle", "PK_22/angry/pose", "PK_22/normal/walk", "PK_22/angry/walk", 12f, 16)]
+        [TestCase("SweepLaser", "FL_99/neutral/Idle", "FL_99/angry/Idle", "FL_99/angry/Pose", "FL_99/neutral/Walk", "FL_99/angry/Walk", 10f, 16)]
+        [TestCase("RangedStraight", "PK_22/normal/idle", "PK_22/angry/idle", "PK_22/angry/pose", "PK_22/normal/walk", "PK_22/angry/walk", 11f, 16)]
+        [TestCase("RangedShotgun", "PK_22/normal/idle", "PK_22/angry/idle", "PK_22/angry/pose", "PK_22/normal/walk", "PK_22/angry/walk", 11f, 16)]
+        [TestCase("RangedHeavy", "PK_22/normal/idle", "PK_22/angry/idle", "PK_22/angry/pose", "PK_22/normal/walk", "PK_22/angry/walk", 11f, 16)]
         public void RangedArtPrefabSwapsSpritesOnly(string name, string idle, string angryIdle, string angryPose, string walk, string angryWalk,
             float pivotY, int walkFrames)
         {
