@@ -219,7 +219,7 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Motor.Velocity, Is.EqualTo(Vector2.zero));
             Assert.That(player.AttackPhase, Is.EqualTo(PlayerAttackPhase.Ready));
             Assert.That(camera.transform.localPosition, Is.EqualTo(new Vector3(0, 0, -10)));
-            Assert.That(camera.orthographicSize, Is.EqualTo(8f).Within(.001f));
+            Assert.That(camera.orthographicSize, Is.EqualTo(15f).Within(.001f));
             Assert.That(Time.fixedDeltaTime, Is.EqualTo(savedFixed).Within(.00001f));
             Assert.That(Time.timeScale, Is.Zero);
         }
@@ -305,7 +305,7 @@ namespace ActionPlatformer.Tests
             Assert.That(rig.position.x, Is.EqualTo(StageWidth / 2f).Within(.03f));
             Assert.That(camera.transform.localPosition.x, Is.EqualTo(0f).Within(.001f));
             Assert.That(camera.transform.localPosition.y, Is.EqualTo(0f).Within(.001f));
-            Assert.That(camera.orthographicSize, Is.EqualTo(8f).Within(.001f));
+            Assert.That(camera.orthographicSize, Is.EqualTo(15f).Within(.001f));
         }
 
 

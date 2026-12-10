@@ -45,7 +45,7 @@ Camera:
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
-  m_BackGroundColor: {r: 0.08, g: 0.105, b: 0.14, a: 1}
+  m_BackGroundColor: {r: 0.12, g: 0.13, b: 0.15, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -70,7 +70,7 @@ Camera:
   far clip plane: 1000
   field of view: 60
   orthographic: 1
-  orthographic size: 8
+  orthographic size: 15
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
@@ -217,5 +217,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Flow.StageCameraFollow
   target: {fileID: 0}
   viewCamera: {fileID: 8083460988762058155}
-  verticalSmoothTime: 0.2
+  verticalSmoothTime: 0.08
   descentSmoothTime: 0.08

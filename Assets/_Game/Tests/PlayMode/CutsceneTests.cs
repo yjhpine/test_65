@@ -69,7 +69,7 @@ namespace ActionPlatformer.Tests
             Assert.That(runner.View.IsDialogueVisible, Is.False);
             Assert.That(Object.FindFirstObjectByType<StageCameraFollow>().enabled, Is.True);
             Assert.That(Object.FindObjectsByType<Unit>(FindObjectsSortMode.None).All(u => u.Fsm == null || !u.Fsm.IsPaused), Is.True);
-            Assert.That(Camera.main.orthographicSize, Is.EqualTo(8f).Within(.001f));
+            Assert.That(Camera.main.orthographicSize, Is.EqualTo(15f).Within(.001f));
         }
         [UnityTest] public IEnumerator TriggerFreezesWorldTypesThreeSpeakersAndRestoresGameplay()
         {

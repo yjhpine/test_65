@@ -63,8 +63,10 @@ namespace ActionPlatformer.Tests
             yield return HoldAirborne(60f, 1.5f);
             Assert.That(follow.transform.position.y - startRigY, Is.EqualTo(60f).Within(.05f), "no rise limit");
 
-            // The background still covers the view as high as the level goes (its old 40 cap).
-            yield return HoldAirborne(40f, 1.5f);
+            // The background still covers the view well above anything the level reaches (about 11 above the start).
+            // 2026-12-10: at the shared view size 15 (TuningLab's) the fastest layer, 03 Mid, covers climbs up to 36
+            // (64 at the old size 8), so this checks 30 instead of the old 40 cap.
+            yield return HoldAirborne(30f, 1.5f);
             // Layers follow in the camera's render callback, which batch runs never reach, so apply that step directly.
             var apply = typeof(ParallaxLayer2D).GetMethod("ApplyCameraPosition",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
