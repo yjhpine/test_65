@@ -11,7 +11,7 @@ namespace ActionPlatformer.Player
         private EffectOwnerHandle handle;
         private uint attackVersion, glitchVersion;
         private int swingIndex, hitIndex, landingIndex;
-        private double lastHit = double.NegativeInfinity, lastHurt = double.NegativeInfinity;
+        private double lastHit = double.NegativeInfinity, lastHurt = double.NegativeInfinity, lastBlock = double.NegativeInfinity;
         public PlayerSoundEffects(Transform owner, PlayerSfxDefinition settings)
         {
             this.settings = settings;
@@ -60,7 +60,19 @@ namespace ActionPlatformer.Player
             bool heavy = hit.Killed || hit.Kind == PlayerAttack.Slam || hit.Kind == PlayerAttack.Shockwave;
             Play(heavy ? settings.HeavyHit : Next(settings.Hits, ref hitIndex), settings.HitVolume,
                 heavy ? HeavyDrop * Vary(HeavySpread) : Vary(HitSpread));
+            // The struck enemy's own voice, shared by every enemy: a kill replaces the hurt cry with the death.
+            if (hit.Killed) Play(settings.EnemyDeath, settings.EnemyDeathVolume, Vary(HeavySpread));
+            else Play(settings.EnemyHurt, settings.EnemyHurtVolume, Vary(HitSpread));
         }
+        // An attack stopped by a guarding shield. One clang per swing however many shields it met.
+        public void Blocked()
+        {
+            if (settings == null || Time.unscaledTimeAsDouble - lastBlock < .04) return;
+            lastBlock = Time.unscaledTimeAsDouble;
+            Play(settings.ShieldBlock, settings.ShieldBlockVolume, Vary(HitSpread));
+        }
+        public void Jump() { if (settings != null) Play(settings.Jump, settings.JumpVolume, Vary(SwingSpread)); }
+        public void Footstep() { if (settings != null) Play(settings.Footstep, settings.FootstepVolume, Vary(HitSpread)); }
         public void Land(Vector2 point, bool slam)
         {
             if (settings == null) return;
@@ -79,7 +91,7 @@ namespace ActionPlatformer.Player
         {
             manager?.ResetOwner(handle); attackVersion = state?.AttackPresentation.Version ?? 0;
             glitchVersion = state?.GlitchPresentation.Version ?? 0;
-            swingIndex = hitIndex = landingIndex = 0; lastHit = lastHurt = double.NegativeInfinity;
+            swingIndex = hitIndex = landingIndex = 0; lastHit = lastHurt = lastBlock = double.NegativeInfinity;
         }
     }
 }

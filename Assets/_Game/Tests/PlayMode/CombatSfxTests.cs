@@ -57,10 +57,10 @@ namespace ActionPlatformer.Tests
             state.Phase = PlayerAttackPhase.Windup;
             Call("Observe", state); Call("Observe", state);
             Assert.That(Sources.Count(s => s.clip != null), Is.EqualTo(1));
-            Assert.That(Sources.First(s => s.clip != null).clip.name, Is.EqualTo("SwingA"));
+            Assert.That(Sources.First(s => s.clip != null).clip.name, Is.EqualTo("Swing1"));
             state.Glitch = new PlayerGlitchPresentation { Version = 1 };
             Call("Observe", state); Call("Observe", state);
-            Assert.That(Sources.Count(s => s.clip != null && s.clip.name == "Glitch"), Is.EqualTo(1));
+            Assert.That(Sources.Count(s => s.clip != null && s.clip.name == "Teleport2"), Is.EqualTo(1));
         }
         [Test] public void ResetAndListenerPauseDoNotReplayOldActions()
         {
@@ -81,8 +81,12 @@ namespace ActionPlatformer.Tests
             Assert.That(Sources.All(s => s.clip == null), Is.True);
             var hit = new PlayerHitPresentation(1, PlayerAttack.Side, health, Vector2.zero, Vector2.right, 10, 0, false);
             Call("Hit", hit); Call("Hit", hit);
-            Assert.That(Sources.Count(s => s.clip != null), Is.EqualTo(1));
-            Assert.That(Sources.First(s => s.clip != null).clip.name, Is.EqualTo("HitA"));
+            Assert.That(Sources.Where(s => s.clip != null).Select(s => s.clip.name), Is.EquivalentTo(new[] { "HitA", "EnemyHit1" }),
+                "One contact plus the shared enemy hurt voice.");
+            Call("Reset", state);
+            Call("Hit", new PlayerHitPresentation(2, PlayerAttack.Side, health, Vector2.zero, Vector2.right, 10, 0, true));
+            Assert.That(Sources.Where(s => s.clip != null).Select(s => s.clip.name), Is.EquivalentTo(new[] { "HitHeavy", "EnemyDeath3" }),
+                "A kill plays the shared enemy death instead of the hurt voice.");
         }
         [Test] public void StrikesRiseInPitchAndEverySoundVariesSlightly()
         {
@@ -107,7 +111,7 @@ namespace ActionPlatformer.Tests
             {
                 Call("Reset", state);
                 Call("Hit", new PlayerHitPresentation(1, PlayerAttack.Side, health, Vector2.zero, Vector2.right, 10, 0, killed));
-                return Sources.Single(s => s.clip != null).pitch;
+                return Sources.Single(s => s.clip != null && s.clip.name.StartsWith("Hit")).pitch;
             }
             Assert.That(Enumerable.Range(0, 10).Select(_ => Hit(false)), Has.All.InRange(.94f, 1.06f));
             Assert.That(Hit(true), Is.InRange(.97f * .97f, .97f * 1.03f));
@@ -115,12 +119,28 @@ namespace ActionPlatformer.Tests
         [Test] public void LandingVariantsUseBoundedVoicesAndResetStopsPlayback()
         {
             Call("Land", Vector2.zero, false);
-            Assert.That(Sources.Any(s => s.clip != null && s.clip.name == "LandA"), Is.True);
+            Assert.That(Sources.Any(s => s.clip != null && s.clip.name == "Land1"), Is.True);
             Call("Land", Vector2.zero, true);
             Assert.That(Sources.Any(s => s.clip != null && s.clip.name == "SlamLand"), Is.True);
             for (int i = 0; i < 30; i++) Call("PlayGlitch");
-            Assert.That(Sources.Length, Is.EqualTo(6));
+            Assert.That(Sources.Length, Is.EqualTo(10));
             Call("Reset", state); Assert.That(Sources.All(s => s.clip == null && !s.isPlaying), Is.True);
+        }
+        [Test] public void MovementAndShieldSoundsUseTheirOwnClips()
+        {
+            Call("Jump"); Call("Footstep"); Call("Blocked"); Call("Blocked");
+            Assert.That(Sources.Where(s => s.clip != null).Select(s => s.clip.name),
+                Is.EquivalentTo(new[] { "Jump1", "Footstep1", "ShieldBlock1" }), "Shields struck together clang once.");
+        }
+        [Test] public void BarrageEnemiesShareTheBarrageShot()
+        {
+            foreach (var name in new[] { "RangedStraight", "RangedShotgun", "RangedHeavy", "RangedMortar" })
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/Ranged/" + name + ".prefab");
+                var data = new SerializedObject(prefab.GetComponentInChildren<ActionPlatformer.Units.Features.RangedVisual2D>());
+                Assert.That(new SerializedObject(data.FindProperty("sfxProfile").objectReferenceValue).FindProperty("shotSound").objectReferenceValue.name,
+                    Is.EqualTo("BarrageShot2"), name);
+            }
         }
         [Test] public void BothRangedEnemyPrefabsHaveDistinctShotClips()
         {

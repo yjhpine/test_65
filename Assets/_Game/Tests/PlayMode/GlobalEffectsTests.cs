@@ -55,7 +55,7 @@ namespace ActionPlatformer.Tests
             var second=Sound(Owner());Sfx.Play(second,new SoundCue(SoundProfile.Glitch,.3f));
             for(int i=0;i<30;i++)Sfx.Play(a2,new SoundCue(SoundProfile.HeavyHit,.2f));
             Sfx.ResetOwner(a);Sfx.ReleaseOwner(a);
-            Assert.That(Sfx.GetSessionRoot(a2).GetComponentsInChildren<AudioSource>().Length,Is.EqualTo(6));
+            Assert.That(Sfx.GetSessionRoot(a2).GetComponentsInChildren<AudioSource>().Length,Is.EqualTo(10));
             Assert.That(Sfx.GetSessionRoot(second).GetComponentsInChildren<AudioSource>().Any(s=>s.clip==SoundProfile.Glitch),Is.True);
             Assert.That(Sfx.GetSessionRoot(a2).GetComponentsInChildren<AudioSource>().Any(s=>s.clip!=null),Is.True);
         }

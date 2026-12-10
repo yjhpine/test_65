@@ -118,6 +118,10 @@ namespace ActionPlatformer.Player
             return true;
         }
 
+        private bool blockPending;
+        // True once after a swing met a guarding shield (presentation only).
+        public bool ConsumeBlock() { bool value = blockPending; blockPending = false; return value; }
+
         public bool ConsumeHit(out PlayerHitPresentation result)
         {
             if (presentationHits.Count == 0) { result = default; return false; }
@@ -411,7 +415,7 @@ namespace ActionPlatformer.Player
                         : selection, combo);
             }
             // A shield block ends the combo even if another target was hit: the next attack starts a new chain.
-            if (blocked) { nextStrike = 1; previousComboTarget = pendingComboTarget = null; }
+            if (blocked) { nextStrike = 1; previousComboTarget = pendingComboTarget = null; blockPending = true; }
             // One request per swing; the slam's descending hit and landing are separate impact stages.
             int stage = shockwave ? 2 : 1;
             if (!dealtDamage || (emittedImpactStages & stage) != 0) return;
@@ -482,7 +486,7 @@ namespace ActionPlatformer.Player
             bufferedAttack = launched = launchPending = hasImpact = hasRecoil = strongPending = false;
             emittedImpactStages = 0;
             pendingImpact = default;
-            presentationHits.Clear();
+            presentationHits.Clear(); blockPending = false;
             hit.Clear();
         }
     }

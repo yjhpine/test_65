@@ -13,22 +13,32 @@ MonoBehaviour:
   m_Name: PlayerSfx
   m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Player.PlayerSfxDefinition
   swings:
-  - {fileID: 8300000, guid: e3608ed7919e9f64589b17aef6980051, type: 3}
-  - {fileID: 8300000, guid: dfd73f7d572baae4099450a6e322dac1, type: 3}
+  - {fileID: 8300000, guid: 4baa02d0d34e447b93da314c63bbf3e4, type: 3}
+  - {fileID: 8300000, guid: 1ba0f34e52664fd3ac51157bc5403d7c, type: 3}
+  - {fileID: 8300000, guid: 23d3e69559844d368463518e71eb78cc, type: 3}
   hits:
   - {fileID: 8300000, guid: 82245d3455a910d498a0b20992430b03, type: 3}
   - {fileID: 8300000, guid: 94d720427be686a42be50c09f441f236, type: 3}
   - {fileID: 8300000, guid: 9458477e55cd4deb953fa4b6fab4884c, type: 3}
   landings:
-  - {fileID: 8300000, guid: 673d4eb65372b7f4597fd85b32cdcdbf, type: 3}
-  - {fileID: 8300000, guid: 3a35d325a0e6d4046834cdfe6ec5f724, type: 3}
-  heavySwing: {fileID: 8300000, guid: 43afcf3e796300c489b79ee1fa368dda, type: 3}
+  - {fileID: 8300000, guid: 16107b51eaf44c86beefb689d93f19fd, type: 3}
+  heavySwing: {fileID: 8300000, guid: bf66d76413394661b09df4b2e61ea0d7, type: 3}
   heavyHit: {fileID: 8300000, guid: 68553562bcc5e6e4680c6920990a784a, type: 3}
   slamLanding: {fileID: 8300000, guid: 01e35f0639dee6e4ba1a1d3ffee9ae04, type: 3}
-  glitch: {fileID: 8300000, guid: e8e9756111efd1846a23d770e8d5a07e, type: 3}
+  glitch: {fileID: 8300000, guid: fc6078df65d0464a9a2ec34f0e6736c1, type: 3}
   swingVolume: 0.32
   hitVolume: 0.42
   landingVolume: 0.24
   glitchVolume: 0.38
   hurt: {fileID: 8300000, guid: 6703b2af25173e044a42900162d233eb, type: 3}
   hurtVolume: 0.5
+  footstep: {fileID: 8300000, guid: aa41ca9e1da04493a7f1e826c8f99893, type: 3}
+  footstepVolume: 0.2
+  jump: {fileID: 8300000, guid: ce63b6cc50c84c999a1c5c64e740e6c4, type: 3}
+  jumpVolume: 0.3
+  shieldBlock: {fileID: 8300000, guid: 5d558203db0a473c81621b610f0f20d1, type: 3}
+  shieldBlockVolume: 0.45
+  enemyHurt: {fileID: 8300000, guid: 31e1e2793beb486fb84eec01d318a6ec, type: 3}
+  enemyHurtVolume: 0.35
+  enemyDeath: {fileID: 8300000, guid: 8216342edb2b46b886a78dd4585141d7, type: 3}
+  enemyDeathVolume: 0.45

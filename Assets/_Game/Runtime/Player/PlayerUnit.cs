@@ -1424,6 +1424,7 @@ namespace ActionPlatformer.Player
                 visual?.PresentHit(hit);
                 Feedback?.PlayHit(hit, Time.unscaledTimeAsDouble);
             }
+            if (Combat != null && Combat.ConsumeBlock()) visual?.PresentBlock();
         }
 
         private bool UpdateReactions(double now)

@@ -29,7 +29,7 @@ namespace ActionPlatformer.Presentation
             if(i>=0) { bank=idle[i]; idle.RemoveAt(i); }
             else {
                 var go=new GameObject(spatial?"Enemy SFX session":"Player SFX session"); go.transform.SetParent(transform,false);
-                bank=new VoiceBank { Root=go,Spatial=spatial,Pool=new ShortSoundPool(go.transform,spatial?2:6,spatial) };
+                bank=new VoiceBank { Root=go,Spatial=spatial,Pool=new ShortSoundPool(go.transform,spatial?2:10,spatial) };
             }
             bank.Enemy=enemy; bank.Root.SetActive(true); bank.Root.transform.position=owner.position;
             return sessions.Add(owner,bank);

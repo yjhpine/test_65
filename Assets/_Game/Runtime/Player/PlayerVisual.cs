@@ -35,6 +35,7 @@ namespace ActionPlatformer.Player
         private uint observedReactionVersion;
         public void SetReducedMotion(bool value) { reducedMotion = value; }
         public void PresentHit(PlayerHitPresentation hit) => pendingHits.Enqueue(hit);
+        public void PresentBlock() => audioEffects?.Blocked();
         public void PresentTransferSpark(Vector2 point) => effects?.PlayTransferSpark(effectOwner,point);
         public void PresentTransferSound() => audioEffects?.PlayGlitch();
         public void NotifyDamage()
@@ -215,6 +216,7 @@ namespace ActionPlatformer.Player
                 movementObserver=new PlayerMovementObserver((kind,point,flip)=> {
                     effects?.PlayDust(effectOwner,kind,point,flip);
                     if(kind==MovementDustKind.Landing)audioEffects?.Land(point,false);
+                    else if(kind==MovementDustKind.Jump)audioEffects?.Jump();
                 });
                 EnsureEffects();
                 shapeSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f), 1f);
@@ -285,6 +287,7 @@ namespace ActionPlatformer.Player
             wasRising = velocity.y > 0.1f && !motionState.IsGrounded && !underground;
             wasMoving = moving;
             lastFacing = actions != null ? Mathf.Sign(actions.Facing) : 0f;
+            UpdateFootsteps(moving && motionState.IsGrounded && !underground);
             // Apply the selected sprite in this display frame, including during a global hit stop.
             // Also the frame an action or bridge hands back to locomotion, so a cut-short bridge never lingers a frame.
             if (hasActionAnimations && (animator.GetBool(ActionOverride) || locomotionRestarted)) animator.Update(0f);
@@ -713,6 +716,19 @@ namespace ActionPlatformer.Player
             return state != 0 && animator.HasState(0, state) ? state : 0;
         }
 
+        // Two steps per run loop, where the feet meet the ground (start and middle of the clip).
+        private static readonly int RunState = Animator.StringToHash("Base Layer.Run");
+        private float stepPhase = -1f;
+        private void UpdateFootsteps(bool running)
+        {
+            var info = animator.GetCurrentAnimatorStateInfo(0);
+            if (!running || info.fullPathHash != RunState || animator.IsInTransition(0)) { stepPhase = -1f; return; }
+            float phase = info.normalizedTime * 2f;
+            if (stepPhase >= 0f && Mathf.FloorToInt(phase) != Mathf.FloorToInt(stepPhase)) audioEffects?.Footstep();
+            else if (stepPhase < 0f) audioEffects?.Footstep();
+            stepPhase = phase;
+        }
+
         // Reticle round the locked monster: native pixel size, scaled up only so it still encloses a big body.
         private void UpdateLockOn(bool underground)
         {
@@ -855,7 +871,7 @@ namespace ActionPlatformer.Player
             observedReactionVersion = 0;
             alternationVersion = actions?.AttackPresentation.Version ?? 0;
             landingVersion = actions?.Shockwave.Version ?? 0;
-            alternation.Reset(); pendingHits.Clear(); movementObserver?.Reset(); observedGlitch=actions?.GlitchPresentation.Version??0;
+            alternation.Reset(); pendingHits.Clear(); movementObserver?.Reset(); stepPhase = -1f; observedGlitch=actions?.GlitchPresentation.Version??0;
             audioEffects?.Reset(actions);
             spriteRenderer.GetPropertyBlock(reactionProperties);
             reactionProperties.SetFloat("_HitFlash", 0); reactionProperties.SetFloat("_OutlineWidth", 0);

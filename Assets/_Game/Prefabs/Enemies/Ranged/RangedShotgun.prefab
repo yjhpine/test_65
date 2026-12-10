@@ -304,7 +304,7 @@ MonoBehaviour:
   attackZone: {fileID: 11400000, guid: b4d2f719d68bf914e85ae2c6bc04526d, type: 2}
   domainField: {fileID: 0}
   laserLook: {fileID: 0}
-  sfxProfile: {fileID: 11400000, guid: 0728a1a1c40389b499aa10ef614b72f7, type: 2}
+  sfxProfile: {fileID: 11400000, guid: 1813c0b7fa264678b6068c2626b9ce17, type: 2}
   projectileLook: {fileID: 11400000, guid: f2bd859f4bef908469372c7d2a5a236b, type: 2}
   aimLine: {fileID: 0}
 --- !u!114 &8747723454993716049
