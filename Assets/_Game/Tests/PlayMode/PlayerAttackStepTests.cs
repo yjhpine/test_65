@@ -192,6 +192,11 @@ namespace ActionPlatformer.Tests
 
         [UnityTest] public IEnumerator AirSwingsNeverStep()
         {
+            // The air hop (2026-12-11) carries her forward on purpose; this checks only that no ground step is taken.
+            var tuning = Object.Instantiate(AssetDatabase.LoadAssetAtPath<PlayerCombatTuning>("Assets/_Game/Data/PlayerCombatTuning.asset"));
+            created.Add(tuning);
+            var data = new SerializedObject(tuning); data.FindProperty("airHopAttacks").intValue = 0; data.ApplyModifiedPropertiesWithoutUndo();
+            var unit = new SerializedObject(player); unit.FindProperty("combatTuning").objectReferenceValue = tuning; unit.ApplyModifiedPropertiesWithoutUndo();
             yield return Place(new Vector2(0f, FloorY + 14f));
             Assert.That(player.Motor.IsGrounded, Is.False);
             float start = X;

@@ -655,6 +655,8 @@ namespace ActionPlatformer.Tests
             // would let a full-speed swing pass this nearby stationary target before becoming active.
             Set(combatSettings, "windup", AssetDatabase.LoadAssetAtPath<PlayerCombatTuning>(
                 "Assets/_Game/Data/PlayerCombatTuning.asset").Windup);
+            // The swing's own hop (2026-12-11, PlayerAirHopTests) sends her up; this checks only that the hit does not.
+            Set(combatSettings, "airHopAttacks", 0);
             for (int configuration = 0; configuration < 2; configuration++)
             {
                 RebuildPlayer(configuration == 0, true);
@@ -669,8 +671,6 @@ namespace ActionPlatformer.Tests
                 Assert.That(enemy.DamageVersion, Is.EqualTo(oldVersion + 1));
                 Assert.That(Combat.Attack, Is.EqualTo(PlayerAttack.Air));
                 Assert.That(Combat.IsPreparingSlam || Combat.IsDescending, Is.False);
-                // The brief hold at the swing's start is PlayerAirHoverTests'; with the 0.04 s windup (12-01) this hit can land
-                // just after it, so only check that a basic air hit never lifts her.
                 Assert.That(player.Motor.Velocity.y, Is.LessThanOrEqualTo(.001f), "A basic air hit does not lift her.");
                 Assert.That(Movement.IsForcedMoving, Is.True, "Ordinary air side attacks also use light knockback.");
                 Assert.That(Movement.Velocity.y, Is.Zero.Within(.001f), "Light side hits must not become a downward reaction.");
@@ -678,11 +678,11 @@ namespace ActionPlatformer.Tests
             }
         }
 
-        // With the air hover off (2026-11-30: on by default, PlayerAirHoverTests), an air swing keeps steering and gravity.
+        // With the air hop off (2026-12-11: on by default, PlayerAirHopTests), an air swing keeps steering and gravity.
         [UnityTest] public IEnumerator AirSwingWithoutHoverAllowsHorizontalMovementAndGravityAcrossAllPhases()
         {
             RebuildPlayer(false, true);
-            Set(combatSettings, "airHoverAttacks", 0);
+            Set(combatSettings, "airHopAttacks", 0);
             Set(combatSettings, "windup", .18f); Set(combatSettings, "activeDuration", .18f);
             PlacePlayer(new Vector2(0f, 85f));
             player.Motor.Relocate(player.Motor.Position, new Vector2(6f, 0f));
@@ -709,10 +709,10 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Motor.Velocity.x, Is.LessThan(0f));
         }
 
-        // With the air hover off (on by default since 2026-11-30, which holds her still instead).
+        // With the air hop off (on by default since 2026-12-11; a 0.05 s hold from 11-30), which sends her up instead.
         [UnityTest] public IEnumerator AirSwingWithoutHoverJumpReleaseCutsRiseAndHitOrDisableClearsAttack()
         {
-            Set(combatSettings, "airHoverAttacks", 0);
+            Set(combatSettings, "airHopAttacks", 0);
             PlacePlayer(new Vector2(0f, 80f));
             player.Motor.Relocate(player.Motor.Position, new Vector2(6f, 0f));
             // A real jump: letting go slows only a jump's rise, and keeps its speed (2026-12-02 jump spec).
@@ -743,10 +743,10 @@ namespace ActionPlatformer.Tests
             Assert.That(Combat.BlocksMovement(false), Is.False);
         }
 
-        // A swing that lands (with the air hover off, or past its swings) keeps movement and allows a jump.
+        // A swing that lands (with the air hop off, or past its swings) keeps movement and allows a jump.
         [UnityTest] public IEnumerator AirSwingWithoutHoverLandingKeepsMovementAndAllowsJump()
         {
-            Set(combatSettings, "airHoverAttacks", 0);
+            Set(combatSettings, "airHopAttacks", 0);
             Set(combatSettings, "activeDuration", .4f);
             PlacePlayer(new Vector2(-10f, 62f));
             player.Motor.Relocate(player.Motor.Position, new Vector2(6f, -6f));

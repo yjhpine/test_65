@@ -908,8 +908,8 @@ namespace ActionPlatformer.Tests
             Assert.That(player.Motor.Position.y, Is.LessThan(y - .2f), "then she falls");
         }
 
-        // The strong strike's hold is its own: after one in the air, three swings still each hold 0.05 s.
-        [UnityTest] public IEnumerator AirStrikesDoNotUseUpTheSwingHovers()
+        // The strong strike's hold is its own: after one in the air, three swings still each hop (2026-12-11; was a 0.05 s hold).
+        [UnityTest] public IEnumerator AirStrikesDoNotUseUpTheSwingHops()
         {
             yield return HighInTheAir(230f);
             yield return HoldAttack(.35f);
@@ -926,7 +926,7 @@ namespace ActionPlatformer.Tests
                 until = Time.realtimeSinceStartup + 1f;
                 while (player.AttackPresentation.Version == version && Time.realtimeSinceStartup < until) yield return null;
                 Assert.That(player.Combat.Attack, Is.EqualTo(PlayerAttack.Air), "swing " + swing);
-                Assert.That(Mathf.Abs(player.Velocity.y), Is.LessThan(.01f), "swing " + swing + " holds her");
+                Assert.That(player.Velocity.y, Is.GreaterThan(0f), "swing " + swing + " hops her");
                 while (player.Combat.IsAttacking && Time.realtimeSinceStartup < until) yield return null;
             }
         }

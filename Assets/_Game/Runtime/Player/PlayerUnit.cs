@@ -500,10 +500,11 @@ namespace ActionPlatformer.Player
             wallJumpQueued = true;
         }
 
+        // Ends an air swing's hop too: whatever ends a kick's held speed ends the hop's.
         private void ClearWallKick()
         {
             wallJumpQueued = false;
-            wallKickRemaining = 0f;
+            wallKickRemaining = airHopRemaining = 0f;
         }
 
         private void PerformStrongStrike(Vector2 direction)
@@ -1256,7 +1257,7 @@ namespace ActionPlatformer.Player
                     unchecked { RepositionVersion++; }
                     Combat?.ExtendCombo(now);
                     relocated = true;
-                    airHovers = 0;   // a glitch renews the air swings that hold her
+                    airHops = 0;   // a glitch renews the air swings that hop
                     ClearRecoil();
                     ClearJumpState();
                     FaceArrival();
@@ -1283,7 +1284,7 @@ namespace ActionPlatformer.Player
             {
                 // A swing begun before the hang still runs to Ready (no launch or recoil while hanging).
                 if (Combat != null) { Combat.Tick(now); Combat.ConsumeRecoil(out _, out _); }
-                airHovers = 0;
+                airHops = 0;
                 ApplyImpactFeedback();
                 CrawlAlongSurface(); ClearJumpState(); ClearRecoil(); return;
             }
@@ -1356,7 +1357,7 @@ namespace ActionPlatformer.Player
             if (wasDescending) Motor.StopSlam();
             if (relocated) { ClearWallKick(); Motor.RefreshContacts(); return; }
             Motor.RefreshContacts();
-            if (Motor.IsGrounded) { airHovers = 0; Pursuit?.ForgetRide(); }
+            if (Motor.IsGrounded) { airHops = 0; Pursuit?.ForgetRide(); }
             // A ready charge in the air holds her height, and the enemy she came to when it is within the strike, until
             // the strike is over (2026-12-06 강타 공중전); a hit's knockback still wins.
             if (!recoilIsKnockback && HoldsHeightForStrong(now))
@@ -1368,15 +1369,9 @@ namespace ActionPlatformer.Player
                 return;
             }
             ReleasePartner();
-            // An air swing holds her still until it ends, then she falls (a hit's knockback still wins). Riding an
-            // enemy's flight, it does not: the two fly on.
-            if (!recoilIsKnockback && !Motor.IsCarried && HoldsInAir(now))
-            {
-                ClearJumpState();
-                ClearRecoil();
-                Motor.Hover();
-                return;
-            }
+            // An air swing hops her up and forward (a hit's knockback still wins). Riding an enemy's flight, it does not:
+            // the two fly on.
+            if (!recoilIsKnockback && !Motor.IsCarried && StartsAirHop(now, out float hopSide)) BeginAirHop(hopSide);
             if (recoilRemaining > 0f && ApplyRecoil()) return;
             if (movementLocked)
             {
@@ -1387,7 +1382,7 @@ namespace ActionPlatformer.Player
                 else Motor.Simulate(0f, jumpHeld, Time.fixedDeltaTime);
                 return;
             }
-            if (Motor.IsGrounded) { lastGroundedAt = now; jumpGraceAvailable = true; wallKickRemaining = 0f; }
+            if (Motor.IsGrounded) { lastGroundedAt = now; jumpGraceAvailable = true; wallKickRemaining = airHopRemaining = 0f; }
             if (wallJumpQueued)
             {
                 wallJumpQueued = false;
@@ -1408,6 +1403,12 @@ namespace ActionPlatformer.Player
                 // The kick's sideways speed replaces the stick; gravity and the jump's held/let-go height still apply.
                 wallKickRemaining -= Time.fixedDeltaTime;
                 Motor.SimulateRecoil(wallKick.x, jumpHeld, Time.fixedDeltaTime);
+                return;
+            }
+            if (airHopRemaining > 0f)
+            {
+                airHopRemaining -= Time.fixedDeltaTime;
+                Motor.SimulateRecoil(airHopVelocity, jumpHeld, Time.fixedDeltaTime);
                 return;
             }
             Motor.Simulate(horizontalInput, jumpHeld, Time.fixedDeltaTime);
@@ -1557,12 +1558,12 @@ namespace ActionPlatformer.Player
             return true;
         }
 
-        // Air attack hover (2026-11-30, user: 공중에서 공격할때 잠깐 멈추게; 12-01: 0.05초 멈추게): an air swing, or a strong
-        // strike begun in the air, holds her still for AirHoverDuration from its start, then she falls through the rest of
-        // it. Each new swing takes one of the hovers she has until she lands (or glitches); past them, the swing falls.
-        private int airHovers;
-        private uint hoverAttackVersion;
-        private bool hoverAllowed;
+        // Air attack hop (2026-12-11, user: 잠깐 멈추는 대신 위로 살짝 뛰어오르며 진행 방향으로, 45도로 약간 가속; replaces the
+        // 0.05 s hold of 11-30/12-01): a new air swing sends her up and forward at AirHopSpeed each, the forward speed held
+        // for AirHopTime. Each takes one of the hops she has until she lands (or hangs); past them, the swing just falls.
+        private int airHops;
+        private uint hopAttackVersion;
+        private float airHopRemaining, airHopVelocity;
 
         // In the air: from the charge's ready moment (or a strong strike waiting to start) through the strike's windup,
         // hit and follow-through.
@@ -1620,19 +1621,29 @@ namespace ActionPlatformer.Player
             }
             : (PlayerLaunchStrike.CrescentReach?)null;
 
-        private bool HoldsInAir(double now)
+        // The first step of a new air swing that still has a hop. side: the way she is steering, else the swing's way.
+        private bool StartsAirHop(double now, out float side)
         {
+            side = 0f;
             if (Combat == null || combatTuning == null || !Combat.IsAttacking || Motor.IsGrounded) return false;
             var attack = Combat.GetPresentation(now);
             // An air strong strike holds by its own rule (HoldsHeightForStrong) and uses none of these.
-            if (attack.Kind != PlayerAttack.Air) return false;
-            if (attack.Version != hoverAttackVersion)
-            {
-                hoverAttackVersion = attack.Version;
-                hoverAllowed = airHovers < combatTuning.AirHoverAttacks && combatTuning.AirHoverDuration > 0f;
-                if (hoverAllowed) airHovers++;
-            }
-            return hoverAllowed && now - attack.StartedAt < combatTuning.AirHoverDuration - 1e-6;
+            if (attack.Kind != PlayerAttack.Air || attack.Version == hopAttackVersion) return false;
+            hopAttackVersion = attack.Version;
+            if (airHops >= combatTuning.AirHopAttacks || combatTuning.AirHopSpeed <= 0f) return false;
+            airHops++;
+            side = Mathf.Abs(horizontalInput) > .01f ? Mathf.Sign(horizontalInput) : Combat.Facing;
+            return true;
+        }
+
+        private void BeginAirHop(float side)
+        {
+            float speed = combatTuning.AirHopSpeed;
+            ClearJumpState();
+            ClearRecoil();
+            airHopVelocity = side * Mathf.Max(speed, side * Motor.Velocity.x);
+            airHopRemaining = combatTuning.AirHopTime;
+            if (Motor.Velocity.y < speed) Motor.SetVerticalVelocity(speed);
         }
 
         // Ground attack step (2026-12-01, anim session: 지상 공격에 앞으로 내딛기): each ground side swing, and a strong

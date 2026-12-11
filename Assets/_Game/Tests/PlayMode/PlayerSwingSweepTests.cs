@@ -43,8 +43,9 @@ namespace ActionPlatformer.Tests
             tuning = Object.Instantiate(AssetDatabase.LoadAssetAtPath<PlayerCombatTuning>("Assets/_Game/Data/PlayerCombatTuning.asset"));
             created.Add(tuning);
             var data = new SerializedObject(tuning);
-            // Standing still, so the reach is measured from where she stands.
+            // Standing still, so the reach is measured from where she stands: no ground step, no air hop (2026-12-11).
             data.FindProperty("sideStepDistance").floatValue = 0f;
+            data.FindProperty("airHopAttacks").intValue = 0;
             data.FindProperty("swingSweeps").boolValue = sweeps;
             data.FindProperty("comboLength").intValue = comboLength;
             data.ApplyModifiedPropertiesWithoutUndo();

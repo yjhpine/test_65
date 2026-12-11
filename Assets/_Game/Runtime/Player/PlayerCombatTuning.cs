@@ -39,13 +39,16 @@ namespace ActionPlatformer.Player
         [SerializeField, Min(0.01f)] private float shockwaveRadius = 2f;
         [SerializeField, Min(0.01f)] private float shockwaveDuration = 0.22f;
         [SerializeField, Min(0.01f)] private float slamTimeout = 3f;
-        [Header("Air attack hover")]
-        [Tooltip("Air swings, and a strong strike begun in the air, hold her still in the air for a moment, then she falls " +
-            "through the rest of the swing (2026-11-30/12-01, user request). How many swings may hold her before she lands " +
-            "again (a glitch renews them too), so clicking cannot keep her up for ever. 0 turns it off.")]
-        [SerializeField, Min(0)] private int airHoverAttacks = 3;
-        [Tooltip("Seconds each such swing holds her, from its start (12-01, user: 0.05초 멈추게). 0 turns the hold off.")]
-        [SerializeField, Min(0f)] private float airHoverDuration = .05f;
+        [Header("Air attack hop")]
+        [Tooltip("An air swing hops her up and forward at 45 degrees, then she falls on (2026-12-11, user: 잠깐 멈추는 대신 " +
+            "위로 살짝 뛰어오르며 진행 방향으로; replaces the 0.05 s hold of 11-30/12-01). How many swings may hop before she " +
+            "lands again (hanging renews them too), so clicking cannot carry her up for ever. 0 turns it off.")]
+        [SerializeField, Min(0)] private int airHopAttacks = 3;
+        [Tooltip("The hop's speed up and forward, each (45 degrees). 8 rises about 0.47 under the 67.4 rise gravity. " +
+            "Already rising or moving faster that way keeps the faster speed. 0 turns the hop off.")]
+        [SerializeField, Min(0f)] private float airHopSpeed = 8f;
+        [Tooltip("Seconds the forward speed holds before the stick steers again (the wall jump's lock is 0.15).")]
+        [SerializeField, Min(0f)] private float airHopTime = .15f;
         [Header("Ground attack step (0 distance turns each off)")]
         [Tooltip("Every ground side swing (each hit of the combo) steps this far forward (2026-12-01, anim session: 11px at " +
             "24 PPU). It starts fast and eases out, so most of it is covered by the time the swing hits. Walls, living enemies " +
@@ -179,8 +182,9 @@ namespace ActionPlatformer.Player
         public float ShockwaveRadius => shockwaveRadius;
         public float ShockwaveDuration => shockwaveDuration;
         public float SlamTimeout => slamTimeout;
-        public int AirHoverAttacks => airHoverAttacks;
-        public float AirHoverDuration => airHoverDuration;
+        public int AirHopAttacks => airHopAttacks;
+        public float AirHopSpeed => airHopSpeed;
+        public float AirHopTime => airHopTime;
         public float SideStepDistance => sideStepDistance;
         public float SideStepTime => sideStepTime;
         public float StrongStepDistance => strongStepDistance;

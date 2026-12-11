@@ -11,9 +11,10 @@ using Object = UnityEngine.Object;
 
 namespace ActionPlatformer.Tests
 {
-    // 2026-11-30 (user: 공중에서 공격할때 잠깐 멈추게; 12-01: 0.05초 멈추게): an air swing holds her still in the air for
-    // 0.05 s, then she falls; only a few swings per time in the air, so clicking cannot keep her up.
-    public sealed class PlayerAirHoverTests
+    // 2026-12-11 (user: 공중 공격 때 잠깐 멈추는 대신 위로 살짝 뛰어오르며 진행 방향으로 떨어지게, 45도로 약간 가속): an air
+    // swing hops her up and forward at 45 degrees, then she falls on; only a few swings per time in the air hop, so
+    // clicking cannot carry her up for ever. (Replaces the 0.05 s hold of 11-30/12-01.)
+    public sealed class PlayerAirHopTests
     {
         private readonly List<Object> created = new List<Object>();
         private PlayerUnit player;
@@ -80,42 +81,37 @@ namespace ActionPlatformer.Tests
             while (player.Combat.IsAttacking && Time.time < until) yield return Step;
         }
 
-        // 12-01 (user: 0.05초 멈추게): held about 0.05 s from the swing's start, then she falls through the rest of it.
-        [UnityTest] public IEnumerator AnAirSwingHoldsHerBrieflyThenSheFalls()
+        [UnityTest] public IEnumerator AnAirSwingHopsUpAndForwardAtFortyFiveDegreesThenSheFalls()
         {
             for (int i = 0; i < 6; i++) yield return Step;
             Assert.That(player.IsGrounded, Is.False);
+            Assert.That(player.Velocity.y, Is.LessThan(0f), "falling before the swing");
+            float startX = player.Motor.Position.x, startY = Height;
             yield return Swing();
-            double started = player.AttackPresentation.StartedAt;
-            float held = Height;
-            double heldUntil = Time.timeAsDouble;
-            bool fellWhileSwinging = false;
-            while (player.Combat.IsAttacking)
-            {
-                yield return Step;
-                if (Mathf.Abs(Height - held) < .001f) { heldUntil = Time.timeAsDouble; continue; }
-                fellWhileSwinging = player.Combat.IsAttacking;
-                break;
-            }
-            Assert.That(heldUntil - started, Is.InRange(.02, .07), "held for about 0.05 s");
-            Assert.That(fellWhileSwinging, Is.True, "falls before the swing is over");
+            float side = player.Facing;
+            Vector2 hop = player.Velocity;
+            Assert.That(hop.y, Is.GreaterThan(0f), "the swing sends her up");
+            Assert.That(hop.x * side, Is.GreaterThan(0f), "and forward, the way she is going");
+            // 45 degrees: the step's own gravity has already taken a little off the rise.
+            Assert.That(hop.x * side, Is.EqualTo(hop.y).Within(1f), "at 45 degrees");
+            float peak = startY;
+            while (player.Combat.IsAttacking) { yield return Step; peak = Mathf.Max(peak, Height); }
+            Assert.That(peak - startY, Is.InRange(.2f, 1f), "a small hop, not a jump");
+            Assert.That((player.Motor.Position.x - startX) * side, Is.GreaterThan(.5f), "carried forward");
+            for (int i = 0; i < 10; i++) yield return Step;
+            Assert.That(Height, Is.LessThan(peak - .1f), "then she falls");
         }
 
-        [UnityTest] public IEnumerator OnlyThreeSwingsHoldHerPerTimeInTheAir()
+        [UnityTest] public IEnumerator OnlyThreeSwingsHopPerTimeInTheAir()
         {
             for (int i = 0; i < 3; i++)
             {
                 yield return Swing();
-                float held = Height;
-                yield return Step;
-                Assert.That(Height, Is.EqualTo(held).Within(.001f), $"swing {i + 1} holds her");
+                Assert.That(player.Velocity.y, Is.GreaterThan(0f), $"swing {i + 1} hops");
                 yield return UntilSwingEnds();
             }
             yield return Swing();
-            yield return Step;
-            float start = Height;
-            yield return Step; yield return Step; yield return Step;
-            Assert.That(Height, Is.LessThan(start - .01f), "the fourth swing falls");
+            Assert.That(player.Velocity.y, Is.LessThan(0f), "the fourth swing does not");
         }
     }
 }
