@@ -294,7 +294,8 @@ namespace ActionPlatformer.Tests
             Tick(.51f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Idle));
             Assert.That(enemy.transform.position.x,Is.EqualTo(x).Within(.01f),"The strike is made in place.");
             Tick(4.6f);Assert.That(Phase,Is.EqualTo(EnemyPhase.Preparing));
-            MoveTarget(Combat.Center+Vector2.left*3.6f);Tick(.41f);
+            // 2.3 from the body's front face; the target's near edge 0.5 beyond that.
+            MoveTarget(Combat.Center+Vector2.left*(enemy.GetComponent<Collider2D>().bounds.extents.x+3.1f));Tick(.41f);
             Assert.That(Phase,Is.EqualTo(EnemyPhase.Strike));
             Assert.That(target.CurrentHealth,Is.EqualTo(hp-settings.Damage),"Out of reach: a miss.");
         }
@@ -444,7 +445,7 @@ namespace ActionPlatformer.Tests
             {
                 Vector2 direction=value.normalized; state.Aim=direction;
                 view.Render(state,false,false,0);
-                Vector2 muzzle=head.transform.TransformPoint(new Vector3(head.flipX?.75f:-.75f,0,0));
+                Vector2 muzzle=head.transform.TransformPoint(new Vector3((head.flipX?24f:-24f)/head.sprite.pixelsPerUnit,0,0));
                 var ray=Combat.CalculateBeam(direction,false);
                 Assert.That(Vector2.Distance(ray.Start,muzzle),Is.LessThan(.001f),"Beam begins at the rendered barrel in each facing/elevation.");
                 MoveTarget(muzzle+direction*3); int hp=target.CurrentHealth;
@@ -452,7 +453,7 @@ namespace ActionPlatformer.Tests
                 Assert.That(target.CurrentHealth,Is.EqualTo(hp-10));
                 Assert.That(Vector2.Distance(Combat.LastShot.Start,ray.Start),Is.LessThan(.001f));
                 view.Render(state,true,false,0,direction);
-                muzzle=head.transform.TransformPoint(new Vector3(head.flipX?.75f:-.75f,0,0));
+                muzzle=head.transform.TransformPoint(new Vector3((head.flipX?24f:-24f)/head.sprite.pixelsPerUnit,0,0));
                 Assert.That(Vector2.Distance(Combat.LastShot.Start,muzzle),Is.LessThan(.001f));
             }
             MoveTarget(Combat.AimOrigin); int behindHealth=target.CurrentHealth;

@@ -281,7 +281,7 @@ BoxCollider2D:
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 1, y: 0.8}
+  m_Size: {x: 1.8333334, y: 0.9166667}
   m_EdgeRadius: 0
 --- !u!114 &1777663800491213880
 MonoBehaviour:
@@ -297,6 +297,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ActionPlatformer.Runtime::ActionPlatformer.Units.Features.UnitHealth
   deactivateOnDeath: 0
   preserveHealthOnDamage: 0
+  damagePerHit: 0
 --- !u!114 &3683110239874995152
 MonoBehaviour:
   m_ObjectHideFlags: 0

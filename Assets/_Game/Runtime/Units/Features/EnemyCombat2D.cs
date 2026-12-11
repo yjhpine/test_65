@@ -27,7 +27,8 @@ namespace ActionPlatformer.Units.Features
         public uint ShotVersion { get; private set; }
         public EnemyBeam LastShot { get; private set; }
         public float InitialFacing => initiallyFacesRight ? 1f : -1f;
-        public Vector2 Center => body == null ? (Vector2)transform.position : (Vector2)body.bounds.center;
+        // Aim, sight and shots start where the body sat before its box grew upward to cover the art (2026-12-11): the box minus its offset.
+        public Vector2 Center => body == null ? (Vector2)transform.position : (Vector2)body.bounds.center - (Vector2)body.transform.TransformVector(body.offset);
         public Vector2 AimOrigin => Settings != null && Settings.FiresFromMuzzle ?
             (Vector2)transform.TransformPoint(aimPivotOffset) : Center;
         public float Facing => State == null ? InitialFacing : State.Facing;

@@ -33,7 +33,8 @@ namespace ActionPlatformer.Units.Features
         public uint ShotVersion { get; private set; }
         public float InitialFacing => initiallyFacesRight ? 1f : -1f;
         public float Facing => State == null ? InitialFacing : State.Facing;
-        public Vector2 Center => body == null ? (Vector2)transform.position : (Vector2)body.bounds.center;
+        // Aim, sight and shots start where the body sat before its box grew upward to cover the art (2026-12-11): the box minus its offset.
+        public Vector2 Center => body == null ? (Vector2)transform.position : (Vector2)body.bounds.center - (Vector2)body.transform.TransformVector(body.offset);
         public bool Alive => health != null && health.IsAlive && health.Owner != null && health.Owner.isActiveAndEnabled && isActiveAndEnabled;
         public int OwnerId => GetInstanceID();
         public int ActiveShots => EnemyProjectiles.Existing == null ? 0 : EnemyProjectiles.Existing.CountOf(OwnerId);

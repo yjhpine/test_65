@@ -83,11 +83,9 @@ namespace ActionPlatformer.Tests
             Assert.That(spam.Damage, Is.EqualTo(10));
         }
 
-        [Test] public void TheSamplesArePlacedInTheTestScenes()
+        // 2026-12-11: the shape-only samples left EnemyTest; the zone stays out of the play stages.
+        [Test] public void TheZoneStaysOutOfThePlayStages()
         {
-            string enemyTest = System.IO.File.ReadAllText("Assets/_Game/Scenes/EnemyTest.unity");
-            foreach (var path in new[] { ZonePrefab, "Assets/_Game/Prefabs/Enemies/Ranged/RangedInterference.prefab", "Assets/_Game/Prefabs/Enemies/Ranged/RangedSpam.prefab" })
-                StringAssert.Contains(AssetDatabase.AssetPathToGUID(path), enemyTest, path);
             foreach (var name in new[] { "CoreLoopStage", "Stage2" })
                 StringAssert.DoesNotContain(AssetDatabase.AssetPathToGUID(ZonePrefab), System.IO.File.ReadAllText("Assets/_Game/Scenes/" + name + ".unity"));
         }

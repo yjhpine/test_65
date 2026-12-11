@@ -10,6 +10,7 @@ namespace ActionPlatformer.Tests
 {
     // User-supplied monster sprite sets (2026-11-29/30). Visual only: clips swap sprites, bodies keep their colliders.
     // 2026-12-10: the barrage (PK_22) and laser (FL_99) sets were redrawn: feet 11 and 10 px up, laser walk 16 frames.
+    // 2026-12-11: every unit sheet imports at the hero's 24 PPU.
     public sealed class MonsterArtAssetTests
     {
         private const string Enemies = "Assets/_Game/Prefabs/Enemies/";
@@ -33,7 +34,7 @@ namespace ActionPlatformer.Tests
             };
             CollectionAssert.AreEquivalent(expected.Select(e => e.state).ToArray(), states.Select(s => s.state.name).ToArray());
             foreach (var (state, frames, seconds, folder) in expected)
-                CheckClip((AnimationClip)states.Single(s => s.state.name == state).state.motion, folder, frames, seconds, 90f, pivotY);
+                CheckClip((AnimationClip)states.Single(s => s.state.name == state).state.motion, folder, frames, seconds, 24f, pivotY);
         }
 
         [TestCase("RangedMortar")]
@@ -69,8 +70,8 @@ namespace ActionPlatformer.Tests
                 Assert.That(tree.blendParameter, Is.EqualTo("FacingRight"), child.state.name);
                 Assert.That(tree.useAutomaticThresholds, Is.False, child.state.name);
                 Assert.That(tree.children.Select(c => c.threshold), Is.EqualTo(new[] { 0f, 1f }), child.state.name);
-                CheckClip((AnimationClip)tree.children[0].motion, "KE_01/" + folder + "/left", frames, seconds, 72f, 5f);
-                CheckClip((AnimationClip)tree.children[1].motion, "KE_01/" + folder + "/right", frames, seconds, 72f, 5f);
+                CheckClip((AnimationClip)tree.children[0].motion, "KE_01/" + folder + "/left", frames, seconds, 24f, 5f);
+                CheckClip((AnimationClip)tree.children[1].motion, "KE_01/" + folder + "/right", frames, seconds, 24f, 5f);
             }
         }
 

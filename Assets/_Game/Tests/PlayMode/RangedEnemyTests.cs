@@ -43,7 +43,8 @@ namespace ActionPlatformer.Tests
             var def = Object.Instantiate(AssetDatabase.LoadAssetAtPath<UnitDefinition>("Assets/_Game/Data/Units/" + name + "Definition.asset")); created.Add(def); Set(def, "fsm", settings);
             var parent = new GameObject("Ranged test setup"); parent.SetActive(false); created.Add(parent);
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/Ranged/" + name + ".prefab");
-            float y = name == "RangedMortar" ? Floor + 4f : Floor + prefab.GetComponent<BoxCollider2D>().size.y * .5f + .005f;
+            var box = prefab.GetComponent<BoxCollider2D>(); // feet on the floor: the box may sit above the root
+            float y = name == "RangedMortar" ? Floor + 4f : Floor + box.size.y * .5f - box.offset.y + .005f;
             var instance = Object.Instantiate(prefab, new Vector3(0, y), Quaternion.identity, parent.transform);
             enemy = instance.GetComponent<Unit>(); Set(enemy, "definition", def);
             var playerDefinition = Object.Instantiate(AssetDatabase.LoadAssetAtPath<UnitDefinition>("Assets/_Game/Data/Units/PlayerDefinition.asset")); created.Add(playerDefinition);
